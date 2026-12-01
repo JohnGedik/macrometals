@@ -5,7 +5,7 @@ import { currentGoldSeasonality, goldSeasonalityProfile } from "@/lib/gold-macro
 import { getOilInventory } from "@/lib/oil-inventory";
 import { getCommodityConfiguration } from "@/lib/commodity-config";
 import { scoreCommodity, type CommodityConfiguration, type IndicatorDataHealth, type Observation } from "@/lib/commodity-score";
-import { fredApiResponseToCsv, fredSeriesDefinitions, parseFredObservations } from "@/lib/observation-data";
+import { fredApiResponseToCsv, fredSeriesDefinitions, monthlyPeriodIsRecent, parseFredObservations } from "@/lib/observation-data";
 import { createSourceSnapshot } from "@/lib/source-snapshots";
 import { archiveSourceSnapshot } from "@/lib/snapshot-archive";
 import { getH6ReleaseEvidence } from "@/lib/release-evidence";
@@ -17,7 +17,7 @@ import { cftcGoldCotApiUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/
 import { gprDownloadUrl, gprSeriesId, parseRecentGprRows } from "@/lib/gpr";
 import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDependency } from "@/lib/derived-data";
 import { getEiaOilFeeds } from "@/lib/eia-oil";
-import { getCopperFeeds } from "@/lib/copper-data";
+import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
 import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
 import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
 
@@ -741,7 +741,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
   const t = messages[locale].macro;
   if (metal === "oil") return getOilIndicators(locale);
   const historyRange = metal === "gold" ? "10y" : "5y";
-  const [dollar, gold, silver, oil, sp500, realYields, copper] = await Promise.all([
+  const [dollar, gold, silver, oil, sp500, realYields, copper, chinaPmi] = await Promise.all([
     getMarketSeries("DX-Y.NYB", "1wk", historyRange),
     getMarketSeries("GC=F", "1wk", historyRange),
     metal === "copper" ? Promise.resolve(null) : getMarketSeries("SI=F", "1wk", historyRange),
@@ -749,6 +749,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     metal === "copper" ? Promise.resolve(null) : getMarketSeries("^GSPC", "1wk", historyRange),
     loadRealYields(),
     metal === "copper" ? getMarketSeries("HG=F") : Promise.resolve(null),
+    metal === "silver" ? getChinaPmiFeed() : Promise.resolve(null),
   ]);
 
   const dollarChange = percentageChange(dollar?.points ?? null);
@@ -851,10 +852,54 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
   );
 
   if (metal === "silver") {
+    const pmi = chinaPmi?.at(-1);
+    const previousMonth = pmi?.reportingPeriod
+      ? new Date(`${pmi.reportingPeriod.start}T00:00:00Z`) : null;
+    previousMonth?.setUTCMonth(previousMonth.getUTCMonth() - 1);
+    const pmiPrevious = previousMonth ? chinaPmi?.findLast((point) =>
+      point.reportingPeriod?.start === previousMonth.toISOString().slice(0, 10)) : undefined;
+    const pmiChange = pmi && pmiPrevious ? pmi.value - pmiPrevious.value : null;
+    const pmiImpact = impactFromChange(pmiChange, 1, 0.5);
+    const checkedAt = Date.now() / 1000;
+    const pmiFresh = pmi ? monthlyPeriodIsRecent(pmi, checkedAt, 2) : false;
+    const pmiExplanation = locale === "tr"
+      ? "Çin imalat PMI aylık bir gümüş endüstriyel talep göstergesidir; fiziksel küresel gümüş tüketimi, ons cinsinden talep veya tahmin değildir."
+      : "China manufacturing PMI is a monthly silver industrial-demand proxy; it is not physical global silver consumption, demand in ounces, or an estimate of the annual survey value.";
+    const pmiHealth: IndicatorDataHealth = {
+      kind: "sourced",
+      status: pmiFresh ? "fresh" : "unavailable",
+      source: "National Bureau of Statistics of China / CFLP · manufacturing PMI",
+      url: pmi?.provenance?.sourceUrl,
+      frequency: "monthly",
+      observedAt: pmi?.time ?? null,
+      checkedAt,
+      maxLagMonths: 2,
+      reportingPeriod: pmi?.reportingPeriod,
+      provenance: pmi?.provenance,
+      rights: [getSourceRights("nbs").disclosure],
+      freshnessBasis: "reporting-lag",
+    };
     const silverImpact = ratioImpact(goldSilverCurrent, goldSilverAverage, true);
     const ratioYear = yearComparison(goldSilverHistory);
     return {
       cards: withContextPriceRelationships([
+        makeCard(locale, direction, "silver-industrial-proxy",
+          locale === "tr" ? "Gümüş endüstriyel talep göstergesi (Çin PMI)" : "Silver industrial demand proxy (China PMI)",
+          pmi ? number(pmi.value, locale, 1) : "—",
+          pmiFresh ? trend(pmiChange, 0.5) : "unavailable",
+          pmiFresh ? pmiImpact : "unavailable",
+          pmiExplanation, {
+            group: "context",
+            previousValue: pmiPrevious ? number(pmiPrevious.value, locale, 1) : undefined,
+            comparison: { label: locale === "tr" ? "Önceki ay değişimi" : "Previous-month change",
+              value: pmiChange === null ? "—" : `${pmiChange > 0 ? "+" : ""}${number(pmiChange, locale, 1)}` },
+            dataHealth: pmiHealth,
+            provenance: pmi?.provenance?.sourceUrl
+              ? `NBS / CFLP · ${pmi.reportingPeriod?.label ?? "Monthly"} · ${pmi.provenance.sourceUrl}`
+              : "NBS / CFLP manufacturing PMI",
+            chart: { points: lastYearPoints([...(chinaPmi ?? [])]), unit: "", digits: 1,
+              label: locale === "tr" ? "Aylık PMI · son yıl" : "Monthly PMI · last year", zeroBaseline: false },
+          }),
         makeCard(locale, direction, "gold-silver", t.names.goldSilver, goldSilverCurrent === null ? "—" : number(goldSilverCurrent, locale), trend(percentageChange(goldSilverHistory), 1), silverImpact, t.explanations.goldSilver["silver"][silverImpact], {
           group: "context",
           previousValue: ratioYear ? number(ratioYear.previous, locale) : "—",

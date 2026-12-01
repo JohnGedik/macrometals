@@ -131,6 +131,8 @@ The importer downloads the pinned report on demand, validates its headings, indu
 
 Annual comparisons require the exact prior calendar year; missing years never fall back to samples. Freshness allows 16 calendar months after year-end (2025 remains fresh through April 2027), then excludes the factor from scoring until refreshed. Industrial demand retains its existing 20% factor weight. Silver's aggregate score now permits partial coverage as described in its scoring policy above.
 
+For higher-frequency context, the Silver dashboard also displays a monthly **Silver industrial demand proxy (China PMI)** using the approved NBS/CFLP manufacturing PMI feed. It is a partial China manufacturing-activity signal, not physical global silver consumption, an ounce estimate, or a replacement for the annual survey factor. The proxy is non-scored and is labeled accordingly.
+
 ### Solar silver demand
 
 The same importer now also loads the survey's "of which photovoltaics" sub-row into `solarObservations` in the shared snapshot. It measures global physical silver consumption in PV manufacturing, not installed solar capacity. The nine actual years cover 2017-2025; latest demand is 186.6 Moz in 2025 versus 197.5 Moz in 2024, down 5.5%. Forecasts are excluded.

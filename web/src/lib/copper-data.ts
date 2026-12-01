@@ -98,3 +98,7 @@ export async function getCopperFeeds() {
   ]);
   return { ...(icsg ?? {}), ...(pmi ? { "china-pmi": pmi } : {}) };
 }
+
+export function getChinaPmiFeed() {
+  return getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI");
+}
