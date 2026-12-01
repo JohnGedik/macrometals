@@ -8,6 +8,8 @@ declare
   model uuid := '00000000-0000-4000-8000-000000000001';
   past_date date := (now() at time zone 'utc')::date - 7;
   today date := (now() at time zone 'utc')::date;
+  late_past_date date := (now() at time zone 'utc')::date - 10;
+  late_future_date date := (now() at time zone 'utc')::date - 1;
   first_result jsonb;
   retry_result jsonb;
   contribution jsonb := '[{
@@ -62,6 +64,26 @@ begin
       and average_forward_return = 1
   ) then
     raise exception 'Performance metrics did not aggregate evaluated observations';
+  end if;
+
+  first_result := public.capture_model_snapshot(
+    '00000000-0000-4000-8000-000000000002', late_past_date, 1, '1.0.0', 50,
+    'neutral', 100, '{"real-rates":100}', contribution
+  );
+  perform public.capture_model_snapshot(
+    '00000000-0000-4000-8000-000000000002', late_future_date, 1, '1.0.0', 50,
+    'neutral', 101, '{"real-rates":100}', contribution
+  );
+  if public.evaluate_model_performance(today) <> 1 then
+    raise exception 'Expected a late 7-day observation to be evaluated';
+  end if;
+  if not exists (
+    select 1 from public.model_performance
+    where snapshot_id = (first_result ->> 'snapshot_id')::uuid
+      and return_7d = 1
+      and prediction_correct_7d = true
+  ) then
+    raise exception 'Late 7-day observation was not used for performance';
   end if;
 
   begin

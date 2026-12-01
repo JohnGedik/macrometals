@@ -18,20 +18,36 @@ export async function GET(request: Request) {
     });
   }
 
-  try {
-    const snapshots = await captureDailyModelSnapshots();
-    const evaluated = await evaluateDueModelPerformance();
+  const snapshotDate = new Date().toISOString().slice(0, 10);
+  const [snapshotResult, evaluationResult] = await Promise.allSettled([
+    captureDailyModelSnapshots(snapshotDate),
+    evaluateDueModelPerformance(snapshotDate),
+  ]);
+  if (snapshotResult.status === "rejected" || evaluationResult.status === "rejected") {
+    console.error("Daily model performance job failed", {
+      snapshots: snapshotResult.status === "rejected"
+        ? snapshotResult.reason instanceof Error ? snapshotResult.reason.message : "Unknown error"
+        : "completed",
+      evaluation: evaluationResult.status === "rejected"
+        ? evaluationResult.reason instanceof Error ? evaluationResult.reason.message : "Unknown error"
+        : "completed",
+    });
     return Response.json({
-      status: "completed",
-      snapshotsCreated: snapshots.filter((snapshot) => snapshot.created).length,
-      snapshotsUnchanged: snapshots.filter((snapshot) => !snapshot.created).length,
-      evaluationsUpdated: evaluated,
-    }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    console.error("Daily model performance job failed", error instanceof Error ? error.message : "Unknown error");
-    return Response.json({ error: "Daily model performance job failed" }, {
+      error: "Daily model performance job partially failed",
+      snapshotsCompleted: snapshotResult.status === "fulfilled",
+      evaluationCompleted: evaluationResult.status === "fulfilled",
+    }, {
       status: 502,
       headers: { "Cache-Control": "no-store" },
     });
   }
+
+  const snapshots = snapshotResult.value;
+  const evaluated = evaluationResult.value;
+  return Response.json({
+    status: "completed",
+    snapshotsCreated: snapshots.filter((snapshot) => snapshot.created).length,
+    snapshotsUnchanged: snapshots.filter((snapshot) => !snapshot.created).length,
+    evaluationsUpdated: evaluated,
+  }, { headers: { "Cache-Control": "no-store" } });
 }
