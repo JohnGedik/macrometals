@@ -255,27 +255,31 @@ async function getCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Pro
     "$order": "report_date_as_yyyy_mm_dd DESC",
     "$limit": "650",
   }).toString();
-  try {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) {
-      console.error("CFTC COT request failed", { commodity, status: response.status });
-      return null;
+  let failure: string | null = null;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json", "User-Agent": "MacroMetals/1.0" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) {
+        failure = `status ${response.status}`;
+        continue;
+      }
+      const points = parseCftcManagedMoney(await response.json(), definition);
+      const latest = points.at(-1);
+      if (!latest) {
+        failure = "invalid or empty response";
+        continue;
+      }
+      return { current: latest.value, currentTime: latest.time, points };
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "Unknown error";
     }
-    const points = parseCftcManagedMoney(await response.json(), definition);
-    const latest = points.at(-1);
-    if (!latest) {
-      console.error("CFTC COT response was invalid or empty", { commodity });
-      return null;
-    }
-    return { current: latest.value, currentTime: latest.time, points };
-  } catch (error) {
-    console.error("CFTC COT request failed", { commodity, error: error instanceof Error ? error.message : "Unknown error" });
-    return null;
   }
+  console.error("CFTC COT request failed", { commodity, error: failure });
+  return null;
 }
 
 async function getGprSeries(): Promise<Series | null> {

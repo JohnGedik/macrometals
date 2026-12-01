@@ -143,6 +143,8 @@ Enable the approved deployment with server-only `SILVER_SOLAR_DEMAND_PUBLIC_USE_
 
 PV is a subset of industrial demand, not an additional non-overlapping physical total. The model preserves its existing correlated-factor weights (industrial 20%, solar 15%) and discloses the overlap in the indicator explanations and PV source label.
 
+The Silver context panel also provides a weekly **SLV-adjusted global ETP holdings estimate**. It scales the latest official annual Silver Survey holdings anchor by SLV's subsequent price return: `estimate = official anchor × SLV current / SLV at anchor`. This is explicitly a proxy, not measured physical global ETP holdings. It is non-scored and remains unavailable unless both the annual official anchor and Yahoo/SLV market history are fresh and permitted.
+
 ### Silver Tier 2 feeds
 
 All four Tier 2 indicators are mapped to approved sources, with independent server-side permission flags:

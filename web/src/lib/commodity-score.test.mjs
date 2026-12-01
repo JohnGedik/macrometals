@@ -985,6 +985,44 @@ test("Gold dashboard uses the approved CFTC COT feed as a sourced score factor",
   }
 });
 
+test("CFTC COT retrieval retries transient response failures", async () => {
+  const originalFetch = globalThis.fetch;
+  const previousFlag = process.env.CFTC_COT_GOLD_PUBLIC_USE_CONFIRMED;
+  process.env.CFTC_COT_GOLD_PUBLIC_USE_CONFIRMED = "true";
+  let attempts = 0;
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    if (url.hostname !== "publicreporting.cftc.gov") return new Response("Unavailable", { status: 503 });
+    attempts += 1;
+    if (attempts === 1) return new Response("Unavailable", { status: 503 });
+    const latest = new Date();
+    latest.setUTCHours(0, 0, 0, 0);
+    latest.setUTCDate(latest.getUTCDate() - (latest.getUTCDay() + 5) % 7);
+    latest.setUTCDate(latest.getUTCDate() - 7);
+    const prior = new Date(latest);
+    prior.setUTCFullYear(prior.getUTCFullYear() - 1);
+    return Response.json([
+      { cftc_contract_market_code: "088691", report_date_as_yyyy_mm_dd: latest.toISOString(), m_money_positions_long_all: "123456", m_money_positions_short_all: "20000" },
+      { cftc_contract_market_code: "088691", report_date_as_yyyy_mm_dd: prior.toISOString(), m_money_positions_long_all: "100000", m_money_positions_short_all: "20000" },
+    ]);
+  };
+  try {
+    const dashboard = await getMacroIndicators({
+      ...commodityConfigurations.gold,
+      contextProvider: undefined,
+      scoreSources: { "cot-positioning": "cftc-gold-cot" },
+    }, "en");
+    const cot = dashboard.cards.find((card) => card.id === "cot-positioning");
+    assert.equal(attempts, 2);
+    assert.equal(cot.value, "103k");
+    assert.equal(cot.dataHealth.status, "fresh");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousFlag === undefined) delete process.env.CFTC_COT_GOLD_PUBLIC_USE_CONFIRMED;
+    else process.env.CFTC_COT_GOLD_PUBLIC_USE_CONFIRMED = previousFlag;
+  }
+});
+
 function excelMonthSerial(year, month) {
   return (Date.UTC(year, month - 1, 1) - Date.UTC(1899, 11, 30)) / 86_400_000;
 }
