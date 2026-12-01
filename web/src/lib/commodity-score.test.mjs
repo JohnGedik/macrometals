@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
-import { classifyPriceRelationship } from "./price-relationship.ts";
+import { calculatePriceRelationship, classifyPriceRelationship } from "./price-relationship.ts";
 import { validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
 
 process.env.SOURCE_ARCHIVE_ENABLED = "false";
@@ -1974,17 +1974,32 @@ test("unknown and invalid correlations are not presented as weak zero correlatio
   }
 });
 
-test("supplied Gold correlations propagate without leaking to other commodities", async () => {
+test("price relationships are computed from aligned historical changes", () => {
+  const day = 86400;
+  const indicators = [10, 11, 13, 12, 16].map((value, index) => ({ time: index * 7 * day, value }));
+  const prices = [100, 105, 115, 110, 130].map((value, index) => ({ time: index * 7 * day + day, value }));
+  const result = calculatePriceRelationship(indicators, prices, "percentage");
+  assert.equal(result, null, "future prices must not be matched backward to an indicator observation");
+
+  const alignedPrices = prices.map((point) => ({ ...point, time: point.time - day }));
+  const computed = calculatePriceRelationship(indicators, alignedPrices, "percentage");
+  assert.ok(computed);
+  assert.equal(computed.observations, 4);
+  assert.ok(computed.correlation > 0.99);
+  assert.equal(computed.start, indicators[0].time);
+  assert.equal(computed.end, indicators.at(-1).time);
+  assert.equal(calculatePriceRelationship(indicators.slice(0, 4), alignedPrices, "difference"), null);
+});
+
+test("unverified price relationship constants do not leak into dashboards", async () => {
   for (const config of Object.values(commodityConfigurations)) {
     const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, "en");
     for (const card of dashboard.cards) {
       assert.equal(card.commodityName, config.name.en);
       assert.equal(card.priceCorrelation, config.priceRelationships?.[card.id]);
-      if (config.commodity !== "gold") assert.equal(card.priceCorrelation, undefined);
     }
   }
-  assert.equal(commodityConfigurations.gold.priceRelationships["etf-holdings"], 0.81);
-  assert.equal(classifyPriceRelationship(commodityConfigurations.gold.priceRelationships.dxy).stars, 4);
+  assert.ok(Object.values(commodityConfigurations).every((config) => config.priceRelationships === undefined));
   const publicDashboard = await getMacroIndicators({ ...commodityConfigurations.gold, contextProvider: undefined, scoreSources: undefined }, "en");
   assert.ok(publicDashboard.cards.every((card) => card.priceCorrelation === undefined));
 });

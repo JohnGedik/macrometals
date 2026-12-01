@@ -63,7 +63,8 @@ export function IndicatorCard({ card, locale }: { card: IndicatorCardData; local
       )}
       <IndicatorInterpretation text={card.explanation} />
       {card.dataHealth && <IndicatorDataHealth health={card.dataHealth} locale={locale} exclusionReason={card.group !== "context" ? card.scoreExclusion : undefined} />}
-      <PriceRelationship commodityName={card.commodityName} indicatorName={card.name} indicatorId={card.id} correlation={card.priceCorrelation} locale={locale} />
+      <PriceRelationship commodityName={card.commodityName} indicatorName={card.name} indicatorId={card.id} correlation={card.priceCorrelation}
+        evidence={card.priceRelationshipEvidence} locale={locale} />
       {card.provenance && <p className="indicator-source">{card.provenance}</p>}
     </article>
   );

@@ -3,6 +3,7 @@ import { availableObservation, type DataObservation, type ObservationProvenance,
 import type { ArchiveEvidence } from "@/lib/snapshot-archive";
 import type { ReleaseEvidence } from "@/lib/release-evidence";
 import type { SourceRightsDisclosure } from "@/lib/source-rights";
+import type { PriceRelationshipEvidence } from "@/lib/price-relationship";
 
 export type Localized<T> = { en: T; tr: T };
 export type ScoreStatus = "bullish" | "neutral" | "bearish";
@@ -63,6 +64,7 @@ export type CommodityConfiguration = {
   scoreTitle: Localized<string>;
   summaryTone?: Localized<string>;
   priceRelationships?: Readonly<Record<string, number>>;
+  priceRelationshipEvidence?: Readonly<Record<string, PriceRelationshipEvidence>>;
   scoreSources?: Readonly<Record<string, "dxy" | "real-yields" | "m2" | "breakeven-5y" | "breakeven-10y" | "wgc-central-bank" | "wgc-etf-holdings" | "cftc-gold-cot" | "cftc-silver-cot" | "cftc-copper-cot" | "cftc-wti-cot" | "gpr" | "silver-industrial-demand" | "silver-solar-demand" | "silver-mine-supply" | "silver-etp-holdings" | "copper-industrial-demand" | "copper-mine-supply" | "china-pmi" | "eia-oil-demand" | "eia-oil-supply" | "eia-oil-inventories" | "eia-oil-spare-capacity" | "jodi-refinery">>;
   scoringPolicy?: {
     mode: "sourced-only" | "research";

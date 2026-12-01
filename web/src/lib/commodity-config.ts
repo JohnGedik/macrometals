@@ -79,7 +79,6 @@ export const commodityConfigurations = {
       "cot-positioning": "cftc-gold-cot",
       "geopolitical-risk": "gpr",
     },
-    priceRelationships: { "etf-holdings": 0.81, dxy: -0.74, "real-rates": -0.65, "central-bank-purchases": 0.48, m2: 0.55 },
     summaryTone: { en: "Monetary conditions and investment demand frame this outlook.", tr: "Bu görünüm parasal koşullar ve yatırım talebi çerçevesinde değerlendirilir." },
     market: { symbol: "GC=F", unit: "oz" },
     dashboardTitle: localized((locale) => messages[locale].macro.goldDashboardTitle),

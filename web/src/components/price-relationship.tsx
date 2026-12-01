@@ -1,12 +1,14 @@
 import { Info, Star } from "lucide-react";
 import { messages, type Locale } from "@/lib/i18n";
 import { classifyPriceRelationship } from "@/lib/price-relationship";
+import type { PriceRelationshipEvidence } from "@/lib/price-relationship";
 
-export function PriceRelationship({ commodityName, indicatorName, indicatorId, correlation, locale }: {
+export function PriceRelationship({ commodityName, indicatorName, indicatorId, correlation, evidence, locale }: {
   commodityName?: string;
   indicatorName: string;
   indicatorId: string;
   correlation?: number;
+  evidence?: PriceRelationshipEvidence;
   locale: Locale;
 }) {
   const t = messages[locale].macro;
@@ -22,6 +24,9 @@ export function PriceRelationship({ commodityName, indicatorName, indicatorId, c
   const impacts = { "very-high": t.relationshipVeryHigh, high: t.relationshipHigh, medium: t.relationshipMedium, low: t.relationshipLow, minimal: t.relationshipMinimal, unavailable: t.unavailable };
   const format = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" });
   const coefficient = data.correlation === null ? t.unavailable : format.format(data.correlation);
+  const evidenceDate = new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
+    year: "numeric", month: "short", timeZone: "UTC",
+  });
   const tooltipId = `${indicatorId}-price-relationship-tooltip`;
   const tooltip = data.correlation === null ? t.relationshipUnavailableNote
     : (data.correlation >= 0.3 ? t.relationshipPositiveTooltip : data.correlation <= -0.3 ? t.relationshipNegativeTooltip : t.relationshipWeakTooltip)
@@ -45,7 +50,14 @@ export function PriceRelationship({ commodityName, indicatorName, indicatorId, c
         </span>}
         <strong>{impacts[data.impact]}</strong>
       </div>
-      <p className="price-relationship-note">{data.correlation === null ? t.relationshipUnavailableNote : t.relationshipSuppliedNote}</p>
+      <p className="price-relationship-note">{data.correlation === null
+        ? t.relationshipUnavailableNote
+        : evidence
+          ? t.relationshipComputedNote
+            .replace("{count}", String(evidence.observations))
+            .replace("{start}", evidenceDate.format(evidence.start * 1000))
+            .replace("{end}", evidenceDate.format(evidence.end * 1000))
+          : t.relationshipSuppliedNote}</p>
     </section>
   );
 }

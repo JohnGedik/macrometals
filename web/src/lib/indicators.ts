@@ -19,6 +19,7 @@ import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDepen
 import { getEiaOilFeeds } from "@/lib/eia-oil";
 import { getCopperFeeds } from "@/lib/copper-data";
 import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
+import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
 
 export type { CommodityKey } from "@/lib/commodity-config";
 
@@ -49,6 +50,7 @@ export type IndicatorCardData = {
   scoreExclusion?: "sample" | "unapproved" | "unavailable" | null;
   commodityName?: string;
   priceCorrelation?: number;
+  priceRelationshipEvidence?: PriceRelationshipEvidence;
   dataHealth?: IndicatorDataHealth;
   severity?: string;
   provenance?: string;
@@ -547,8 +549,47 @@ function makeCard(
 function presentCommodityCard(card: IndicatorCardData, config: CommodityConfiguration, locale: Locale) {
   const research = config.scoringPolicy?.mode === "research";
   const labeled = { ...card, commodityName: config.name[locale],
-    priceCorrelation: research ? config.priceRelationships?.[card.id] : undefined };
+    priceCorrelation: config.priceRelationships?.[card.id] ?? card.priceCorrelation,
+    priceRelationshipEvidence: config.priceRelationshipEvidence?.[card.id] ?? card.priceRelationshipEvidence };
   return research ? labeled : hideUnverifiedSampleCard(labeled, locale);
+}
+
+function withPriceRelationships(
+  config: CommodityConfiguration,
+  pricePoints: readonly Point[],
+): CommodityConfiguration {
+  const relationships: Record<string, number> = {};
+  const evidence: Record<string, PriceRelationshipEvidence> = {};
+  for (const indicator of config.indicators) {
+    if (indicator.dataHealth?.kind !== "sourced" || indicator.dataHealth.status !== "fresh"
+        || !indicator.observations?.length) continue;
+    const result = calculatePriceRelationship(
+      indicator.observations,
+      pricePoints,
+      indicator.changeKind === "percentage" ? "percentage" : "difference",
+    );
+    if (!result) continue;
+    relationships[indicator.id] = result.correlation;
+    evidence[indicator.id] = result;
+  }
+  return { ...config, priceRelationships: relationships, priceRelationshipEvidence: evidence };
+}
+
+function withContextPriceRelationships(
+  cards: IndicatorCardData[],
+  pricePoints: readonly Point[],
+): IndicatorCardData[] {
+  return cards.map((card) => {
+    const mode = card.id.includes("real-rates") || card.id === "stress-index" || card.id === "oil-inventory"
+      ? "difference"
+      : "percentage";
+    const result = calculatePriceRelationship(card.chart?.points ?? [], pricePoints, mode);
+    return result ? {
+      ...card,
+      priceCorrelation: result.correlation,
+      priceRelationshipEvidence: result,
+    } : card;
+  });
 }
 
 export function presentCommodityModel(config: CommodityConfiguration, locale: Locale) {
@@ -610,7 +651,7 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
         dataHealth: indicator.dataHealth ? { ...indicator.dataHealth, observedAt: monthStart, checkedAt: requestStartedAt } : indicator.dataHealth,
       } : indicator),
   } : config;
-  const [dxy, realYields, m2, breakeven, cot, gpr, silverBreakeven, silverCot, copperCot, wtiCot, oilFeeds, copperFeeds, jodiRefinery] = await Promise.all([
+  const [dxy, realYields, m2, breakeven, cot, gpr, silverBreakeven, silverCot, copperCot, wtiCot, oilFeeds, copperFeeds, jodiRefinery, market] = await Promise.all([
     requestedSources.has("dxy") ? getFredSeries("DTWEXBGS") : Promise.resolve(null),
     requestedSources.has("real-yields") ? loadRealYields() : Promise.resolve(null),
     requestedSources.has("m2") ? getFredSeries("M2SL") : Promise.resolve(null),
@@ -624,6 +665,7 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     [...requestedSources].some((source) => source.startsWith("eia-oil-")) ? getEiaOilFeeds() : Promise.resolve({}),
     [...requestedSources].some((source) => source.startsWith("copper-") || source === "china-pmi") ? getCopperFeeds() : Promise.resolve({}),
     requestedSources.has("jodi-refinery") ? getJodiRefineryFeed() : Promise.resolve(null),
+    getMarketSeries(config.market.symbol, "1d", "5y"),
   ]);
   const checkedAt = Date.now() / 1000;
   const hydrationConfig = config.commodity === "gold" ? {
@@ -653,7 +695,7 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     gpr: gpr?.points ?? null,
   }, checkedAt,
     { "real-yields": realYields ?? {}, m2: m2 ?? {}, "breakeven-5y": breakeven ?? {}, "breakeven-10y": silverBreakeven ?? {} });
-  return presentCommodityModel(resolvedConfig, locale);
+  return presentCommodityModel(withPriceRelationships(resolvedConfig, market?.points ?? []), locale);
 }
 
 function contextDataHealth(card: IndicatorCardData, commodity: string): IndicatorDataHealth {
@@ -737,7 +779,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     const chartLabel = t.lastYear;
 
     return {
-      cards: [
+      cards: withContextPriceRelationships([
         makeCard(locale, metal, "copper-price", t.names.copperPrice, copper ? `$${number(copper.current, locale)}/lb` : "—", trend(copperChange, 1), copperImpact, t.explanations.copperPrice[copperImpact], { group: "context", chart: { points: lastYearPoints(copper?.points ?? []), unit: " USD/lb", digits: 3, label: chartLabel, zeroBaseline: false } }),
         makeCard(locale, metal, "live-real-rates", t.names.realRates, realYields ? `${number(realYields.current, locale)}%` : "—", trend(realYieldChange, 0.1), realYieldImpact, t.explanations.copperRates[realYieldImpact], { group: "context", chart: { points: lastYearPoints(realYields?.points ?? []), unit: "%", digits: 2, axisDigits: 1, label: chartLabel, zeroBaseline: false } }),
         makeCard(locale, metal, "live-dxy", t.names.dxy, dollar ? number(dollar.current, locale) : "—", trend(dollarChange, 0.75), dollarImpact, t.explanations.copperDxy[dollarImpact], { group: "context", chart: { points: lastYearPoints(dollar?.points ?? []), unit: "", digits: 0, label: chartLabel, zeroBaseline: false } }),
@@ -746,7 +788,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
           comparison: { label: t.fiveYearAverage, value: copperGoldAverage === null ? "—" : number(copperGoldAverage, locale, 5) },
           chart: { points: lastYearPoints(copperHistory), unit: "", digits: 5, label: chartLabel, zeroBaseline: false },
         }),
-      ].map((card) => ratioInputs[card.id] ? protectDerivedCard(card, ratioInputs[card.id], locale) : card),
+      ].map((card) => ratioInputs[card.id] ? protectDerivedCard(card, ratioInputs[card.id], locale) : card), copper?.points ?? []),
       source: t.copperSource,
     };
   }
@@ -812,7 +854,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     const silverImpact = ratioImpact(goldSilverCurrent, goldSilverAverage, true);
     const ratioYear = yearComparison(goldSilverHistory);
     return {
-      cards: [
+      cards: withContextPriceRelationships([
         makeCard(locale, direction, "gold-silver", t.names.goldSilver, goldSilverCurrent === null ? "—" : number(goldSilverCurrent, locale), trend(percentageChange(goldSilverHistory), 1), silverImpact, t.explanations.goldSilver["silver"][silverImpact], {
           group: "context",
           previousValue: ratioYear ? number(ratioYear.previous, locale) : "—",
@@ -823,7 +865,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
         { ...realRateCard, id: "live-real-rates", group: "context" as const },
         { ...dxyCard, id: "live-dxy", group: "context" as const },
         { ...stressCard, group: "context" as const },
-      ].map((card) => ratioInputs[card.id] ? protectDerivedCard(card, ratioInputs[card.id], locale) : card),
+      ].map((card) => ratioInputs[card.id] ? protectDerivedCard(card, ratioInputs[card.id], locale) : card), silver?.points ?? []),
       source: t.source,
     };
   }
@@ -836,7 +878,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
   const goldSilverYear = yearComparison(goldSilverHistory);
 
   return {
-    cards: [
+    cards: withContextPriceRelationships([
       makeCard(locale, direction, "gold-sp", t.names.goldSp, goldSpCurrent === null ? "—" : number(goldSpCurrent, locale, 3), trend(goldSpYear?.change ?? null, 1), goldSpImpact, t.explanations.goldSp[goldSpImpact], {
         group: "context",
         previousValue: goldSpYear ? number(goldSpYear.previous, locale, 3) : "—",
@@ -858,7 +900,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
         comparison: { label: t.historicalAverage, value: goldSilverAverage === null ? "—" : number(goldSilverAverage, locale, 2) },
         chart: { points: goldSilverChart, unit: "", digits: 0, label: chartLabel, zeroBaseline: false },
       }),
-    ].map((card) => ratioInputs[card.id] ? protectDerivedCard(card, ratioInputs[card.id], locale) : card),
+    ].map((card) => ratioInputs[card.id] ? protectDerivedCard(card, ratioInputs[card.id], locale) : card), gold?.points ?? []),
     source: t.source,
   };
 }
@@ -909,7 +951,7 @@ async function getOilIndicators(locale: Locale) {
     turkish ? "Petrol, beş yıllık ortalamaya göre altın karşısında zayıf." : "Oil is weak relative to gold versus the five-year average.",
     turkish ? "Eşleşen altın ve petrol verisi alınamadı." : "Matching gold and oil data is unavailable.");
   return {
-    cards: [
+    cards: withContextPriceRelationships([
       makeCard(locale, "oil", "oil-prices", "WTI / Brent (USD/bbl)", `WTI ${wti ? `$${number(wti.current, locale)}` : missing} / Brent ${brent ? `$${number(brent.current, locale)}` : missing}`, trend(wtiChange, 1), priceImpact, priceText, {
         comparison: { label: turkish ? "90 günlük değişim" : "90-day change", value: `WTI ${percent(wtiChange)} / Brent ${percent(brentChange)}` },
         provenance: `${marketSource("CL=F", wti?.currentTime)}; ${marketSource("BZ=F", brent?.currentTime)}`,
@@ -934,7 +976,7 @@ async function getOilIndicators(locale: Locale) {
     ].map((card) => card.id === "oil-gold-ratio" ? protectDerivedCard(card, [
       quoteDependency("gold", "Yahoo Finance · GC=F", gold, 5),
       quoteDependency("wti", "Yahoo Finance · CL=F", wti, 5),
-    ], locale) : card),
+    ], locale) : card), wti?.points ?? []),
     source: turkish ? "Vadeli işlem fiyatları gecikmeli olabilir; spot fiyat değildir." : "Futures quotes may be delayed and are not spot prices.",
   };
 }
