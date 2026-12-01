@@ -5,7 +5,7 @@ import { currentGoldSeasonality, goldSeasonalityProfile } from "@/lib/gold-macro
 import { getOilInventory } from "@/lib/oil-inventory";
 import { getCommodityConfiguration } from "@/lib/commodity-config";
 import { scoreCommodity, type CommodityConfiguration, type IndicatorDataHealth, type Observation } from "@/lib/commodity-score";
-import { fredApiResponseToCsv, fredSeriesDefinitions, monthlyPeriodIsRecent, parseFredObservations } from "@/lib/observation-data";
+import { annualPeriodIsRecent, fredApiResponseToCsv, fredSeriesDefinitions, monthlyPeriodIsRecent, parseFredObservations } from "@/lib/observation-data";
 import { createSourceSnapshot } from "@/lib/source-snapshots";
 import { archiveSourceSnapshot } from "@/lib/snapshot-archive";
 import { getH6ReleaseEvidence } from "@/lib/release-evidence";
@@ -14,13 +14,14 @@ import { hydrateCommodityObservations } from "@/lib/commodity-data";
 import { wgcCentralBankCountryObservations, wgcEtfSeriesId, wgcObservationFeeds } from "@/lib/wgc-gold-observations";
 import { silverIndustrialFeed, silverSolarFeed, silverMineFeed, silverEtpFeed } from "@/lib/silver-industrial-observations";
 import { cftcGoldCotApiUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
+import { silverEtpSeriesId } from "@/lib/silver-industrial-parser";
 import { gprDownloadUrl, gprSeriesId, parseRecentGprRows } from "@/lib/gpr";
 import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDependency } from "@/lib/derived-data";
 import { getEiaOilFeeds } from "@/lib/eia-oil";
 import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
 import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
 import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
-import { estimateGoldEtfHoldings } from "@/lib/gold-etf-estimate";
+import { estimateEtfHoldings, estimateGoldEtfHoldings } from "@/lib/gold-etf-estimate";
 
 export type { CommodityKey } from "@/lib/commodity-config";
 
@@ -742,7 +743,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
   const t = messages[locale].macro;
   if (metal === "oil") return getOilIndicators(locale);
   const historyRange = metal === "gold" ? "10y" : "5y";
-  const [dollar, gold, silver, oil, sp500, realYields, copper, chinaPmi, gld] = await Promise.all([
+  const [dollar, gold, silver, oil, sp500, realYields, copper, chinaPmi, gld, slv] = await Promise.all([
     getMarketSeries("DX-Y.NYB", "1wk", historyRange),
     getMarketSeries("GC=F", "1wk", historyRange),
     metal === "copper" ? Promise.resolve(null) : getMarketSeries("SI=F", "1wk", historyRange),
@@ -752,6 +753,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     metal === "copper" ? getMarketSeries("HG=F") : Promise.resolve(null),
     metal === "silver" ? getChinaPmiFeed() : Promise.resolve(null),
     metal === "gold" ? getMarketSeries("GLD", "1wk", "1y") : Promise.resolve(null),
+    metal === "silver" ? getMarketSeries("SLV", "1wk", "1y") : Promise.resolve(null),
   ]);
 
   const dollarChange = percentageChange(dollar?.points ?? null);
@@ -883,8 +885,61 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     };
     const silverImpact = ratioImpact(goldSilverCurrent, goldSilverAverage, true);
     const ratioYear = yearComparison(goldSilverHistory);
+    const silverEtpEstimate = estimateEtfHoldings(silverEtpFeed, slv?.points ?? []);
+    const silverEtpAnchor = silverEtpFeed.at(-1);
+    const silverEtpFresh = Boolean(silverEtpAnchor
+      && annualPeriodIsRecent(silverEtpAnchor, checkedAt, 16)
+      && slv?.points.length
+      && checkedAt - slv.points.at(-1)!.time <= 10 * 86400
+      && getSourceRights("silver-institute", silverEtpSeriesId).allowed
+      && getSourceRights("yahoo").allowed);
+    const silverEtpChange = silverEtpEstimate && silverEtpEstimate.points.length > 1
+      ? (silverEtpEstimate.current.value / silverEtpEstimate.points[0].value - 1) * 100
+      : null;
+    const silverEtpImpact = impactFromChange(silverEtpChange, 1, 1);
     return {
       cards: withContextPriceRelationships([
+        makeCard(locale, direction, "silver-etp-weekly-estimate",
+          locale === "tr" ? "Haftalık gümüş ETP varlık tahmini (SLV ayarlı)" : "Weekly silver ETP holdings estimate (SLV-adjusted)",
+          silverEtpFresh && silverEtpEstimate ? `${number(silverEtpEstimate.current.value, locale, 0)} Moz` : "—",
+          silverEtpFresh ? trend(silverEtpChange, 1) : "unavailable",
+          silverEtpFresh ? silverEtpImpact : "unavailable",
+          locale === "tr"
+            ? "Son resmi global yıl sonu Silver Survey ETP varlığı SLV fiyatının dayanak tarihinden sonraki yüzdesel hareketiyle ayarlanır. Bu fiziksel varlık verisi değildir ve resmi yıllık serinin veya makro puanın yerine geçmez."
+            : "The latest official global year-end Silver Survey ETP holdings value is adjusted by SLV's percentage move since the anchor date. This is not physical holdings data and does not replace the official annual series or macro score.",
+          {
+            group: "context",
+            previousValue: silverEtpEstimate
+              ? `${number(silverEtpEstimate.officialAnchor.value, locale, 0)} Moz`
+              : undefined,
+            comparison: {
+              label: locale === "tr" ? "Resmi dayanak değişimi" : "Change from official anchor",
+              value: silverEtpChange === null ? "—" : `${silverEtpChange > 0 ? "+" : ""}${number(silverEtpChange, locale, 1)}%`,
+            },
+            dataHealth: {
+              kind: "sourced",
+              status: silverEtpFresh && silverEtpEstimate ? "fresh" : "unavailable",
+              source: "Derived estimate · World Silver Survey anchor / SLV price",
+              url: silverEtpAnchor?.provenance?.sourceUrl,
+              frequency: "weekly",
+              observedAt: silverEtpEstimate?.current.time ?? null,
+              checkedAt,
+              maxAgeDays: 10,
+              reportingPeriod: silverEtpAnchor?.reportingPeriod,
+              rights: [getSourceRights("silver-institute", silverEtpSeriesId).disclosure, getSourceRights("yahoo").disclosure],
+              freshnessBasis: "derived-estimate",
+            },
+            provenance: silverEtpEstimate
+              ? `World Silver Survey global ETP anchor ${silverEtpAnchor?.reportingPeriod?.label ?? "latest"}; SLV weekly price proxy`
+              : "World Silver Survey global ETP anchor / SLV proxy unavailable",
+            chart: {
+              points: silverEtpFresh && silverEtpEstimate ? silverEtpEstimate.points : [],
+              unit: " Moz",
+              digits: 0,
+              label: locale === "tr" ? "Haftalık tahmin" : "Weekly estimate",
+              zeroBaseline: false,
+            },
+          }),
         makeCard(locale, direction, "silver-industrial-proxy",
           locale === "tr" ? "Gümüş endüstriyel talep göstergesi (Çin PMI)" : "Silver industrial demand proxy (China PMI)",
           pmi ? number(pmi.value, locale, 1) : "—",

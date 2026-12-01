@@ -2,31 +2,33 @@ import type { DataObservation } from "@/lib/observation-data";
 
 type Point = { time: number; value: number };
 
-export type GoldEtfEstimate = {
+export type EtfHoldingsEstimate = {
   points: Point[];
   officialAnchor: Point;
-  gldAnchor: Point;
+  marketAnchor: Point;
   current: Point;
 };
 
-export function estimateGoldEtfHoldings(
+export function estimateEtfHoldings(
   official: readonly DataObservation[],
-  gld: readonly Point[],
-): GoldEtfEstimate | null {
+  market: readonly Point[],
+): EtfHoldingsEstimate | null {
   const officialAnchor = official.filter((point) =>
     Number.isFinite(point.time) && Number.isFinite(point.value) && point.value > 0).at(-1);
-  const validGld = gld.filter((point) =>
+  const validMarket = market.filter((point) =>
     Number.isFinite(point.time) && Number.isFinite(point.value) && point.value > 0)
     .toSorted((first, second) => first.time - second.time);
-  const gldAnchor = officialAnchor
-    ? validGld.findLast((point) => point.time <= officialAnchor.time && officialAnchor.time - point.time <= 10 * 86400)
+  const marketAnchor = officialAnchor
+    ? validMarket.findLast((point) => point.time <= officialAnchor.time && officialAnchor.time - point.time <= 10 * 86400)
     : undefined;
-  if (!officialAnchor || !gldAnchor) return null;
+  if (!officialAnchor || !marketAnchor) return null;
 
-  const points = validGld.filter((point) => point.time >= gldAnchor.time).flatMap((point) => [{
+  const points = validMarket.filter((point) => point.time >= marketAnchor.time).flatMap((point) => [{
     time: point.time,
-    value: officialAnchor.value * point.value / gldAnchor.value,
+    value: officialAnchor.value * point.value / marketAnchor.value,
   }]);
   const current = points.at(-1);
-  return current ? { points, officialAnchor, gldAnchor, current } : null;
+  return current ? { points, officialAnchor, marketAnchor, current } : null;
 }
+
+export const estimateGoldEtfHoldings = estimateEtfHoldings;

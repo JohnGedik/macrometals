@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { calculatePriceRelationship, classifyPriceRelationship } from "./price-relationship.ts";
-import { estimateGoldEtfHoldings } from "./gold-etf-estimate.ts";
+import { estimateEtfHoldings, estimateGoldEtfHoldings } from "./gold-etf-estimate.ts";
 import { validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
 
 process.env.SOURCE_ARCHIVE_ENABLED = "false";
@@ -2009,6 +2009,19 @@ test("weekly gold ETF estimate scales the latest official anchor by GLD performa
   assert.equal(estimate.points.length, 3);
   assert.equal(estimate.officialAnchor.value, 4000);
   assert.equal(estimateGoldEtfHoldings([], estimate.points), null);
+});
+
+test("weekly silver ETP estimate uses the same market-ratio method without changing units", () => {
+  const estimate = estimateEtfHoldings([
+    { time: Date.parse("2025-12-31T12:00:00Z") / 1000, value: 1318 },
+  ], [
+    { time: Date.parse("2025-12-26T12:00:00Z") / 1000, value: 30 },
+    { time: Date.parse("2026-01-02T12:00:00Z") / 1000, value: 31.5 },
+  ]);
+  assert.ok(estimate);
+  assert.equal(estimate.current.value, 1383.9);
+  assert.equal(estimate.officialAnchor.value, 1318);
+  assert.equal(estimate.marketAnchor.value, 30);
 });
 
 test("unverified price relationship constants do not leak into dashboards", async () => {
