@@ -11,7 +11,7 @@ import { archiveSourceSnapshot } from "@/lib/snapshot-archive";
 import { getH6ReleaseEvidence } from "@/lib/release-evidence";
 import { fredArchivePermitted, getSourceRights, type SourceRightsDisclosure } from "@/lib/source-rights";
 import { hydrateCommodityObservations } from "@/lib/commodity-data";
-import { wgcCentralBankCountryObservations, wgcObservationFeeds } from "@/lib/wgc-gold-observations";
+import { wgcCentralBankCountryObservations, wgcEtfSeriesId, wgcObservationFeeds } from "@/lib/wgc-gold-observations";
 import { silverIndustrialFeed, silverSolarFeed, silverMineFeed, silverEtpFeed } from "@/lib/silver-industrial-observations";
 import { cftcGoldCotApiUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
 import { gprDownloadUrl, gprSeriesId, parseRecentGprRows } from "@/lib/gpr";
@@ -20,6 +20,7 @@ import { getEiaOilFeeds } from "@/lib/eia-oil";
 import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
 import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
 import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
+import { estimateGoldEtfHoldings } from "@/lib/gold-etf-estimate";
 
 export type { CommodityKey } from "@/lib/commodity-config";
 
@@ -741,7 +742,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
   const t = messages[locale].macro;
   if (metal === "oil") return getOilIndicators(locale);
   const historyRange = metal === "gold" ? "10y" : "5y";
-  const [dollar, gold, silver, oil, sp500, realYields, copper, chinaPmi] = await Promise.all([
+  const [dollar, gold, silver, oil, sp500, realYields, copper, chinaPmi, gld] = await Promise.all([
     getMarketSeries("DX-Y.NYB", "1wk", historyRange),
     getMarketSeries("GC=F", "1wk", historyRange),
     metal === "copper" ? Promise.resolve(null) : getMarketSeries("SI=F", "1wk", historyRange),
@@ -750,6 +751,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     loadRealYields(),
     metal === "copper" ? getMarketSeries("HG=F") : Promise.resolve(null),
     metal === "silver" ? getChinaPmiFeed() : Promise.resolve(null),
+    metal === "gold" ? getMarketSeries("GLD", "1wk", "1y") : Promise.resolve(null),
   ]);
 
   const dollarChange = percentageChange(dollar?.points ?? null);
@@ -921,9 +923,66 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
   const goldSpYear = yearComparison(goldSpHistory);
   const goldOilYear = yearComparison(goldOilHistory);
   const goldSilverYear = yearComparison(goldSilverHistory);
+  const goldEtfEstimate = estimateGoldEtfHoldings(wgcObservationFeeds["wgc-etf-holdings"], gld?.points ?? []);
+  const goldEtfAnchor = wgcObservationFeeds["wgc-etf-holdings"].at(-1);
+  const goldEtfCheckedAt = Date.now() / 1000;
+  const goldEtfFresh = Boolean(goldEtfAnchor
+    && monthlyPeriodIsRecent(goldEtfAnchor, goldEtfCheckedAt, 2)
+    && gld?.points.length
+    && goldEtfCheckedAt - gld.points.at(-1)!.time <= 10 * 86400
+    && getSourceRights("wgc", wgcEtfSeriesId).allowed
+    && getSourceRights("yahoo").allowed);
+  const goldEtfChange = goldEtfEstimate && goldEtfEstimate.points.length > 1
+    ? (goldEtfEstimate.current.value / goldEtfEstimate.points[0].value - 1) * 100
+    : null;
+  const goldEtfImpact = impactFromChange(goldEtfChange, 1, 1);
+  const goldEtfHealth: IndicatorDataHealth = {
+    kind: "sourced",
+    status: goldEtfFresh && goldEtfEstimate ? "fresh" : "unavailable",
+    source: "Derived estimate · World Gold Council anchor / GLD price",
+    url: "https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows",
+    frequency: "weekly",
+    observedAt: goldEtfEstimate?.current.time ?? null,
+    checkedAt: goldEtfCheckedAt,
+    maxAgeDays: 10,
+    reportingPeriod: goldEtfAnchor?.reportingPeriod,
+    rights: [getSourceRights("wgc", wgcEtfSeriesId).disclosure, getSourceRights("yahoo").disclosure],
+    freshnessBasis: "derived-estimate",
+  };
 
   return {
     cards: withContextPriceRelationships([
+      makeCard(locale, direction, "gold-etf-weekly-estimate",
+        locale === "tr" ? "Haftalık altın ETF varlık tahmini (GLD ayarlı)" : "Weekly gold ETF holdings estimate (GLD-adjusted)",
+        goldEtfFresh && goldEtfEstimate ? `${number(goldEtfEstimate.current.value, locale, 0)} t` : "—",
+        goldEtfFresh ? trend(goldEtfChange, 1) : "unavailable",
+        goldEtfFresh ? goldEtfImpact : "unavailable",
+        locale === "tr"
+          ? "Son resmi WGC küresel ETF varlığı GLD fiyatının resmi dayanak tarihinden sonraki yüzdesel hareketiyle ayarlanır. Bu fiziksel varlık verisi değildir ve resmi aylık serinin veya makro puanın yerine geçmez."
+          : "The latest official WGC global ETF holdings value is adjusted by GLD's percentage move since the official anchor date. This is not physical holdings data and does not replace the official monthly series or macro score.",
+        {
+          group: "context",
+          previousValue: goldEtfEstimate
+            ? `${number(goldEtfEstimate.officialAnchor.value, locale, 0)} t`
+            : undefined,
+          comparison: {
+            label: locale === "tr" ? "Resmi WGC dayanağından değişim" : "Change from official WGC anchor",
+            value: goldEtfChange === null ? "—" : `${goldEtfChange > 0 ? "+" : ""}${number(goldEtfChange, locale, 1)}%`,
+          },
+          dataHealth: goldEtfHealth,
+          provenance: goldEtfEstimate
+            ? `WGC global holdings anchor ${goldEtfAnchor?.reportingPeriod?.label ?? "latest"}; GLD weekly price proxy`
+            : "WGC global holdings anchor / GLD proxy unavailable",
+          chart: {
+            points: goldEtfFresh && goldEtfEstimate
+              ? goldEtfEstimate.points.map((point) => ({ ...point }))
+              : [],
+            unit: " t",
+            digits: 0,
+            label: locale === "tr" ? "Haftalık tahmin" : "Weekly estimate",
+            zeroBaseline: false,
+          },
+        }),
       makeCard(locale, direction, "gold-sp", t.names.goldSp, goldSpCurrent === null ? "—" : number(goldSpCurrent, locale, 3), trend(goldSpYear?.change ?? null, 1), goldSpImpact, t.explanations.goldSp[goldSpImpact], {
         group: "context",
         previousValue: goldSpYear ? number(goldSpYear.previous, locale, 3) : "—",

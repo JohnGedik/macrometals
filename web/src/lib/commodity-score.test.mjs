@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
 import { calculatePriceRelationship, classifyPriceRelationship } from "./price-relationship.ts";
+import { estimateGoldEtfHoldings } from "./gold-etf-estimate.ts";
 import { validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
 
 process.env.SOURCE_ARCHIVE_ENABLED = "false";
@@ -1989,6 +1990,25 @@ test("price relationships are computed from aligned historical changes", () => {
   assert.equal(computed.start, indicators[0].time);
   assert.equal(computed.end, indicators.at(-1).time);
   assert.equal(calculatePriceRelationship(indicators.slice(0, 4), alignedPrices, "difference"), null);
+});
+
+test("weekly gold ETF estimate scales the latest official anchor by GLD performance", () => {
+  const estimate = estimateGoldEtfHoldings([
+    {
+      time: Date.parse("2026-10-31T12:00:00Z") / 1000,
+      value: 4000,
+      reportingPeriod: { start: "2026-10-01", end: "2026-10-31", label: "2026-10", frequency: "monthly" },
+    },
+  ], [
+    { time: Date.parse("2026-10-30T12:00:00Z") / 1000, value: 300 },
+    { time: Date.parse("2026-11-06T12:00:00Z") / 1000, value: 306 },
+    { time: Date.parse("2026-11-13T12:00:00Z") / 1000, value: 312 },
+  ]);
+  assert.ok(estimate);
+  assert.equal(estimate.current.value, 4160);
+  assert.equal(estimate.points.length, 3);
+  assert.equal(estimate.officialAnchor.value, 4000);
+  assert.equal(estimateGoldEtfHoldings([], estimate.points), null);
 });
 
 test("unverified price relationship constants do not leak into dashboards", async () => {

@@ -114,6 +114,8 @@ npm run import:wgc -- "C:\path\to\changes-workbook.xlsx" "C:\path\to\etf-workboo
 
 The importer writes derived monthly aggregates and country-level reserve changes to `web/src/lib/wgc-gold-observations.json`; do not commit the raw workbooks. Aggregate public display is controlled by `WGC_CENTRAL_BANK_GOLD_PUBLIC_USE_CONFIRMED` and `WGC_GOLD_ETF_PUBLIC_USE_CONFIRMED`. Individual-country display additionally requires `WGC_CENTRAL_BANK_GOLD_COUNTRY_DISPLAY_CONFIRMED=true` and should remain disabled until the applicable permission is confirmed. The anonymous cron downloader is not an authenticated WGC service and does not replace this import step.
 
+The Gold context panel also provides a weekly **GLD-adjusted gold ETF holdings estimate**. It starts from the latest official WGC global month-end holdings value and scales it by the subsequent GLD price return: `estimate = official anchor × GLD current / GLD at anchor`. This is explicitly a proxy, not measured physical global ETF holdings. It is non-scored and remains unavailable unless both the WGC official anchor and Yahoo/GLD market history are fresh and permitted.
+
 ### Industrial silver demand
 
 The Silver dashboard uses The Silver Institute / Metals Focus [World Silver Survey 2026](https://silverinstitute.org/wp-content/uploads/2026/04/World-Silver-Survey-2026.pdf#page=11), "Silver Supply and Demand", Industrial (total), printed page 9 / PDF page 11. Its nine annual global flow observations cover 2017-2025 in million troy ounces. The 2026 forecast is excluded; 2025 demand is 657.4 Moz, down 3.2% from the same edition's revised 2024 total of 679.0 Moz.
