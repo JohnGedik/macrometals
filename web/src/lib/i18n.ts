@@ -186,6 +186,7 @@ export const messages = {
     },
     commodityHeader: {
       currentPrice: "Current price",
+      chinaPremium: "China premium",
       dailyChange: "Daily change",
       oneYearReturn: "1-year return",
       high52Week: "52-week high",
@@ -798,6 +799,7 @@ export const messages = {
     },
     commodityHeader: {
       currentPrice: "Güncel fiyat",
+      chinaPremium: "Çin primi",
       dailyChange: "Günlük değişim",
       oneYearReturn: "1 yıllık getiri",
       high52Week: "52 haftalık en yüksek",

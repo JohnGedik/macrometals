@@ -34,6 +34,7 @@ export function CommodityHeader({
   data: CommodityHeaderData;
   labels: {
     currentPrice: string;
+    chinaPremium: string;
     dailyChange: string;
     oneYearReturn: string;
     high52Week: string;
@@ -64,10 +65,17 @@ export function CommodityHeader({
     })) ticks.push(point.time);
     return ticks;
   }, []);
-  const compactTicks = range === "1w" || range === "1d" || quarterTicks.length <= 5
-    ? quarterTicks
-    : Array.from({ length: 5 }, (_, index) => quarterTicks[Math.round(index * (quarterTicks.length - 1) / 4)]);
+  const shortTicks = points.length <= 5
+    ? points.map((point) => point.time)
+    : Array.from({ length: 5 }, (_, index) => points[Math.round(index * (points.length - 1) / 4)].time);
+  const compactTicks = range === "1m" || range === "1w" || range === "1d"
+    ? shortTicks
+    : quarterTicks.length <= 5 ? quarterTicks
+      : Array.from({ length: 5 }, (_, index) => quarterTicks[Math.round(index * (quarterTicks.length - 1) / 4)]);
   const formatPrice = (value: number | null) => value === null ? "—" : `$${priceFormat.format(value)} / ${data.unit}`;
+  const formatPremium = (value: number | null) => value === null
+    ? "—"
+    : `${value > 0 ? "+" : value < 0 ? "−" : ""}$${priceFormat.format(Math.abs(value))} / troy oz`;
   const formatPercent = (value: number | null) => value === null ? "—" : `${percentFormat.format(value)}%`;
   const observed = data.observedAt === null ? "—" : dateFormat.format(new Date(data.observedAt * 1000));
 
@@ -75,8 +83,18 @@ export function CommodityHeader({
     <section className="commodity-header" aria-label={`${name} market summary`}>
       <h1 id="macro-indicators-title">{title}</h1>
       <div className="commodity-header-overview">
-        <p className="eyebrow">{labels.currentPrice}</p>
-        <strong className="commodity-current-price">{formatPrice(data.price)}</strong>
+        <div className="commodity-headline-prices">
+          <div>
+            <p className="eyebrow">{labels.currentPrice}</p>
+            <strong className="commodity-current-price">{formatPrice(data.price)}</strong>
+          </div>
+          {data.chinaPremium && <div className="commodity-china-premium">
+            <p className="eyebrow">{labels.chinaPremium}</p>
+            <strong className={data.chinaPremium.value === null ? "" : data.chinaPremium.value >= 0 ? "metric-positive" : "metric-negative"}>
+              {formatPremium(data.chinaPremium.value)}
+            </strong>
+          </div>}
+        </div>
         <dl className="commodity-metrics">
           <div className={data.dailyChange === null ? "" : data.dailyChange >= 0 ? "metric-positive" : "metric-negative"}>
             <dt>{labels.dailyChange}</dt><dd>{formatPercent(data.dailyChange)}</dd>
@@ -107,8 +125,17 @@ export function CommodityHeader({
               ticks={compactTicks}
               padding={{ left: 20, right: 20 }}
               tickFormatter={(time: number) => {
+                if (range === "1d" || range === "1w") {
+                  return new Intl.DateTimeFormat(localeCode, {
+                    month: "short", day: "numeric",
+                    ...(range === "1d" ? { hour: "numeric" } : {}),
+                    timeZone: "UTC",
+                  }).format(new Date(time * 1000));
+                }
                 const parts = monthYearFormat.formatToParts(new Date(time * 1000));
-                return `${parts.find((part) => part.type === "month")?.value ?? ""}-${parts.find((part) => part.type === "year")?.value ?? ""}`;
+                return range === "1m"
+                  ? new Intl.DateTimeFormat(localeCode, { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000))
+                  : `${parts.find((part) => part.type === "month")?.value ?? ""}-${parts.find((part) => part.type === "year")?.value ?? ""}`;
               }}
               tick={{ fill: "#888888", fontSize: 10 }}
               tickLine={false}

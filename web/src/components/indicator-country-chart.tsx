@@ -72,7 +72,7 @@ export function IndicatorCountryChart({
   }, [availableComparisons, cardId, comparisons, end, filteredPoints, maximized, name, start]);
   const ranges: ChartRange[] = maximized
     ? ["max", "10y", "5y", "2y", "1y", "6m", "3m", "1m", "1w"]
-    : ["1y"];
+    : [];
   const rangeLabels: Record<ChartRange, string> = {
     max: "Max", "10y": "10Y", "5y": "5Y", "2y": "2Y", "1y": "1Y",
     "6m": "6M", "3m": "3M", "1m": "1M", "1w": "1W",
@@ -87,11 +87,10 @@ export function IndicatorCountryChart({
       </select>
     </label>}
     <div className="indicator-chart-toolbar">
-      <div className="indicator-chart-ranges" role="group" aria-label={t.chartRange}>
-        {ranges.map((value) => <button type="button" key={value} aria-pressed={requestedRange === value}
-          disabled={!maximized}
+      {maximized && <div className="indicator-chart-ranges" role="group" aria-label={t.chartRange}>
+        {ranges.map((value) => <button type="button" key={value} aria-pressed={range === value}
           onClick={() => setRange(value)}>{rangeLabels[value]}</button>)}
-      </div>
+      </div>}
       <details className="indicator-chart-comparisons">
         <summary>{t.compareIndicators.replace("{count}", String(maximized ? comparisons.length : 1))}</summary>
         <div>

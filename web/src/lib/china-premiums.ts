@@ -14,27 +14,33 @@ type PremiumRow = {
   premiumPercent: number;
 };
 
-function observations(rows: readonly PremiumRow[]): Observation[] {
+const troyOuncesPerKilogram = 32.15074656862798;
+const gramsPerTroyOunce = 31.1034768;
+
+function observations(rows: readonly PremiumRow[], commodity: "gold" | "silver"): Observation[] {
   return rows.flatMap((row) => {
     const time = Date.parse(`${row.date}T12:00:00Z`) / 1000;
-    return Number.isFinite(time) && Number.isFinite(row.premium)
-      ? [{ time, value: row.premium }]
+    const value = commodity === "gold"
+      ? row.premium * gramsPerTroyOunce / row.fx
+      : row.premium / troyOuncesPerKilogram / row.fx;
+    return Number.isFinite(time) && Number.isFinite(value)
+      ? [{ time, value }]
       : [];
   });
 }
 
 export const chinaGoldPremium = {
   generatedAt: Date.parse(snapshot.generatedAt) / 1000,
-  points: observations(snapshot.gold),
+  points: observations(snapshot.gold, "gold"),
   latest: snapshot.gold.at(-1),
-  method: snapshot.method.gold,
+  method: `${snapshot.method.gold}; premium converted from CNY/g to USD/troy oz using the same-day USDCNY rate`,
 };
 
 export const chinaSilverPremium = {
   generatedAt: Date.parse(snapshot.generatedAt) / 1000,
-  points: observations(snapshot.silver),
+  points: observations(snapshot.silver, "silver"),
   latest: snapshot.silver.at(-1),
-  method: snapshot.method.silver,
+  method: `${snapshot.method.silver}; premium converted from CNY/kg to USD/troy oz using the same-day USDCNY rate`,
 };
 
 export function chinaPremiumHealth(commodity: "gold" | "silver"): IndicatorDataHealth {

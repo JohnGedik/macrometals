@@ -2073,6 +2073,10 @@ test("China premiums use exact Yahoo/SGE unit conversion and same-date alignment
     chinaGoldPremium.latest.sge - chinaGoldPremium.latest.benchmarkCny);
   assert.equal(chinaSilverPremium.latest.premium,
     chinaSilverPremium.latest.sge - chinaSilverPremium.latest.benchmarkCny);
+  assert.ok(Math.abs(chinaGoldPremium.points.at(-1).value
+    - chinaGoldPremium.latest.premium * 31.1034768 / chinaGoldPremium.latest.fx) < 1e-9);
+  assert.ok(Math.abs(chinaSilverPremium.points.at(-1).value
+    - chinaSilverPremium.latest.premium / 32.15074656862798 / chinaSilverPremium.latest.fx) < 1e-9);
   assert.ok(chinaGoldPremium.latest.date <= "2026-11-30");
   assert.ok(chinaSilverPremium.latest.date <= "2026-11-30");
 });

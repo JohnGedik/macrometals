@@ -85,6 +85,10 @@ export type MacroScoreSummary = {
 
 export type CommodityHeaderData = {
   price: number | null;
+  chinaPremium?: {
+    value: number | null;
+    observedAt: number | null;
+  };
   dailyChange: number | null;
   oneYearReturn: number | null;
   high52Week: number | null;
@@ -750,22 +754,19 @@ function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): Indicat
   const health = chinaPremiumHealth(commodity);
   const latest = source.points.at(-1);
   const change = periodChange(source.points, 90);
-  const threshold = commodity === "gold" ? 1 : 100;
+  const threshold = commodity === "gold" ? 5 : 0.5;
   const available = health.status === "fresh" && latest;
-  const unit = commodity === "gold" ? " CNY/g" : " CNY/kg";
+  const unit = " USD/troy oz";
+  const digits = 2;
   const label = commodity === "gold"
     ? locale === "tr" ? "Çin Altın Primi" : "China Gold Premium"
     : locale === "tr" ? "Çin Gümüş Primi" : "China Silver Premium";
   const value = available
-    ? `${latest.value > 0 ? "+" : ""}${number(latest.value, locale, commodity === "gold" ? 1 : 0)}${unit}`
+    ? `${latest.value > 0 ? "+" : latest.value < 0 ? "−" : ""}$${number(Math.abs(latest.value), locale, digits)}/troy oz`
     : "—";
   const explanation = locale === "tr"
-    ? commodity === "gold"
-      ? "SGE Au99.99 kapanışı ile Yahoo GC=F vadeli işlemlerinin aynı günkü USDCNY kuru kullanılarak CNY/g birimine çevrilmesi arasındaki fark. Bu, resmi LBMA primi değil, Yahoo karşılaştırmalı göstergesidir."
-      : "SGE Ag(T+D) kapanışı ile Yahoo SI=F vadeli işlemlerinin aynı günkü USDCNY kuru kullanılarak CNY/kg birimine çevrilmesi arasındaki fark. Bu, resmi LBMA primi değil, Yahoo karşılaştırmalı göstergesidir."
-    : commodity === "gold"
-      ? "SGE Au99.99 close minus the same-day Yahoo GC=F close converted with USDCNY into CNY/g. This is a Yahoo-benchmark proxy, not an official LBMA premium."
-      : "SGE Ag(T+D) close minus the same-day Yahoo SI=F close converted with USDCNY into CNY/kg. This is a Yahoo-benchmark proxy, not an official LBMA premium.";
+    ? `SGE ${commodity === "gold" ? "Au99.99" : "Ag(T+D)"} kapanışı ile aynı günkü Yahoo ${commodity === "gold" ? "GC=F" : "SI=F"} kapanışı arasındaki fark, aynı günkü USDCNY kuru kullanılarak troy ons başına ABD dolarına çevrilir. Bu, resmi LBMA primi değil, Yahoo karşılaştırmalı göstergesidir.`
+    : `The SGE ${commodity === "gold" ? "Au99.99" : "Ag(T+D)"} close minus the same-day Yahoo ${commodity === "gold" ? "GC=F" : "SI=F"} close, converted with the same-day USDCNY rate to U.S. dollars per troy ounce. This is a Yahoo-benchmark proxy, not an official LBMA premium.`;
   return makeCard(locale, commodity, `china-${commodity}-premium`, label, value,
     available ? trend(change, threshold) : "unavailable",
     available ? impactFromChange(change, 1, threshold) : "unavailable",
@@ -773,14 +774,14 @@ function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): Indicat
       group: "context",
       comparison: {
         label: locale === "tr" ? "90 günlük değişim" : "90-day change",
-        value: change === null ? "—" : `${change > 0 ? "+" : ""}${number(change, locale, commodity === "gold" ? 1 : 0)}${unit}`,
+        value: change === null ? "—" : `${change > 0 ? "+" : change < 0 ? "−" : ""}$${number(Math.abs(change), locale, digits)}/troy oz`,
       },
       dataHealth: health,
       provenance: `${source.method}; snapshot generated ${new Date(source.generatedAt * 1000).toISOString().slice(0, 10)}`,
       chart: {
         points: available ? lastYearPoints([...source.points]) : [],
         unit,
-        digits: commodity === "gold" ? 1 : 0,
+        digits,
         label: locale === "tr" ? "Günlük prim · son yıl" : "Daily premium · last year",
         zeroBaseline: true,
       },
@@ -1192,9 +1193,22 @@ async function getOilIndicators(locale: Locale) {
 
 export async function getCommodityHeaderData(config: CommodityConfiguration): Promise<CommodityHeaderData> {
   const spec = config.market;
+  const premiumSource = config.commodity === "gold"
+    ? chinaGoldPremium
+    : config.commodity === "silver"
+      ? chinaSilverPremium
+      : null;
+  const premiumHealth = premiumSource ? chinaPremiumHealth(config.commodity as "gold" | "silver") : null;
+  const chinaPremium = premiumSource ? {
+    value: premiumHealth?.status === "fresh" ? premiumSource.points.at(-1)?.value ?? null : null,
+    observedAt: premiumSource.points.at(-1)?.time ?? null,
+  } : undefined;
   const series = await getMarketSeries(spec.symbol, "1d", "10y");
-  const rights = [getSourceRights("yahoo").disclosure];
-  if (!series) return { price: null, dailyChange: null, oneYearReturn: null, high52Week: null, low52Week: null, observedAt: null, unit: spec.unit, points: [], history: [], rights };
+  const rights = [...new Map([
+    getSourceRights("yahoo").disclosure,
+    ...(premiumHealth?.rights ?? []),
+  ].map((disclosure) => [disclosure.termsUrl, disclosure])).values()];
+  if (!series) return { price: null, chinaPremium, dailyChange: null, oneYearReturn: null, high52Week: null, low52Week: null, observedAt: null, unit: spec.unit, points: [], history: [], rights };
 
   const last = series.points.at(-1);
   const previousClose = previousCloseForQuote(series);
@@ -1210,6 +1224,7 @@ export async function getCommodityHeaderData(config: CommodityConfiguration): Pr
 
   return {
     price: series.current,
+    chinaPremium,
     dailyChange,
     oneYearReturn,
     high52Week,

@@ -3022,7 +3022,14 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-.commodity-header-overview > .eyebrow {
+.commodity-headline-prices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 28px;
+  width: 100%;
+}
+
+.commodity-headline-prices .eyebrow {
   margin: 0 0 5px;
 }
 
@@ -3045,6 +3052,22 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
+
+.commodity-china-premium {
+  min-width: 0;
+}
+
+.commodity-china-premium > strong {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.commodity-china-premium > strong.metric-positive { color: #39745e; }
+.commodity-china-premium > strong.metric-negative { color: #bd5a43; }
 
 .commodity-metrics {
   display: grid;
