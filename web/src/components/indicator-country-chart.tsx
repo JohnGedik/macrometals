@@ -1,9 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { IndicatorCardData } from "@/lib/indicators";
-import type { Locale } from "@/lib/i18n";
-import { IndicatorChart } from "@/components/indicator-chart";
+import { messages, type Locale } from "@/lib/i18n";
+import { IndicatorChart, type IndicatorChartSeries } from "@/components/indicator-chart";
+
+type ChartRange = "max" | "10y" | "5y" | "2y" | "1y" | "6m" | "3m" | "1m" | "1w";
+const colors = ["#D4AF37", "#39745e", "#bd5a43", "#5876a3", "#8b6aa5", "#d17b39"];
+
+function rangeStart(range: ChartRange, end: number) {
+  if (range === "max") return -Infinity;
+  const date = new Date(end * 1000);
+  if (range.endsWith("y")) date.setUTCFullYear(date.getUTCFullYear() - Number(range.slice(0, -1)));
+  else if (range.endsWith("m")) date.setUTCMonth(date.getUTCMonth() - Number(range.slice(0, -1)));
+  else date.setUTCDate(date.getUTCDate() - 7);
+  return date.getTime() / 1000;
+}
 
 export function IndicatorCountryChart({
   chart,
@@ -12,6 +24,9 @@ export function IndicatorCountryChart({
   countryLabel,
   allCountriesLabel,
   lastYearLabel,
+  comparisonCards,
+  cardId,
+  maximized,
 }: {
   chart: NonNullable<IndicatorCardData["chart"]>;
   name: string;
@@ -19,11 +34,51 @@ export function IndicatorCountryChart({
   countryLabel: string;
   allCountriesLabel: string;
   lastYearLabel: string;
+  comparisonCards: IndicatorCardData[];
+  cardId: string;
+  maximized: boolean;
 }) {
   const [selected, setSelected] = useState("");
-  const points = chart.series?.find(({ label }) => label === selected)?.points ?? chart.points;
+  const [range, setRange] = useState<ChartRange>("max");
+  const [comparisons, setComparisons] = useState<string[]>([cardId, "commodity-price"]);
+  const t = messages[locale].macro;
+  const sourcePoints = chart.series?.find(({ label }) => label === selected)?.points ?? chart.points;
+  const availableComparisons = comparisonCards.filter((card) =>
+    card.id !== cardId && card.chart?.points.length && card.chart.points.some((point) => point.time && Number.isFinite(point.value)));
+  const requestedRange = maximized ? range : "1y";
+  const end = sourcePoints.at(-1)?.time ?? 0;
+  const start = rangeStart(requestedRange, end);
+  const filteredPoints = sourcePoints.filter((point) => point.time >= start && point.time <= end);
+  const series = useMemo<IndicatorChartSeries[]>(() => {
+    const selectedCards = availableComparisons.filter((card) =>
+      comparisons.includes(card.id) && (maximized || card.id !== "commodity-price"));
+    const raw = [
+      ...(comparisons.includes(cardId)
+        ? [{ id: "primary", label: name, points: filteredPoints, color: colors[0] }]
+        : []),
+      ...selectedCards.map((card, index) => ({
+        id: `compare-${card.id}`,
+        label: card.name,
+        points: card.chart!.points.filter((point) => point.time >= start && point.time <= end),
+        color: colors[(index + 1) % colors.length],
+      }))];
+    if (!maximized) return raw;
+    const baseline = raw.map((item) => ({ item, first: item.points.find((point) => Number.isFinite(point.value) && point.value !== 0) }));
+    return baseline.map(({ item, first }) => ({
+      ...item,
+      points: first ? item.points.flatMap((point) =>
+        Number.isFinite(point.value) ? [{ ...point, value: point.value / first.value * 100 }] : []) : [],
+    }));
+  }, [availableComparisons, cardId, comparisons, end, filteredPoints, maximized, name, start]);
+  const ranges: ChartRange[] = maximized
+    ? ["max", "10y", "5y", "2y", "1y", "6m", "3m", "1m", "1w"]
+    : ["1y"];
+  const rangeLabels: Record<ChartRange, string> = {
+    max: "Max", "10y": "10Y", "5y": "5Y", "2y": "2Y", "1y": "1Y",
+    "6m": "6M", "3m": "3M", "1m": "1M", "1w": "1W",
+  };
 
-  return <div className="indicator-country-chart">
+  return <div className={`indicator-country-chart${maximized ? " indicator-chart-maximized" : ""}`}>
     {!!chart.series?.length && <label className="indicator-country-filter">
       <span>{countryLabel}</span>
       <select value={selected} onChange={(event) => setSelected(event.target.value)}>
@@ -31,8 +86,33 @@ export function IndicatorCountryChart({
         {chart.series.map(({ label }) => <option key={label} value={label}>{label}</option>)}
       </select>
     </label>}
-    <IndicatorChart name={selected ? `${name}: ${selected}` : name} points={points} locale={locale}
+    <div className="indicator-chart-toolbar">
+      <div className="indicator-chart-ranges" role="group" aria-label={t.chartRange}>
+        {ranges.map((value) => <button type="button" key={value} aria-pressed={requestedRange === value}
+          disabled={!maximized}
+          onClick={() => setRange(value)}>{rangeLabels[value]}</button>)}
+      </div>
+      <details className="indicator-chart-comparisons">
+        <summary>{t.compareIndicators.replace("{count}", String(maximized ? comparisons.length : 1))}</summary>
+        <div>
+          <label>
+            <input type="checkbox" checked={comparisons.includes(cardId)}
+              onChange={(event) => setComparisons((current) =>
+                event.target.checked ? [...new Set([...current, cardId])] : current.filter((id) => id !== cardId))} />
+            <span>{name}</span>
+          </label>
+          {maximized && availableComparisons.map((card) => <label key={card.id}>
+            <input type="checkbox" checked={comparisons.includes(card.id)}
+              onChange={(event) => setComparisons((current) =>
+                event.target.checked ? [...current, card.id] : current.filter((id) => id !== card.id))} />
+            <span>{card.name}</span>
+          </label>)}
+        </div>
+      </details>
+    </div>
+    <IndicatorChart name={selected ? `${name}: ${selected}` : name} points={filteredPoints} locale={locale}
       unit={chart.unit} digits={chart.digits} axisDigits={chart.axisDigits} lastYearLabel={lastYearLabel}
-      chartLabel={chart.label} zeroBaseline={chart.zeroBaseline} />
+      chartLabel={chart.label} zeroBaseline={chart.zeroBaseline && !maximized} series={series}
+      normalized={maximized} compact={!maximized} />
   </div>;
 }

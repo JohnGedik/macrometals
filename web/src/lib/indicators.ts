@@ -92,6 +92,7 @@ export type CommodityHeaderData = {
   observedAt: number | null;
   unit: string;
   points: IndicatorChartPoint[];
+  history: IndicatorChartPoint[];
   rights: SourceRightsDisclosure[];
 };
 
@@ -1191,17 +1192,21 @@ async function getOilIndicators(locale: Locale) {
 
 export async function getCommodityHeaderData(config: CommodityConfiguration): Promise<CommodityHeaderData> {
   const spec = config.market;
-  const series = await getMarketSeries(spec.symbol, "1d", "1y");
+  const series = await getMarketSeries(spec.symbol, "1d", "10y");
   const rights = [getSourceRights("yahoo").disclosure];
-  if (!series) return { price: null, dailyChange: null, oneYearReturn: null, high52Week: null, low52Week: null, observedAt: null, unit: spec.unit, points: [], rights };
+  if (!series) return { price: null, dailyChange: null, oneYearReturn: null, high52Week: null, low52Week: null, observedAt: null, unit: spec.unit, points: [], history: [], rights };
 
   const last = series.points.at(-1);
   const previousClose = previousCloseForQuote(series);
-  const first = series.points[0];
   const dailyChange = previousClose !== null && previousClose !== 0 ? ((series.current - previousClose) / previousClose) * 100 : null;
-  const oneYearReturn = first && first.value !== 0 ? ((series.current - first.value) / first.value) * 100 : null;
-  const high52Week = series.highs?.length ? Math.max(...series.highs.map((point) => point.value)) : last?.value ?? null;
-  const low52Week = series.lows?.length ? Math.min(...series.lows.map((point) => point.value)) : last?.value ?? null;
+  const oneYearStart = (series.currentTime ?? last?.time ?? 0) - 365 * 86400;
+  const yearPoints = series.points.filter((point) => point.time >= oneYearStart);
+  const yearFirst = yearPoints[0];
+  const yearHighs = series.highs?.filter((point) => point.time >= oneYearStart) ?? [];
+  const yearLows = series.lows?.filter((point) => point.time >= oneYearStart) ?? [];
+  const oneYearReturn = yearFirst && yearFirst.value !== 0 ? ((series.current - yearFirst.value) / yearFirst.value) * 100 : null;
+  const high52Week = yearHighs.length ? Math.max(...yearHighs.map((point) => point.value)) : yearPoints.length ? Math.max(...yearPoints.map((point) => point.value)) : last?.value ?? null;
+  const low52Week = yearLows.length ? Math.min(...yearLows.map((point) => point.value)) : yearPoints.length ? Math.min(...yearPoints.map((point) => point.value)) : last?.value ?? null;
 
   return {
     price: series.current,
@@ -1211,7 +1216,8 @@ export async function getCommodityHeaderData(config: CommodityConfiguration): Pr
     low52Week,
     observedAt: series.currentTime ?? last?.time ?? null,
     unit: spec.unit,
-    points: series.points,
+    points: yearPoints,
+    history: series.points,
     rights,
   };
 }

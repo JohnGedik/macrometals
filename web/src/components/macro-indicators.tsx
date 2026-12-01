@@ -11,7 +11,7 @@ import { Info } from "lucide-react";
 import Link from "next/link";
 import type { DashboardModel } from "@/lib/metal-model-default";
 import { metalModelCopy } from "@/lib/metal-model-copy";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { PersonalModelScore } from "@/components/personal-model-score";
 import { ModelPerformance } from "@/components/model-performance";
 import type { ModelPerformanceDashboard } from "@/lib/model-performance-dashboard";
@@ -91,15 +91,20 @@ export function MacroScorePanel({ cards, config, locale, macroScore, dashboardMo
   </>;
 }
 
-export function IndicatorGroup({ title, cards, locale }: { title: string; cards: IndicatorCardData[]; locale: Locale }) {
+export function IndicatorGroup({ title, cards, locale, comparisonCards = cards }: {
+  title: string; cards: IndicatorCardData[]; locale: Locale; comparisonCards?: IndicatorCardData[];
+}) {
   if (!cards.length) return null;
   return <section className="gold-indicator-group"><h3>{title}</h3><div className="indicator-grid">{cards.map((card) =>
-    <IndicatorCard key={card.id} card={card} locale={locale} />)}</div></section>;
+    <IndicatorCard key={card.id} card={card} locale={locale} comparisonCards={comparisonCards} />)}</div></section>;
 }
 
-export function MacroIndicators({ cards, config, locale, macroScore, context }: MacroProps & { context: ReactNode }) {
+export function MacroIndicators({ cards, config, locale, macroScore, contextCards, contextSource, commodityPrice }: MacroProps & {
+  contextCards: IndicatorCardData[]; contextSource: string; commodityPrice: IndicatorCardData;
+}) {
   const t = messages[locale].macro;
   const methodology = config.methodology[locale];
+  const comparisonCards = [...cards, ...contextCards, commodityPrice];
   return <>
       {macroScore && macroScore.score !== null && <MacroSummaryCard input={{
         commodity: config.commodity,
@@ -121,9 +126,10 @@ export function MacroIndicators({ cards, config, locale, macroScore, context }: 
       {macroScore && <DriverInsightsTabs commodity={config.commodity} locale={locale}
         scoreDrivers={<MacroDrivers summary={macroScore} locale={locale} />}
         recentChanges={<WhatsChangedCard {...commodityChangesInput(config)} locale={locale} />} />}
-      <IndicatorGroup title={t.goldTierOne} cards={cards.filter((card) => card.group === "tier1")} locale={locale} />
-      <IndicatorGroup title={t.goldTierTwo} cards={cards.filter((card) => card.group === "tier2")} locale={locale} />
-      {context}
+      <IndicatorGroup title={t.goldTierOne} cards={cards.filter((card) => card.group === "tier1")} locale={locale} comparisonCards={comparisonCards} />
+      <IndicatorGroup title={t.goldTierTwo} cards={cards.filter((card) => card.group === "tier2")} locale={locale} comparisonCards={comparisonCards} />
+      <IndicatorGroup title={t.goldCrossMarketContext} cards={contextCards} locale={locale} comparisonCards={comparisonCards} />
+      <p className="indicator-source">{contextSource}</p>
       <p className="macro-refresh">{config.refresh[locale]}</p>
       <details className="macro-methodology">
         <summary>{t.methodologyTitle}</summary>

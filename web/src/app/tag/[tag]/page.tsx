@@ -8,7 +8,7 @@ import { getTagLabel, messages, type Locale } from "@/lib/i18n";
 import { getCommodityHeaderData, loadCommodityContext } from "@/lib/indicators";
 import { getCachedCommodityModel } from "@/lib/commodity-model-cache";
 import { getCommodityConfiguration } from "@/lib/commodity-config";
-import { IndicatorGroup, MacroIndicators, MacroScorePanel } from "@/components/macro-indicators";
+import { MacroIndicators, MacroScorePanel } from "@/components/macro-indicators";
 import { CommodityHeader } from "@/components/commodity-header";
 import { MacroDataLoading } from "@/components/macro-data-loading";
 import { isMetalModelCommodity } from "@/lib/metal-model";
@@ -16,6 +16,7 @@ import { getDashboardModel, type DashboardModel } from "@/lib/metal-model-defaul
 import { getDashboardModelPerformance } from "@/lib/model-performance-dashboard";
 import { JsonLd } from "@/components/json-ld";
 import { absoluteUrl } from "@/lib/seo";
+import type { IndicatorCardData } from "@/lib/indicators";
 
 type RouteProps = { params: Promise<{ tag: string }> };
 type IndicatorLoad = {
@@ -45,18 +46,31 @@ async function CommodityScore({ model, defaultModel, locale, performance }: {
   </>;
 }
 
-async function CommodityContext({ context, locale }: { context: IndicatorLoad["context"]; locale: Locale }) {
-  const { cards, source } = await context;
-  return <><IndicatorGroup title={messages[locale].macro.goldCrossMarketContext} cards={cards} locale={locale} />
-    <p className="indicator-source">{source}</p></>;
-}
-
-async function CommodityIndicators({ model, context, locale }: IndicatorLoad & { locale: Locale }) {
-  const result = await model;
+async function CommodityIndicators({ model, context, header, locale }: IndicatorLoad & {
+  header: ReturnType<typeof getCommodityHeaderData>; locale: Locale;
+}) {
+  const [result, marketContext, price] = await Promise.all([model, context, header]);
+  const commodityPrice: IndicatorCardData = {
+    id: "commodity-price",
+    name: `${result.config.name[locale]} ${messages[locale].commodityHeader.currentPrice}`,
+    value: "—",
+    trend: "unavailable",
+    trendLabel: messages[locale].macro.trend.unavailable,
+    impact: "unavailable",
+    impactLabel: messages[locale].macro.impact.unavailable,
+    subject: "",
+    explanation: "",
+    commodityName: result.config.name[locale],
+    chart: {
+      points: price.history,
+      unit: ` USD/${price.unit}`,
+      digits: 2,
+      label: messages[locale].commodityHeader.chartLabel,
+      zeroBaseline: false,
+    },
+  };
   return <MacroIndicators config={result.config} cards={result.cards} locale={locale} macroScore={result.summary}
-    context={<Suspense fallback={<p role="status">{messages[locale].macro.loadingContext}</p>}>
-      <CommodityContext context={context} locale={locale} />
-    </Suspense>} />;
+    contextCards={marketContext.cards} contextSource={marketContext.source} commodityPrice={commodityPrice} />;
 }
 
 async function TopicArticles({ data, locale }: { data: Articles | Promise<Articles>; locale: Locale }) {
@@ -131,7 +145,7 @@ export default async function TagPage({ params }: RouteProps) {
           <CommodityScore model={model} defaultModel={defaultModel} locale={locale} performance={performance} />
         </Suspense>
         <Suspense fallback={<MacroDataLoading className="macro-drivers-loading" message={macro.loadingMarket} />}>
-          <CommodityIndicators model={model} context={context} locale={locale} />
+          <CommodityIndicators model={model} context={context} header={header} locale={locale} />
         </Suspense>
       </section>
       <Suspense fallback={null}><TopicArticles data={articles} locale={locale} /></Suspense>

@@ -1138,6 +1138,92 @@ textarea:focus-visible {
   color: var(--muted);
 }
 
+.indicator-country-chart { position: relative; }
+.indicator-card-maximize {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-light);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.indicator-card-maximized {
+  position: fixed;
+  z-index: 1000;
+  inset: 4vh 3vw;
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto auto;
+  overflow: hidden;
+  min-height: auto;
+  padding: 16px 20px;
+  box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+}
+.indicator-card-maximized > * { min-height: 0; }
+.indicator-card-maximized .indicator-current-label { margin-top: 4px; }
+.indicator-card-maximized .indicator-value { margin: 2px 0 4px; font-size: clamp(25px, 3vh, 36px); }
+.indicator-current-row { min-width: 0; }
+.indicator-card-maximized .indicator-current-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.indicator-card-maximized .indicator-current-row > div:first-child { min-width: 0; }
+.indicator-card-maximized .indicator-current-row .gold-indicator-status { justify-content: flex-end; margin-top: 0; }
+.indicator-card-maximized .indicator-period-values { margin-bottom: 4px; }
+.indicator-card-maximized .indicator-ninety-day-change { display: none; }
+.indicator-card-maximized .gold-indicator-status { min-height: 22px; }
+.indicator-card-maximized > .indicator-explanation { display: none; }
+.indicator-expanded-explanation {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.indicator-expanded-explanation h4 { margin: 0 0 3px; color: var(--ink-soft); font-size: 11px; }
+.indicator-expanded-explanation p { display: block; margin: 0 0 3px; }
+.indicator-card-maximized .indicator-data-health,
+.indicator-card-maximized .price-relationship,
+.indicator-card-maximized .indicator-source { font-size: 9px; }
+.indicator-chart-maximized {
+  min-height: 0;
+  padding-top: 4px;
+}
+.indicator-card-maximized .indicator-country-chart {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.indicator-card-maximized .indicator-chart { height: 100%; min-height: 180px; }
+.indicator-chart-maximized .indicator-chart-plot { height: calc(100% - 18px); }
+.indicator-card-maximized .indicator-card-top h3 { max-width: none; font-size: 16px; }
+.indicator-card-maximized .indicator-chart-toolbar { margin: 4px 42px 2px 0; gap: 5px; }
+.indicator-card-maximized .indicator-chart-ranges button { min-height: 26px; padding: 3px 8px; }
+.indicator-card-maximized .indicator-chart-comparisons > div { max-height: 100px; }
+.indicator-card-maximized .indicator-data-health { margin-top: 5px; padding-top: 5px; }
+.indicator-card-maximized .indicator-data-health dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px; }
+.indicator-card-maximized .indicator-data-health dl > div { grid-template-columns: 52px minmax(0, 1fr); }
+.indicator-card-maximized .indicator-health-note { display: none; }
+.indicator-card-maximized .price-relationship { display: grid; grid-template-columns: auto auto; gap: 2px 14px; align-items: center; margin-top: 5px; padding-top: 5px; }
+.indicator-card-maximized .price-relationship h4,
+.indicator-card-maximized .price-relationship-strength,
+.indicator-card-maximized .price-relationship-note { margin: 0; }
+.indicator-card-maximized .price-relationship-note { display: none; }
+.indicator-chart-toolbar { display: grid; gap: 10px; margin: 12px 42px 8px 0; }
+.indicator-chart-toolbar > p { margin: 0; color: var(--muted); font-size: 10px; }
+.indicator-chart-ranges { display: flex; flex-wrap: wrap; gap: 4px; }
+.indicator-chart-ranges button { min-height: 30px; padding: 5px 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font-size: 10px; cursor: pointer; }
+.indicator-chart-ranges button[aria-pressed="true"] { border-color: var(--forest); background: var(--forest); color: var(--paper-light); }
+.indicator-chart-comparisons { max-width: 420px; font-size: 11px; }
+.indicator-chart-comparisons summary { cursor: pointer; font-weight: 700; }
+.indicator-chart-comparisons > div { display: grid; max-height: 210px; overflow: auto; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); background: var(--paper); }
+.indicator-chart-comparisons label { display: flex; align-items: center; gap: 7px; }
+.indicator-chart-comparisons input { accent-color: var(--forest); }
+
 .indicator-country-filter {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -2996,10 +3082,15 @@ textarea:focus-visible {
 }
 
 .commodity-header-chart {
+  position: relative;
   width: 100%;
-  height: 184px;
+  height: 218px;
+  padding-top: 34px;
   min-width: 0;
 }
+.commodity-header-ranges { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+.commodity-header-ranges button { min-height: 26px; padding: 3px 7px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font-size: 9px; cursor: pointer; }
+.commodity-header-ranges button[aria-pressed="true"] { border-color: var(--forest); background: var(--forest); color: var(--paper-light); }
 
 .commodity-chart-tooltip {
   display: grid;

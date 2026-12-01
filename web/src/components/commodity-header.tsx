@@ -1,8 +1,26 @@
 "use client";
 
+import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CommodityHeaderData } from "@/lib/indicators";
 import { messages, type Locale } from "@/lib/i18n";
+
+type PriceRange = "max" | "10y" | "5y" | "2y" | "1y" | "6m" | "3m" | "1m" | "1w" | "1d";
+const priceRanges: PriceRange[] = ["max", "10y", "5y", "2y", "1y", "6m", "3m", "1m", "1w", "1d"];
+const priceRangeLabels: Record<PriceRange, string> = {
+  max: "Max", "10y": "10Y", "5y": "5Y", "2y": "2Y", "1y": "1Y",
+  "6m": "6M", "3m": "3M", "1m": "1M", "1w": "1W", "1d": "1D",
+};
+
+function priceRangeStart(range: PriceRange, end: number) {
+  if (range === "max") return -Infinity;
+  const date = new Date(end * 1000);
+  if (range.endsWith("y")) date.setUTCFullYear(date.getUTCFullYear() - Number(range.slice(0, -1)));
+  else if (range.endsWith("m")) date.setUTCMonth(date.getUTCMonth() - Number(range.slice(0, -1)));
+  else if (range === "1w") date.setUTCDate(date.getUTCDate() - 7);
+  else date.setUTCDate(date.getUTCDate() - 1);
+  return date.getTime() / 1000;
+}
 
 export function CommodityHeader({
   name,
@@ -26,6 +44,7 @@ export function CommodityHeader({
   };
   locale: Locale;
 }) {
+  const [range, setRange] = useState<PriceRange>("1y");
   const localeCode = locale === "tr" ? "tr-TR" : "en-US";
   const t = messages[locale].macro;
   const rightsStatuses = { "permission-confirmed": t.sourceUsePermissionConfirmed, "review-required": t.sourceUseReviewRequired,
@@ -34,7 +53,10 @@ export function CommodityHeader({
   const percentFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" });
   const monthYearFormat = new Intl.DateTimeFormat(localeCode, { month: "short", year: "2-digit", timeZone: "UTC" });
   const dateFormat = new Intl.DateTimeFormat(localeCode, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const quarterTicks = data.points.reduce<number[]>((ticks, point) => {
+  const history = data.history.length ? data.history : data.points;
+  const end = history.at(-1)?.time ?? 0;
+  const points = history.filter((point) => point.time >= priceRangeStart(range, end));
+  const quarterTicks = points.reduce<number[]>((ticks, point) => {
     const date = new Date(point.time * 1000);
     if (date.getUTCMonth() % 3 === 0 && !ticks.some((time) => {
       const existing = new Date(time * 1000);
@@ -42,6 +64,9 @@ export function CommodityHeader({
     })) ticks.push(point.time);
     return ticks;
   }, []);
+  const compactTicks = range === "1w" || range === "1d" || quarterTicks.length <= 5
+    ? quarterTicks
+    : Array.from({ length: 5 }, (_, index) => quarterTicks[Math.round(index * (quarterTicks.length - 1) / 4)]);
   const formatPrice = (value: number | null) => value === null ? "—" : `$${priceFormat.format(value)} / ${data.unit}`;
   const formatPercent = (value: number | null) => value === null ? "—" : `${percentFormat.format(value)}%`;
   const observed = data.observedAt === null ? "—" : dateFormat.format(new Date(data.observedAt * 1000));
@@ -68,14 +93,18 @@ export function CommodityHeader({
         </p>)}
       </div>
       <div className="commodity-header-chart" role="img" aria-label={`${name}, ${labels.chartLabel}`}>
-        {data.points.length ? <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data.points} margin={{ top: 10, right: 12, bottom: 3, left: 3 }}>
+        <div className="commodity-header-ranges" role="group" aria-label={t.chartRange}>
+          {priceRanges.map((value) => <button type="button" key={value} aria-pressed={range === value}
+            onClick={() => setRange(value)}>{priceRangeLabels[value]}</button>)}
+        </div>
+        {points.length ? <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={points} margin={{ top: 10, right: 12, bottom: 3, left: 3 }}>
             <CartesianGrid stroke="#333333" strokeOpacity={0.3} horizontal vertical />
             <XAxis
               dataKey="time"
               type="number"
               domain={["dataMin", "dataMax"]}
-              ticks={quarterTicks}
+              ticks={compactTicks}
               padding={{ left: 20, right: 20 }}
               tickFormatter={(time: number) => {
                 const parts = monthYearFormat.formatToParts(new Date(time * 1000));

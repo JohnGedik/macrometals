@@ -4,6 +4,13 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import type { IndicatorChartPoint } from "@/lib/indicators";
 import type { Locale } from "@/lib/i18n";
 
+export type IndicatorChartSeries = {
+  id: string;
+  label: string;
+  points: IndicatorChartPoint[];
+  color: string;
+};
+
 export function IndicatorChart({
   name,
   points,
@@ -14,6 +21,9 @@ export function IndicatorChart({
   lastYearLabel,
   chartLabel,
   zeroBaseline = false,
+  series,
+  normalized = false,
+  compact = false,
 }: {
   name: string;
   points: IndicatorChartPoint[];
@@ -24,6 +34,9 @@ export function IndicatorChart({
   lastYearLabel: string;
   chartLabel: string;
   zeroBaseline?: boolean;
+  series?: IndicatorChartSeries[];
+  normalized?: boolean;
+  compact?: boolean;
 }) {
   const localeCode = locale === "tr" ? "tr-TR" : "en-US";
   const numberFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -32,43 +45,53 @@ export function IndicatorChart({
   const monthYearFormat = new Intl.DateTimeFormat(localeCode, { month: "short", year: "2-digit", timeZone: "UTC" });
   const annualSeries = points.length > 0 && points.every((point) => point.label && /^\d{4}$/.test(point.label));
   const multiYearSeries = points.length > 1 && points.at(-1)!.time - points[0].time > 2.5 * 365 * 86400;
-  const yearlyTicks = points.reduce<number[]>((ticks, point) => {
-    const year = new Date(point.time * 1000).getUTCFullYear();
-    if (!ticks.some((time) => new Date(time * 1000).getUTCFullYear() === year)) ticks.push(point.time);
-    return ticks;
-  }, []).filter((_, index) => index % 2 === 0);
-  const quarterlyTicks = annualSeries
-    ? points.filter((_, index) => index % 2 === 0).map((point) => point.time)
-    : multiYearSeries
-      ? yearlyTicks
-      : points.reduce<number[]>((ticks, point) => {
-          const date = new Date(point.time * 1000);
-          const month = date.getUTCMonth();
-          if (month % 3 === 0 && !ticks.some((tick) => new Date(tick * 1000).getUTCMonth() === month && new Date(tick * 1000).getUTCFullYear() === date.getUTCFullYear())) {
-            ticks.push(point.time);
-          }
-          return ticks;
-        }, []);
   const formatMonthYear = (time: number) => {
     if (annualSeries) return points.find((point) => point.time === time)?.label ?? "";
     if (multiYearSeries) return String(new Date(time * 1000).getUTCFullYear());
     const parts = monthYearFormat.formatToParts(new Date(time * 1000));
     return `${parts.find((part) => part.type === "month")?.value ?? ""}-${parts.find((part) => part.type === "year")?.value ?? ""}`;
   };
-  const formatAxisValue = (value: number) => `${axisNumberFormat.format(value)}${unit}`;
+  const formatAxisValue = (value: number) => normalized ? axisNumberFormat.format(value) : `${axisNumberFormat.format(value)}${unit}`;
+  const lines = series?.length ? series : [{ id: "primary", label: name, points, color: "#D4AF37" }];
+  type ChartRow = { time: number; [key: string]: number };
+  const data = [...new Map<number, ChartRow>(
+    lines.flatMap((line) => line.points.map((point) =>
+      [point.time, { time: point.time }] as const)),
+  ).values()].sort((first, second) => first.time - second.time);
+  for (const line of lines) {
+    for (const point of line.points) {
+      const row = data.find((item) => item.time === point.time)!;
+      row[line.id] = point.value;
+    }
+  }
+  const primaryPoints = lines[0]?.points ?? points;
+  const displayPoints = normalized ? primaryPoints : points;
+  const displayAnnualSeries = displayPoints.length > 0 && displayPoints.every((point) => point.label && /^\d{4}$/.test(point.label));
+  const displayMultiYearSeries = displayPoints.length > 1 && displayPoints.at(-1)!.time - displayPoints[0].time > 2.5 * 365 * 86400;
+  const ticks = displayPoints.filter((point, index) => {
+    if (displayAnnualSeries) return index % 2 === 0;
+    if (displayMultiYearSeries) {
+      return index === 0 || new Date(point.time * 1000).getUTCFullYear() !== new Date(displayPoints[index - 1].time * 1000).getUTCFullYear();
+    }
+    const month = new Date(point.time * 1000).getUTCMonth();
+    return index === 0 || month !== new Date(displayPoints[index - 1].time * 1000).getUTCMonth();
+  }).map((point) => point.time);
+  const compactTicks = ticks.length <= 6 ? ticks : Array.from({ length: 5 }, (_, index) =>
+    ticks[Math.round(index * (ticks.length - 1) / 4)]).filter((tick, index, values) =>
+      index === 0 || tick !== values[index - 1]);
 
   return (
     <div className="indicator-chart" role="img" aria-label={`${name}, ${lastYearLabel}`}>
-      <span className="indicator-chart-caption">{chartLabel}</span>
+      <span className="indicator-chart-caption">{compact ? chartLabel : ""}</span>
       <div className="indicator-chart-plot">
         <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={points} margin={{ top: 8, right: 8, bottom: 3, left: 3 }}>
+        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 3, left: 3 }}>
           <CartesianGrid stroke="#333333" strokeOpacity={0.3} horizontal vertical />
           <XAxis
             dataKey="time"
             type="number"
             domain={["dataMin", "dataMax"]}
-            ticks={quarterlyTicks}
+            ticks={compact ? compactTicks : ticks}
             padding={{ left: 18, right: 18 }}
             tickFormatter={formatMonthYear}
             tick={{ fill: "#888888", fontSize: 9 }}
@@ -79,7 +102,6 @@ export function IndicatorChart({
             minTickGap={12}
           />
           <YAxis
-            dataKey="value"
             domain={["auto", "auto"]}
             tickFormatter={formatAxisValue}
             tick={{ fill: "#888888", fontSize: 9 }}
@@ -93,18 +115,20 @@ export function IndicatorChart({
             cursor={{ stroke: "var(--chart-cursor)", strokeDasharray: "3 3" }}
             content={({ active, payload, label }) => {
               if (!active || !payload?.length) return null;
-              const point = payload[0].payload as IndicatorChartPoint;
-              const value = typeof payload[0].value === "number" ? payload[0].value : Number(payload[0].value);
               return (
                 <div className="indicator-chart-tooltip">
-                  <span>{point.label ?? dateFormat.format(new Date(Number(label) * 1000))}</span>
-                  <strong>{numberFormat.format(value)}{unit}</strong>
+                  <span>{dateFormat.format(new Date(Number(label) * 1000))}</span>
+                  {payload.map((entry) => <strong key={String(entry.dataKey)} style={{ color: entry.color }}>
+                    {lines.find((line) => line.id === entry.dataKey)?.label}: {numberFormat.format(Number(entry.value))}{normalized ? "" : unit}
+                  </strong>)}
                 </div>
               );
             }}
           />
           {zeroBaseline && <ReferenceLine y={0} stroke="var(--muted)" strokeDasharray="4 3" strokeOpacity={0.75} />}
-          <Line type="monotone" dataKey="value" stroke="#D4AF37" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: "#D4AF37", stroke: "var(--paper-light)", strokeWidth: 2 }} isAnimationActive={false} />
+          {lines.map((line) => <Line key={line.id} type="monotone" dataKey={line.id} name={line.label} stroke={line.color}
+            strokeWidth={line.id === "primary" ? 2.2 : 1.5} dot={false} connectNulls
+            activeDot={{ r: 4, fill: line.color, stroke: "var(--paper-light)", strokeWidth: 2 }} isAnimationActive={false} />)}
         </LineChart>
         </ResponsiveContainer>
       </div>
