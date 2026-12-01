@@ -9,7 +9,7 @@ test("copper providers refresh independently and retain successful data only wit
   const originalDOMMatrix = Object.getOwnPropertyDescriptor(globalThis, "DOMMatrix");
   const stateKey = Symbol.for("macrometals.test.copper-feed");
   const previousState = globalThis[stateKey];
-  const state = { now: Date.parse("2026-11-18T16:00:00Z"), icsgRequests: 0, nbsRequests: 0, failIcsg: false, failNbs: true, errors: [] };
+  const state = { now: Date.parse("2026-11-18T16:00:00Z"), icsgRequests: 0, nbsRequests: 0, inventoryRequests: 0, failIcsg: false, failNbs: true, errors: [] };
   globalThis[stateKey] = state;
   Date.now = () => state.now;
   delete globalThis.DOMMatrix;
@@ -49,6 +49,15 @@ test("copper providers refresh independently and retain successful data only wit
         : new Response('<a href="./release.html">Purchasing Managers’ Index for October 2026</a>');
     }
     if (url.endsWith("/release.html")) return new Response(pmiHtml);
+    if (url.includes("/future/stockdata/weeklystock_")) {
+      state.inventoryRequests++;
+      const reportDate = /weeklystock_(\d{8})/.exec(url)[1];
+      const date = `${reportDate.slice(0, 4)}-${reportDate.slice(4, 6)}-${reportDate.slice(6, 8)}`;
+      return new Response(`<div class="content_intro"><table><tr><td>DATE:${date}</td></tr></table></div>
+        <table><tr class="special_row_type"><td>COPPER</td><td>Unit：Tonne</td></tr>
+        <tr><td>Total</td><td>1000</td><td>500</td><td>900</td><td>600</td><td>-100</td><td>100</td><td>10</td><td>10</td><td>0</td></tr>
+        <tr class="special_row_type"><td>ALUMINUM</td><td>Unit：Tonne</td></tr></table>`);
+    }
     throw new Error(`Unexpected source ${url}`);
   };
   try {
@@ -57,9 +66,11 @@ test("copper providers refresh independently and retain successful data only wit
     assert.equal(first["copper-industrial-demand"].at(-1).value, 28.159);
     assert.equal(first["copper-mine-supply"].at(-1).value, 23.18);
     assert.equal(first["china-pmi"], undefined);
+    assert.deepEqual(first["exchange-inventories"].map((point) => point.value), [1.5, 1.5, 1.5]);
     assert.deepEqual(concurrent, first);
     assert.equal(state.icsgRequests, 1);
     assert.equal(state.nbsRequests, 2);
+    assert.equal(state.inventoryRequests, 3);
 
     state.failNbs = false;
     const recovered = await getCopperFeeds();
@@ -72,6 +83,8 @@ test("copper providers refresh independently and retain successful data only wit
     const partialFailure = await getCopperFeeds();
     assert.deepEqual(partialFailure["copper-industrial-demand"], first["copper-industrial-demand"]);
     assert.equal(partialFailure["china-pmi"].at(-1).value, 49.3);
+    assert.deepEqual(partialFailure["exchange-inventories"].map(({ time, value }) => [time, value]),
+      first["exchange-inventories"].map(({ time, value }) => [time, value]));
     assert.ok(state.errors.some(([message]) => message === "ICSG copper data download failed"));
 
     state.now += 5 * 60 * 60 * 1000;
@@ -79,6 +92,7 @@ test("copper providers refresh independently and retain successful data only wit
     assert.equal(expired["copper-industrial-demand"], undefined);
     assert.equal(expired["copper-mine-supply"], undefined);
     assert.equal(expired["china-pmi"].at(-1).value, 49.3);
+    assert.ok(state.inventoryRequests > 3);
     state.failIcsg = false;
     assert.equal((await getCopperFeeds())["copper-mine-supply"].at(-1).value, 23.18);
   } finally {

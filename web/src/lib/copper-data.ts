@@ -1,6 +1,7 @@
 import "server-only";
 import {
   icsgCopperTableUrl, latestNbsPmiReleaseUrl, nbsPressReleaseIndexUrl, parseIcsgCopperTable, parseNbsChinaPmi,
+  parseShfeCopperInventory, shfeWeeklyInventoryUrl,
 } from "@/lib/copper-data-parser";
 import type { Observation } from "@/lib/commodity-score";
 
@@ -8,6 +9,7 @@ export type CopperFeeds = {
   "copper-industrial-demand": readonly Observation[];
   "copper-mine-supply": readonly Observation[];
   "china-pmi": readonly Observation[];
+  "exchange-inventories": readonly Observation[];
 };
 
 const refreshIntervalMs = 60 * 60 * 1000;
@@ -22,6 +24,7 @@ type FeedCache<T> = {
 const icsgCache: FeedCache<Pick<CopperFeeds, "copper-industrial-demand" | "copper-mine-supply">> =
   { value: null, refreshedAt: 0, pending: null };
 const pmiCache: FeedCache<CopperFeeds["china-pmi"]> = { value: null, refreshedAt: 0, pending: null };
+const inventoryCache: FeedCache<CopperFeeds["exchange-inventories"]> = { value: null, refreshedAt: 0, pending: null };
 
 async function fetchApprovedSource(url: string, timeout: number) {
   let failure: unknown;
@@ -70,6 +73,42 @@ async function loadNbsPmi(retrievedAt: number) {
   return parseNbsChinaPmi(await releaseResponse.text(), releaseUrl, retrievedAt);
 }
 
+function fridayOnOrBefore(date: Date) {
+  const result = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const offset = (result.getUTCDay() + 2) % 7;
+  result.setUTCDate(result.getUTCDate() - offset);
+  return result;
+}
+
+function shiftedWeeks(date: Date, weeks: number) {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() - weeks * 7);
+  return result;
+}
+
+async function loadShfeInventoryPoint(target: Date, retrievedAt: number) {
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const date = new Date(target);
+    date.setUTCDate(date.getUTCDate() - offset);
+    const reportDate = date.toISOString().slice(0, 10).replaceAll("-", "");
+    const sourceUrl = `${shfeWeeklyInventoryUrl}/weeklystock_${reportDate}/EN/all.html`;
+    try {
+      const response = await fetchApprovedSource(sourceUrl, 20_000);
+      return parseShfeCopperInventory(await response.text(), sourceUrl, retrievedAt);
+    } catch {
+      if (offset === 7) throw new Error(`SHFE copper inventory report is missing near ${target.toISOString().slice(0, 10)}`);
+    }
+  }
+  throw new Error("SHFE copper inventory report is unavailable");
+}
+
+async function loadShfeInventory(retrievedAt: number) {
+  const latest = fridayOnOrBefore(new Date(retrievedAt * 1000));
+  const targets = [latest, shiftedWeeks(latest, 13), shiftedWeeks(latest, 52)];
+  const points = await Promise.all(targets.map((target) => loadShfeInventoryPoint(target, retrievedAt)));
+  return points.sort((first, second) => first.time - second.time);
+}
+
 async function getFeed<T>(cache: FeedCache<T>, load: (retrievedAt: number) => Promise<T>, name: string): Promise<T | null> {
   const age = Date.now() - cache.refreshedAt;
   if (cache.value !== null && age >= 0 && age < refreshIntervalMs) return cache.value;
@@ -92,11 +131,16 @@ async function getFeed<T>(cache: FeedCache<T>, load: (retrievedAt: number) => Pr
 }
 
 export async function getCopperFeeds() {
-  const [icsg, pmi] = await Promise.all([
+  const [icsg, pmi, inventory] = await Promise.all([
     getFeed(icsgCache, loadIcsg, "ICSG copper data"),
     getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI"),
+    getFeed(inventoryCache, loadShfeInventory, "SHFE copper inventory"),
   ]);
-  return { ...(icsg ?? {}), ...(pmi ? { "china-pmi": pmi } : {}) };
+  return {
+    ...(icsg ?? {}),
+    ...(pmi ? { "china-pmi": pmi } : {}),
+    ...(inventory ? { "exchange-inventories": inventory } : {}),
+  };
 }
 
 export function getChinaPmiFeed() {

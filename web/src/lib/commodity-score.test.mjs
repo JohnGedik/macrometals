@@ -57,7 +57,7 @@ const { getSourceRights } = await import("./source-rights.ts");
 const { parseCftcGoldManagedMoney, parseCftcManagedMoney, cftcCotDefinitions, cftcGoldCotSeriesId } = await import("./cftc-cot.ts");
 const { parseRecentGprRows, gprSeriesId, gprDownloadUrl } = await import("./gpr.ts");
 const { parseSteoOil, parseEiaSpareCapacity, eiaOilDefinitions, steoOilUrl, spareCapacityUrl } = await import("./eia-oil-parser.ts");
-const { parseIcsgCopperTable, parseNbsChinaPmi, latestNbsPmiReleaseUrl } = await import("./copper-data-parser.ts");
+const { parseIcsgCopperTable, parseNbsChinaPmi, latestNbsPmiReleaseUrl, parseShfeCopperInventory, copperExchangeInventorySeriesId } = await import("./copper-data-parser.ts");
 const XLSX = await import("@e965/xlsx");
 const { currentGoldSeasonality, goldSeasonalityProfile } = await import("./gold-macro-data.ts");
 const { derivedDataHealth, currentStressIndex, stressIndexAt } = await import("./derived-data.ts");
@@ -2229,6 +2229,30 @@ World Refined Copper Usage 2/ 25,857 26,633 27,416 28,159 18,960`;
     assert.notEqual(card.factorScore, null);
   }
   assert.equal(dashboard.cards.find((item) => item.id === "exchange-inventories").value, "—");
+});
+
+test("SHFE weekly copper inventory parser combines deliverable and warrant stocks", () => {
+  const html = `<div class="content_intro"><table><tr><td>Issue No.(46),2026 DATE:2026-11-27</td></tr></table></div>
+    <table><tr class="special_row_type"><td>COPPER</td><td>Unit：Tonne</td></tr>
+    <tr><td>Warehouse</td><td>1</td><td>2</td><td>3</td><td>4</td><td>0</td><td>0</td><td>10</td><td>10</td><td>0</td></tr>
+    <tr><td>Total(Bonded)</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>Total</td><td>30846</td><td>6053</td><td>35477</td><td>2044</td><td>4631</td><td>-4009</td><td>971953</td><td>975962</td><td>4009</td></tr></table>
+    <tr class="special_row_type"><td>ALUMINUM</td></tr>`;
+  const point = parseShfeCopperInventory(html, "https://www.shfe.cn/example", Date.parse("2026-11-28T00:00:00Z") / 1000);
+  assert.equal(point.value, 37.521);
+  assert.equal(point.provenance.rawValue, 37521);
+  assert.equal(point.provenance.rawUnit, "tonnes");
+  assert.equal(point.provenance.normalizedUnit, "thousand metric tonnes");
+  assert.equal(point.provenance.seriesId, copperExchangeInventorySeriesId);
+  assert.equal(point.reportingPeriod.frequency, "weekly");
+  const previous = parseShfeCopperInventory(html.replaceAll("2026-11-27", "2025-11-27"),
+    "https://www.shfe.cn/previous", Date.parse("2026-11-28T00:00:00Z") / 1000);
+  const config = hydrateCommodityObservations(commodityConfigurations.copper,
+    { "exchange-inventories": [previous, point] }, Date.parse("2026-11-28T00:00:00Z") / 1000);
+  const card = presentCommodityModel(config, "en").cards.find((item) => item.id === "exchange-inventories");
+  assert.equal(card.value, "37.5 kt");
+  assert.equal(card.dataHealth.status, "fresh");
+  assert.notEqual(card.factorScore, null);
 });
 
 test("Copper CFTC positioning uses the approved COMEX contract and respects availability and rights", async () => {

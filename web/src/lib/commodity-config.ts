@@ -131,11 +131,12 @@ export const commodityConfigurations = {
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 0,
       requiredIndicators: [],
-      approvedIndicators: ["industrial-demand", "china-pmi", "mine-supply", "dxy", "real-rates", "cot-positioning"],
+      approvedIndicators: ["industrial-demand", "china-pmi", "exchange-inventories", "mine-supply", "dxy", "real-rates", "cot-positioning"],
     },
     scoreSources: {
       "industrial-demand": "copper-industrial-demand", "china-pmi": "china-pmi",
-      "mine-supply": "copper-mine-supply", "cot-positioning": "cftc-copper-cot", dxy: "dxy", "real-rates": "real-yields",
+      "exchange-inventories": "exchange-inventories", "mine-supply": "copper-mine-supply",
+      "cot-positioning": "cftc-copper-cot", dxy: "dxy", "real-rates": "real-yields",
     },
     summaryTone: { en: "Manufacturing, electrification and supply availability frame this outlook.", tr: "Bu görünüm imalat, elektrifikasyon ve arz koşulları çerçevesinde değerlendirilir." },
     market: { symbol: "HG=F", unit: "lb" },

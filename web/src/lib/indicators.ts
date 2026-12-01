@@ -212,25 +212,24 @@ async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Prom
   if (!getSourceRights("fred", seriesId).allowed) return null;
   const apiKey = process.env.FRED_API_KEY;
   if (!apiKey) {
-    console.error("FRED_API_KEY is not configured");
-    return null;
+    console.error("FRED_API_KEY is not configured; using public FRED CSV");
   }
   try {
-    const url = new URL("https://api.stlouisfed.org/fred/series/observations");
-    url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
-    const response = await fetch(url, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) {
-      console.error("FRED API request failed", { seriesId, status: response.status });
-      return null;
+    let rawCsv: string | null = null;
+    if (apiKey) {
+      const url = new URL("https://api.stlouisfed.org/fred/series/observations");
+      url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+      if (response.ok) rawCsv = fredApiResponseToCsv(await response.json(), seriesId);
+      else console.error("FRED API request failed; trying public CSV", { seriesId, status: response.status });
     }
-
-    const rawCsv = fredApiResponseToCsv(await response.json(), seriesId);
     if (!rawCsv) {
-      console.error("FRED API response was invalid", { seriesId });
-      return null;
+      const url = new URL("https://fred.stlouisfed.org/graph/fredgraph.csv");
+      url.search = new URLSearchParams({ id: seriesId, cosd: "2015-01-01" }).toString();
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+      if (!response.ok) throw new Error(`FRED CSV request failed: ${response.status}`);
+      rawCsv = await response.text();
+      if (rawCsv.length === 0 || rawCsv.length > 5_000_000) throw new Error("FRED CSV response is empty or too large");
     }
     const capturedAt = Date.now() / 1000;
     const points = parseFredObservations(rawCsv, fredSeriesDefinitions[seriesId], capturedAt);
