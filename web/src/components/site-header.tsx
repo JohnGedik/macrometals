@@ -31,15 +31,15 @@ export async function SiteHeader() {
         </Link>
         <nav className="primary-nav" aria-label="Main navigation">
           <Link href="/">{t.latest}</Link>
+          <Link href="/tag/gold">{t.gold}</Link>
+          <Link href="/tag/silver">{t.silver}</Link>
+          <Link href="/tag/copper">{t.copper}</Link>
+          <Link href="/tag/oil">{t.oil}</Link>
           <HeaderDropdown label={t.community} variant="community">
             <Link href="/community">{community.articles}</Link>
             <Link href="/community/topics">{t.discussionsTopics}</Link>
             <Link href="/discussions/new">{community.newDiscussion}</Link>
           </HeaderDropdown>
-          <Link href="/tag/gold">{t.gold}</Link>
-          <Link href="/tag/silver">{t.silver}</Link>
-          <Link href="/tag/copper">{t.copper}</Link>
-          <Link href="/tag/oil">{t.oil}</Link>
           <Link href="/author/ufuk-Gedikoglu">{t.about}</Link>
         </nav>
         <div className="header-actions">
