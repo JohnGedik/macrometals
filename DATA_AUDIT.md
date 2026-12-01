@@ -205,6 +205,8 @@ Source evidence: [M2SL](https://fred.stlouisfed.org/series/M2SL), [T5YIE](https:
 
 ### Silver - Six Factors, 65% Weight
 
+Separately, the dashboards include non-scored Yahoo-benchmark China premium proxies for context: SGE Au99.99 versus Yahoo GC=F for Gold, and SGE Ag(T+D) versus Yahoo SI=F for Silver, both converted with same-day Yahoo USDCNY=X. These are not official LBMA premiums. SGE automated access, storage and public reuse remain under review; keep the data origin, exact-date intersection, units and proxy limitations visible and do not add either series to scoring until that review is complete.
+
 | ID / weight | Required series and candidate | Frequency and units | Implementation and verification requirements |
 | --- | --- | --- | --- |
 | `breakeven` / 5% | U.S. 10-year breakeven, FRED `T10YIE` | Daily, percent, not seasonally adjusted | Silver's configured maturity is ten years; do not reuse Gold's five-year series. Current sample arrays happen to match, which does not establish equivalence. Metadata confirmed. |

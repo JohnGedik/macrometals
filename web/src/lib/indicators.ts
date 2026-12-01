@@ -22,6 +22,7 @@ import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
 import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
 import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
 import { estimateEtfHoldings, estimateGoldEtfHoldings } from "@/lib/gold-etf-estimate";
+import { chinaGoldPremium, chinaPremiumHealth, chinaSilverPremium } from "@/lib/china-premiums";
 
 export type { CommodityKey } from "@/lib/commodity-config";
 
@@ -743,6 +744,48 @@ function protectDerivedCard(card: IndicatorCardData, inputs: readonly DerivedDep
     previousValue: undefined, yoyChange: undefined, score: undefined, severity: undefined, dataHealth: health };
 }
 
+function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): IndicatorCardData {
+  const source = commodity === "gold" ? chinaGoldPremium : chinaSilverPremium;
+  const health = chinaPremiumHealth(commodity);
+  const latest = source.points.at(-1);
+  const change = periodChange(source.points, 90);
+  const threshold = commodity === "gold" ? 1 : 100;
+  const available = health.status === "fresh" && latest;
+  const unit = commodity === "gold" ? " CNY/g" : " CNY/kg";
+  const label = commodity === "gold"
+    ? locale === "tr" ? "Çin Altın Primi" : "China Gold Premium"
+    : locale === "tr" ? "Çin Gümüş Primi" : "China Silver Premium";
+  const value = available
+    ? `${latest.value > 0 ? "+" : ""}${number(latest.value, locale, commodity === "gold" ? 1 : 0)}${unit}`
+    : "—";
+  const explanation = locale === "tr"
+    ? commodity === "gold"
+      ? "SGE Au99.99 kapanışı ile Yahoo GC=F vadeli işlemlerinin aynı günkü USDCNY kuru kullanılarak CNY/g birimine çevrilmesi arasındaki fark. Bu, resmi LBMA primi değil, Yahoo karşılaştırmalı göstergesidir."
+      : "SGE Ag(T+D) kapanışı ile Yahoo SI=F vadeli işlemlerinin aynı günkü USDCNY kuru kullanılarak CNY/kg birimine çevrilmesi arasındaki fark. Bu, resmi LBMA primi değil, Yahoo karşılaştırmalı göstergesidir."
+    : commodity === "gold"
+      ? "SGE Au99.99 close minus the same-day Yahoo GC=F close converted with USDCNY into CNY/g. This is a Yahoo-benchmark proxy, not an official LBMA premium."
+      : "SGE Ag(T+D) close minus the same-day Yahoo SI=F close converted with USDCNY into CNY/kg. This is a Yahoo-benchmark proxy, not an official LBMA premium.";
+  return makeCard(locale, commodity, `china-${commodity}-premium`, label, value,
+    available ? trend(change, threshold) : "unavailable",
+    available ? impactFromChange(change, 1, threshold) : "unavailable",
+    explanation, {
+      group: "context",
+      comparison: {
+        label: locale === "tr" ? "90 günlük değişim" : "90-day change",
+        value: change === null ? "—" : `${change > 0 ? "+" : ""}${number(change, locale, commodity === "gold" ? 1 : 0)}${unit}`,
+      },
+      dataHealth: health,
+      provenance: `${source.method}; snapshot generated ${new Date(source.generatedAt * 1000).toISOString().slice(0, 10)}`,
+      chart: {
+        points: available ? lastYearPoints([...source.points]) : [],
+        unit,
+        digits: commodity === "gold" ? 1 : 0,
+        label: locale === "tr" ? "Günlük prim · son yıl" : "Daily premium · last year",
+        zeroBaseline: true,
+      },
+    });
+}
+
 async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil", locale: Locale, loadRealYields: typeof getRealYieldSeries) {
   const t = messages[locale].macro;
   if (metal === "oil") return getOilIndicators(locale);
@@ -903,6 +946,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     const silverEtpImpact = impactFromChange(silverEtpChange, 1, 1);
     return {
       cards: withContextPriceRelationships([
+        chinaPremiumCard(locale, "silver"),
         makeCard(locale, direction, "silver-etp-weekly-estimate",
           locale === "tr" ? "Haftalık gümüş ETP varlık tahmini (SLV ayarlı)" : "Weekly silver ETP holdings estimate (SLV-adjusted)",
           silverEtpFresh && silverEtpEstimate ? `${number(silverEtpEstimate.current.value, locale, 0)} Moz` : "—",
@@ -1011,6 +1055,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
 
   return {
     cards: withContextPriceRelationships([
+      chinaPremiumCard(locale, "gold"),
       makeCard(locale, direction, "gold-etf-weekly-estimate",
         locale === "tr" ? "Haftalık altın ETF varlık tahmini (GLD ayarlı)" : "Weekly gold ETF holdings estimate (GLD-adjusted)",
         goldEtfFresh && goldEtfEstimate ? `${number(goldEtfEstimate.current.value, locale, 0)} t` : "—",

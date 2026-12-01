@@ -1,0 +1,60 @@
+import snapshot from "../../data/china-premiums.json" with { type: "json" };
+import type { IndicatorDataHealth, Observation } from "@/lib/commodity-score";
+import { getSourceRights, unverifiedSampleRights } from "@/lib/source-rights";
+
+export const chinaPremiumSourceUrl = "https://www.sge.com.cn/sjzx/quotation_daily_new";
+
+type PremiumRow = {
+  date: string;
+  sge: number;
+  benchmark: number;
+  fx: number;
+  benchmarkCny: number;
+  premium: number;
+  premiumPercent: number;
+};
+
+function observations(rows: readonly PremiumRow[]): Observation[] {
+  return rows.flatMap((row) => {
+    const time = Date.parse(`${row.date}T12:00:00Z`) / 1000;
+    return Number.isFinite(time) && Number.isFinite(row.premium)
+      ? [{ time, value: row.premium }]
+      : [];
+  });
+}
+
+export const chinaGoldPremium = {
+  generatedAt: Date.parse(snapshot.generatedAt) / 1000,
+  points: observations(snapshot.gold),
+  latest: snapshot.gold.at(-1),
+  method: snapshot.method.gold,
+};
+
+export const chinaSilverPremium = {
+  generatedAt: Date.parse(snapshot.generatedAt) / 1000,
+  points: observations(snapshot.silver),
+  latest: snapshot.silver.at(-1),
+  method: snapshot.method.silver,
+};
+
+export function chinaPremiumHealth(commodity: "gold" | "silver"): IndicatorDataHealth {
+  const source = commodity === "gold" ? chinaGoldPremium : chinaSilverPremium;
+  const checkedAt = Date.now() / 1000;
+  const latest = source.points.at(-1)?.time ?? null;
+  const fresh = latest !== null && checkedAt - latest <= 7 * 86400 && getSourceRights("yahoo").allowed;
+  return {
+    kind: "sourced",
+    status: fresh ? "fresh" : "unavailable",
+    source: `Derived · SGE ${commodity === "gold" ? "Au99.99 / Yahoo GC=F" : "Ag(T+D) / Yahoo SI=F"} / Yahoo USD/CNY`,
+    url: chinaPremiumSourceUrl,
+    frequency: "daily",
+    observedAt: latest,
+    checkedAt,
+    maxAgeDays: 7,
+    rights: [getSourceRights("yahoo").disclosure, {
+      ...unverifiedSampleRights,
+      termsUrl: "https://www.sge.com.cn/",
+    }],
+    freshnessBasis: "derived-observation-age",
+  };
+}

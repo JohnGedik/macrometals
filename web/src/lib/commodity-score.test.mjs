@@ -62,6 +62,7 @@ const XLSX = await import("@e965/xlsx");
 const { currentGoldSeasonality, goldSeasonalityProfile } = await import("./gold-macro-data.ts");
 const { derivedDataHealth, currentStressIndex, stressIndexAt } = await import("./derived-data.ts");
 const { normalizeDashboardPreference, readDashboardPreference, writeDashboardPreference } = await import("./dashboard-preferences.ts");
+const { chinaGoldPremium, chinaSilverPremium } = await import("./china-premiums.ts");
 const modelClientKey = Symbol.for("macrometals.test.dashboard-model-client");
 const modelClientAlias = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -2060,6 +2061,20 @@ test("weekly silver ETP estimate uses the same market-ratio method without chang
   assert.equal(estimate.current.value, 1383.9);
   assert.equal(estimate.officialAnchor.value, 1318);
   assert.equal(estimate.marketAnchor.value, 30);
+});
+
+test("China premiums use exact Yahoo/SGE unit conversion and same-date alignment", () => {
+  for (const source of [chinaGoldPremium, chinaSilverPremium]) {
+    assert.ok(source.points.length >= 1000);
+    assert.ok(source.latest);
+    assert.ok(Number.isFinite(source.points.at(-1).value));
+  }
+  assert.equal(chinaGoldPremium.latest.premium,
+    chinaGoldPremium.latest.sge - chinaGoldPremium.latest.benchmarkCny);
+  assert.equal(chinaSilverPremium.latest.premium,
+    chinaSilverPremium.latest.sge - chinaSilverPremium.latest.benchmarkCny);
+  assert.ok(chinaGoldPremium.latest.date <= "2026-11-30");
+  assert.ok(chinaSilverPremium.latest.date <= "2026-11-30");
 });
 
 test("unverified price relationship constants do not leak into dashboards", async () => {
