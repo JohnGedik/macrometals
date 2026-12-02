@@ -6,6 +6,7 @@ import { ArticleCard } from "@/components/article-card";
 import { HomeMarketComparison } from "@/components/home-market-comparison";
 import { HomeMacroScores } from "@/components/home-macro-scores";
 import { MacroDataLoading } from "@/components/macro-data-loading";
+import { CommodityQuiz } from "@/components/commodity-quiz";
 import { getArticles } from "@/lib/articles";
 import { getTagLabel, messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
@@ -39,6 +40,7 @@ export default async function HomePage() {
       <Suspense fallback={<MacroDataLoading className="content-width" message={t.loadingMarketComparison} />}>
         <HomeMarketComparison locale={locale} />
       </Suspense>
+      <CommodityQuiz locale={locale} />
 
       <section className="topic-rail" aria-label={t.followSignal}>
         <span className="eyebrow">{t.followSignal}</span>
