@@ -1,7 +1,7 @@
 import type { CommodityConfiguration, CommodityIndicatorConfig } from "@/lib/commodity-score";
 import { availableObservation, periodComparison, type DataObservation } from "@/lib/observation-data";
 
-export type ChangePeriod = "monthly" | "quarterly" | "yoy";
+export type ChangePeriod = "weekly" | "monthly" | "quarterly" | "yoy";
 export type ChangeObservation = DataObservation;
 export type ChangeIndicator = CommodityIndicatorConfig & { favorableDirection: -1 | 1 };
 export type CommodityChangesInput = {
@@ -18,7 +18,8 @@ export type IndicatorChange = {
 };
 export type RankedChange = { id: string; change: number; impact: number; positive: boolean };
 
-const periods: Record<ChangePeriod, { months: number; toleranceDays: number }> = {
+const periods: Record<ChangePeriod, { months?: number; days?: number; toleranceDays: number }> = {
+  weekly: { days: 7, toleranceDays: 3 },
   monthly: { months: 1, toleranceDays: 7 },
   quarterly: { months: 3, toleranceDays: 14 },
   yoy: { months: 12, toleranceDays: 31 },
@@ -57,12 +58,20 @@ function monthsBefore(time: number, months: number) {
 
 export function comparisonObservation(current: ChangeObservation, history: readonly ChangeObservation[], period: ChangePeriod): ChangeObservation | null {
   if (!Number.isFinite(current.time) || !Number.isFinite(new Date(current.time * 1000).getTime())) return null;
-  const matchedPeriod = periodComparison(current, history, periods[period].months);
+  const definition = periods[period];
+  if (definition.days) {
+    const target = current.time - definition.days * 86400;
+    const previous = history.filter((point) => Number.isFinite(point.time) && Number.isFinite(point.value)
+      && point.time < current.time && point.time <= target)
+      .toSorted((first, second) => first.time - second.time).at(-1);
+    return previous && target - previous.time <= definition.toleranceDays * 86400 ? previous : null;
+  }
+  const matchedPeriod = periodComparison(current, history, definition.months!);
   if (matchedPeriod !== undefined) return matchedPeriod;
-  const target = monthsBefore(current.time, periods[period].months);
+  const target = monthsBefore(current.time, definition.months!);
   const previous = history.filter((point) => Number.isFinite(point.time) && Number.isFinite(point.value) && point.time <= target)
     .toSorted((first, second) => first.time - second.time).at(-1);
-  return previous && target - previous.time <= periods[period].toleranceDays * 86400 ? previous : null;
+  return previous && target - previous.time <= definition.toleranceDays * 86400 ? previous : null;
 }
 
 export function calculateCommodityChanges(input: CommodityChangesInput): IndicatorChange[] {
@@ -83,7 +92,10 @@ export function calculateCommodityChanges(input: CommodityChangesInput): Indicat
       const change = delta / Math.abs(previous.value) * 100;
       return Number.isFinite(change) ? change : null;
     };
-    return { id: indicator.id, changes: { monthly: changeFor("monthly"), quarterly: changeFor("quarterly"), yoy: changeFor("yoy") } };
+    return { id: indicator.id, changes: {
+      weekly: changeFor("weekly"), monthly: changeFor("monthly"),
+      quarterly: changeFor("quarterly"), yoy: changeFor("yoy"),
+    } };
   });
 }
 

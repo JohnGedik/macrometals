@@ -12,7 +12,7 @@ export function DriverInsightsTabs({ commodity, locale, scoreDrivers, recentChan
 }) {
   const t = messages[locale].macro;
   const [preferredTab, setPreferredTab] = useDashboardPreference("driver-tab");
-  const selected = preferredTab === "changes" ? 1 : 0;
+  const selected = preferredTab === "drivers" ? 0 : 1;
   const setSelected = (index: number) => setPreferredTab(index === 1 ? "changes" : "drivers");
   const tabs = [{ label: t.scoreDriversTab, content: scoreDrivers }, { label: t.recentChangesTab, content: recentChanges }];
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

@@ -834,8 +834,8 @@ test("restricted recent changes exclude samples and unapproved source observatio
   const changes = calculateCommodityChanges(input);
   assert.equal(input.scoringRestricted, true);
   assert.equal(changes[0].changes.yoy, 10);
-  assert.deepEqual(changes[1].changes, { monthly: null, quarterly: null, yoy: null });
-  assert.deepEqual(changes[2].changes, { monthly: null, quarterly: null, yoy: null });
+  assert.deepEqual(changes[1].changes, { weekly: null, monthly: null, quarterly: null, yoy: null });
+  assert.deepEqual(changes[2].changes, { weekly: null, monthly: null, quarterly: null, yoy: null });
   assert.deepEqual(rankCommodityChanges(input, changes, "yoy").positive.map((driver) => driver.id), ["factor-0"]);
 });
 
@@ -1246,6 +1246,32 @@ test("FRED DTWEXBGS parses as a daily broad-dollar index rather than a rate", ()
   assert.equal(points[0].provenance.seasonalAdjustment, "NSA");
 });
 
+test("FRED real-yield API network failures fall back to the public CSV", async () => {
+  const originalFetch = globalThis.fetch;
+  const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    if (url.hostname === "api.stlouisfed.org") throw new DOMException("Timed out", "TimeoutError");
+    if (url.hostname === "fred.stlouisfed.org") {
+      assert.equal(url.searchParams.get("id"), "DFII10");
+      return new Response(`observation_date,DFII10\n${day},1.25\n`);
+    }
+    return Response.json({ chart: { result: [] } });
+  };
+  try {
+    const config = {
+      ...commodityConfigurations.gold,
+      contextProvider: undefined,
+      scoreSources: { "real-rates": "real-yields" },
+    };
+    const dashboard = await getMacroIndicators(config, "en");
+    assert.equal(dashboard.cards.find((card) => card.id === "real-rates").value, "1.25%");
+    assert.equal(dashboard.cards.find((card) => card.id === "real-rates").dataHealth.status, "fresh");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("monthly changes match reporting months, including unequal month ends", () => {
   const checkedAt = Date.parse("2025-10-10") / 1000;
   const points = parseFredObservations("observation_date,M2SL\n2024-09-01,10000\n2025-06-01,11000\n2025-08-01,11500\n2025-09-01,12000\n", fredSeriesDefinitions.M2SL, checkedAt);
@@ -1464,11 +1490,12 @@ test("snapshot integrity and source identity fail closed", () => {
 
 test("dashboard preferences validate stored values and use safe server defaults", () => {
   assert.equal(normalizeDashboardPreference("driver-tab", "changes"), "changes");
-  assert.equal(normalizeDashboardPreference("driver-tab", "invalid"), "drivers");
+  assert.equal(normalizeDashboardPreference("driver-tab", "invalid"), "changes");
+  assert.equal(normalizeDashboardPreference("change-period", "weekly"), "weekly");
   assert.equal(normalizeDashboardPreference("change-period", "quarterly"), "quarterly");
-  assert.equal(normalizeDashboardPreference("change-period", null), "monthly");
-  assert.equal(normalizeDashboardPreference("change-period", "invalid"), "monthly");
-  assert.equal(readDashboardPreference("driver-tab"), "drivers");
+  assert.equal(normalizeDashboardPreference("change-period", null), "weekly");
+  assert.equal(normalizeDashboardPreference("change-period", "invalid"), "weekly");
+  assert.equal(readDashboardPreference("driver-tab"), "changes");
 });
 
 test("dashboard selections still work in memory when browser storage is blocked", () => {
@@ -1579,7 +1606,7 @@ test("source health distinguishes fresh, stale, unavailable and sample observati
   const stale = hydrateCommodityObservations(config, { dxy: [points[1]] }, now);
   assert.equal(stale.indicators.find((item) => item.id === "dxy").dataHealth.status, "stale");
   assert.equal(scoreCommodity(stale).coverage, 35);
-  assert.deepEqual(calculateCommodityChanges(commodityChangesInput(stale)).find((item) => item.id === "dxy").changes, { monthly: null, quarterly: null, yoy: null });
+  assert.deepEqual(calculateCommodityChanges(commodityChangesInput(stale)).find((item) => item.id === "dxy").changes, { weekly: null, monthly: null, quarterly: null, yoy: null });
   const withinWindow = [{ time: now - 14 * 86400, value: 100 }];
   const freshFred = hydrateCommodityObservations(config, {
     dxy: withinWindow, "real-yields": withinWindow, "breakeven-5y": withinWindow,
@@ -1756,12 +1783,14 @@ function changesFixture() {
       { time: time("2024-03-31"), value: 100 },
       { time: time("2024-12-31"), value: 110 },
       { time: time("2025-02-28"), value: 115 },
+      { time: time("2025-03-24"), value: 118 },
     ] },
   };
 }
 
-test("calculate calendar-month, quarter and YoY changes with month-end clamping", () => {
+test("calculate weekly, calendar-month, quarter and YoY changes with month-end clamping", () => {
   const result = calculateCommodityChanges(changesFixture())[0].changes;
+  assert.ok(Math.abs(result.weekly - 2 / 118 * 100) < 1e-8);
   assert.ok(Math.abs(result.monthly - 5 / 115 * 100) < 1e-8);
   assert.ok(Math.abs(result.quarterly - 10 / 110 * 100) < 1e-8);
   assert.equal(result.yoy, 20);
@@ -1786,10 +1815,10 @@ test("rank changes by weight times magnitude and apply favorable direction", () 
   ];
   input.weights = { demand: 10, dxy: 40, inventory: 40, neutral: 10 };
   const changes = [
-    { id: "demand", changes: { monthly: 10, quarterly: 0, yoy: 0 } },
-    { id: "dxy", changes: { monthly: -5, quarterly: 0, yoy: 0 } },
-    { id: "inventory", changes: { monthly: 8, quarterly: 0, yoy: 0 } },
-    { id: "neutral", changes: { monthly: 0, quarterly: 0, yoy: 0 } },
+    { id: "demand", changes: { weekly: null, monthly: 10, quarterly: 0, yoy: 0 } },
+    { id: "dxy", changes: { weekly: null, monthly: -5, quarterly: 0, yoy: 0 } },
+    { id: "inventory", changes: { weekly: null, monthly: 8, quarterly: 0, yoy: 0 } },
+    { id: "neutral", changes: { weekly: null, monthly: 0, quarterly: 0, yoy: 0 } },
   ];
   const result = rankCommodityChanges(input, changes, "monthly");
   assert.deepEqual(result.positive.map((driver) => driver.id), ["dxy", "demand"]);
@@ -1805,14 +1834,14 @@ test("point changes retain units; zero percentage baselines remain unavailable",
   input.historicalValues.demand[0].value = 0;
   assert.equal(calculateCommodityChanges(input)[0].changes.yoy, null);
   delete input.currentValues.demand;
-  assert.deepEqual(calculateCommodityChanges(input)[0].changes, { monthly: null, quarterly: null, yoy: null });
+  assert.deepEqual(calculateCommodityChanges(input)[0].changes, { weekly: null, monthly: null, quarterly: null, yoy: null });
 });
 
 test("rank at most three changes per direction with stable ties", () => {
   const input = changesFixture();
   input.indicators = Array.from({ length: 8 }, (_, index) => ({ ...input.indicators[0], id: `change-${index}` }));
   input.weights = Object.fromEntries(input.indicators.map((indicator) => [indicator.id, 12.5]));
-  const changes = input.indicators.map((indicator, index) => ({ id: indicator.id, changes: { monthly: index < 4 ? 5 : -5, quarterly: null, yoy: null } }));
+  const changes = input.indicators.map((indicator, index) => ({ id: indicator.id, changes: { weekly: null, monthly: index < 4 ? 5 : -5, quarterly: null, yoy: null } }));
   const result = rankCommodityChanges(input, changes, "monthly");
   assert.deepEqual(result.positive.map((driver) => driver.id), ["change-0", "change-1", "change-2"]);
   assert.deepEqual(result.negative.map((driver) => driver.id), ["change-4", "change-5", "change-6"]);
@@ -1836,6 +1865,7 @@ test("research-only annual adapters provide YoY without invented shorter periods
     const scores = scoreCommodity(researchConfig);
     for (const [index, indicator] of result.entries()) {
       assert.equal(indicator.changes.monthly, null);
+      assert.equal(indicator.changes.weekly, null);
       assert.equal(indicator.changes.quarterly, null);
       assert.ok(Math.abs(indicator.changes.yoy - scores.indicators[index].change) < 1e-8);
     }

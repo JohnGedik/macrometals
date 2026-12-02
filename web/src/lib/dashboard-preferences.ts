@@ -5,8 +5,8 @@ import type { ChangePeriod } from "@/lib/commodity-changes";
 
 type PreferenceValues = { "driver-tab": "drivers" | "changes"; "change-period": ChangePeriod };
 type PreferenceKey = keyof PreferenceValues;
-const defaults: PreferenceValues = { "driver-tab": "drivers", "change-period": "monthly" };
-const choices = { "driver-tab": ["drivers", "changes"], "change-period": ["monthly", "quarterly", "yoy"] } as const;
+const defaults: PreferenceValues = { "driver-tab": "changes", "change-period": "weekly" };
+const choices = { "driver-tab": ["drivers", "changes"], "change-period": ["weekly", "monthly", "quarterly", "yoy"] } as const;
 const prefix = "macro-metals.dashboard.";
 const changeEvent = "macro-metals-dashboard-preference";
 const memory = new Map<PreferenceKey, string>();

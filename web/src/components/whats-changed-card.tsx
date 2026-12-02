@@ -9,6 +9,7 @@ export function WhatsChangedCard({ locale, ...input }: CommodityChangesInput & {
   const t = messages[locale].macro;
   const changes = calculateCommodityChanges(input);
   const options: { period: ChangePeriod; label: string }[] = [
+    { period: "weekly", label: t.weeklyChange },
     { period: "monthly", label: t.monthlyChange },
     { period: "quarterly", label: t.quarterlyChange },
     { period: "yoy", label: t.yearOverYear },
@@ -16,7 +17,7 @@ export function WhatsChangedCard({ locale, ...input }: CommodityChangesInput & {
   const available = options.filter((option) => changes.some((indicator) => indicator.changes[option.period] !== null));
   const [preferredPeriod, setPreferredPeriod] = useDashboardPreference("change-period");
   const period = available.some((option) => option.period === preferredPeriod) ? preferredPeriod
-    : available.some((option) => option.period === "yoy") ? "yoy" : available[0]?.period ?? "yoy";
+    : available[0]?.period ?? "weekly";
   const ranked = rankCommodityChanges(input, changes, period);
   const comparisonCount = changes.filter((indicator) => indicator.changes[period] !== null).length;
   const format = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", {

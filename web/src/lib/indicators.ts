@@ -217,11 +217,18 @@ async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Prom
   try {
     let rawCsv: string | null = null;
     if (apiKey) {
-      const url = new URL("https://api.stlouisfed.org/fred/series/observations");
-      url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
-      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-      if (response.ok) rawCsv = fredApiResponseToCsv(await response.json(), seriesId);
-      else console.error("FRED API request failed; trying public CSV", { seriesId, status: response.status });
+      try {
+        const url = new URL("https://api.stlouisfed.org/fred/series/observations");
+        url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
+        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+        if (response.ok) rawCsv = fredApiResponseToCsv(await response.json(), seriesId);
+        else console.error("FRED API request failed; trying public CSV", { seriesId, status: response.status });
+      } catch (error) {
+        console.error("FRED API request failed; trying public CSV", {
+          seriesId,
+          error: error instanceof Error ? error.name : "Unknown error",
+        });
+      }
     }
     if (!rawCsv) {
       const url = new URL("https://fred.stlouisfed.org/graph/fredgraph.csv");
