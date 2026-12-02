@@ -1249,10 +1249,13 @@ test("FRED DTWEXBGS parses as a daily broad-dollar index rather than a rate", ()
 test("FRED real-yield API network failures fall back to the public CSV", async () => {
   const originalFetch = globalThis.fetch;
   const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  let csvRequests = 0;
   globalThis.fetch = async (raw) => {
     const url = new URL(String(raw));
     if (url.hostname === "api.stlouisfed.org") throw new DOMException("Timed out", "TimeoutError");
     if (url.hostname === "fred.stlouisfed.org") {
+      csvRequests++;
+      if (csvRequests === 1) throw new DOMException("Timed out", "TimeoutError");
       assert.equal(url.searchParams.get("id"), "DFII10");
       return new Response(`observation_date,DFII10\n${day},1.25\n`);
     }
@@ -1267,6 +1270,7 @@ test("FRED real-yield API network failures fall back to the public CSV", async (
     const dashboard = await getMacroIndicators(config, "en");
     assert.equal(dashboard.cards.find((card) => card.id === "real-rates").value, "1.25%");
     assert.equal(dashboard.cards.find((card) => card.id === "real-rates").dataHealth.status, "fresh");
+    assert.equal(csvRequests, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }

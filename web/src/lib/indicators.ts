@@ -217,26 +217,45 @@ async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Prom
   try {
     let rawCsv: string | null = null;
     if (apiKey) {
-      try {
-        const url = new URL("https://api.stlouisfed.org/fred/series/observations");
-        url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
-        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-        if (response.ok) rawCsv = fredApiResponseToCsv(await response.json(), seriesId);
-        else console.error("FRED API request failed; trying public CSV", { seriesId, status: response.status });
-      } catch (error) {
+      const url = new URL("https://api.stlouisfed.org/fred/series/observations");
+      url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
+      let failure: unknown;
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+          if (response.ok) {
+            rawCsv = fredApiResponseToCsv(await response.json(), seriesId);
+            if (rawCsv) break;
+          }
+          failure = new Error(`FRED API request failed: ${response.status}`);
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (!rawCsv) {
         console.error("FRED API request failed; trying public CSV", {
           seriesId,
-          error: error instanceof Error ? error.name : "Unknown error",
+          error: failure instanceof Error ? failure.name : "Unknown error",
         });
       }
     }
     if (!rawCsv) {
       const url = new URL("https://fred.stlouisfed.org/graph/fredgraph.csv");
       url.search = new URLSearchParams({ id: seriesId, cosd: "2015-01-01" }).toString();
-      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
-      if (!response.ok) throw new Error(`FRED CSV request failed: ${response.status}`);
-      rawCsv = await response.text();
-      if (rawCsv.length === 0 || rawCsv.length > 5_000_000) throw new Error("FRED CSV response is empty or too large");
+      let failure: unknown;
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+          if (!response.ok) throw new Error(`FRED CSV request failed: ${response.status}`);
+          const responseText = await response.text();
+          if (responseText.length === 0 || responseText.length > 5_000_000) throw new Error("FRED CSV response is empty or too large");
+          rawCsv = responseText;
+          break;
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (!rawCsv) throw failure instanceof Error ? failure : new Error("FRED CSV request failed");
     }
     const capturedAt = Date.now() / 1000;
     const points = parseFredObservations(rawCsv, fredSeriesDefinitions[seriesId], capturedAt);

@@ -39,7 +39,7 @@ export function IndicatorCountryChart({
   maximized: boolean;
 }) {
   const [selected, setSelected] = useState("");
-  const [range, setRange] = useState<ChartRange>("max");
+  const [range, setRange] = useState<ChartRange>("1y");
   const [comparisons, setComparisons] = useState<string[]>([cardId, "commodity-price"]);
   const t = messages[locale].macro;
   const sourcePoints = chart.series?.find(({ label }) => label === selected)?.points ?? chart.points;
