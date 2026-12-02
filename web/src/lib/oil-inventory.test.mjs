@@ -35,3 +35,31 @@ test("returns unavailable when no EIA key is configured", async () => {
     if (key !== undefined) process.env.EIA_API_KEY = key;
   }
 });
+
+test("retries transient EIA inventory failures and trims the configured key", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.EIA_API_KEY;
+  let requests = 0;
+  process.env.EIA_API_KEY = "  test-key  ";
+  globalThis.fetch = async (raw) => {
+    requests++;
+    const url = new URL(String(raw));
+    assert.equal(url.searchParams.get("api_key"), "test-key");
+    if (requests === 1) throw new DOMException("Timed out", "TimeoutError");
+    const dates = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date(Date.UTC(2026, 0, 9 - index * 7));
+      return { period: date.toISOString().slice(0, 10), value: String(100000 + (5 - index) * 1000) };
+    });
+    return Response.json({ response: { data: dates } });
+  };
+  try {
+    const result = await getOilInventory();
+    assert.equal(requests, 2);
+    assert.equal(result.date, "2026-01-09");
+    assert.equal(result.change, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.EIA_API_KEY;
+    else process.env.EIA_API_KEY = originalKey;
+  }
+});

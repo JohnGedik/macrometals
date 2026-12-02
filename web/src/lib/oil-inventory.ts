@@ -33,28 +33,37 @@ export function calculateInventory(points: InventoryPoint[]) {
 }
 
 export async function getOilInventory() {
-  const key = process.env.EIA_API_KEY;
+  const key = process.env.EIA_API_KEY?.trim();
   if (!key) return null;
-  try {
-    const url = new URL("https://api.eia.gov/v2/petroleum/stoc/wstk/data/");
-    url.searchParams.set("api_key", key);
-    url.searchParams.set("frequency", "weekly");
-    url.searchParams.append("data[]", "value");
-    url.searchParams.append("facets[series][]", "WCESTUS1");
-    url.searchParams.set("sort[0][column]", "period");
-    url.searchParams.set("sort[0][direction]", "desc");
-    url.searchParams.set("length", "400");
-    const response = await fetch(url, { next: { revalidate: 21600 }, signal: AbortSignal.timeout(10000) });
-    if (!response.ok) return null;
-    const payload = (await response.json()) as { response?: { data?: Array<{ period?: string; value?: string | number | null }> } };
-    const points = (payload.response?.data ?? []).flatMap((row) => {
-      const value = row.value === null || row.value === undefined || row.value === "" ? NaN : Number(row.value);
-      return row.period && /^\d{4}-\d{2}-\d{2}$/.test(row.period) && Number.isFinite(value)
-        ? [{ date: row.period, value }]
-        : [];
-    });
-    return calculateInventory(points);
-  } catch {
-    return null;
+  const url = new URL("https://api.eia.gov/v2/petroleum/stoc/wstk/data/");
+  url.searchParams.set("api_key", key);
+  url.searchParams.set("frequency", "weekly");
+  url.searchParams.append("data[]", "value");
+  url.searchParams.append("facets[series][]", "WCESTUS1");
+  url.searchParams.set("sort[0][column]", "period");
+  url.searchParams.set("sort[0][direction]", "desc");
+  url.searchParams.set("length", "400");
+  let failure: unknown;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const response = await fetch(url, { next: { revalidate: 21600 }, signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error(`EIA inventory request failed: ${response.status}`);
+      const payload = (await response.json()) as { response?: { data?: Array<{ period?: string; value?: string | number | null }> } };
+      const points = (payload.response?.data ?? []).flatMap((row) => {
+        const value = row.value === null || row.value === undefined || row.value === "" ? NaN : Number(row.value);
+        return row.period && /^\d{4}-\d{2}-\d{2}$/.test(row.period) && Number.isFinite(value)
+          ? [{ date: row.period, value }]
+          : [];
+      });
+      if (points.length < 2) throw new Error("EIA inventory response has fewer than two usable observations");
+      const inventory = calculateInventory(points);
+      if (!inventory) throw new Error("EIA inventory observations do not contain consecutive weekly history");
+      return inventory;
+    } catch (error) {
+      failure = error;
+    }
   }
+  console.error("U.S. crude inventory request failed",
+    failure instanceof Error ? failure.message : "Unknown error");
+  return null;
 }
