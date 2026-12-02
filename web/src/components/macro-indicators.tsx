@@ -104,6 +104,19 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
 }) {
   const t = messages[locale].macro;
   const methodology = config.methodology[locale];
+  const weeklyHoldingsId = config.commodity === "gold"
+    ? "gold-etf-weekly-estimate"
+    : config.commodity === "silver"
+      ? "silver-etp-weekly-estimate"
+      : null;
+  const officialHoldings = cards.find((card) => card.id === "etf-holdings");
+  const weeklyHoldings = contextCards.find((card) => card.id === weeklyHoldingsId);
+  const positionedCards = officialHoldings && weeklyHoldings
+    ? cards.map((card) => card.id === officialHoldings.id ? { ...weeklyHoldings, group: officialHoldings.group } : card)
+    : cards;
+  const positionedContextCards = officialHoldings && weeklyHoldings
+    ? contextCards.map((card) => card.id === weeklyHoldings.id ? { ...officialHoldings, group: "context" as const } : card)
+    : contextCards;
   const comparisonCards = [...cards, ...contextCards, commodityPrice];
   return <>
       {macroScore && macroScore.score !== null && <MacroSummaryCard input={{
@@ -126,9 +139,11 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
       {macroScore && <DriverInsightsTabs commodity={config.commodity} locale={locale}
         scoreDrivers={<MacroDrivers summary={macroScore} locale={locale} />}
         recentChanges={<WhatsChangedCard {...commodityChangesInput(config)} locale={locale} />} />}
-      <IndicatorGroup title={t.goldTierOne} cards={cards.filter((card) => card.group === "tier1")} locale={locale} comparisonCards={comparisonCards} />
-      <IndicatorGroup title={t.goldTierTwo} cards={cards.filter((card) => card.group === "tier2")} locale={locale} comparisonCards={comparisonCards} />
-      <IndicatorGroup title={t.goldCrossMarketContext} cards={contextCards} locale={locale} comparisonCards={comparisonCards} />
+      <IndicatorGroup title={t.goldTierOne} cards={positionedCards.filter((card) => card.group === "tier1")}
+        locale={locale} comparisonCards={comparisonCards} />
+      <IndicatorGroup title={t.goldTierTwo} cards={positionedCards.filter((card) => card.group === "tier2")}
+        locale={locale} comparisonCards={comparisonCards} />
+      <IndicatorGroup title={t.goldCrossMarketContext} cards={positionedContextCards} locale={locale} comparisonCards={comparisonCards} />
       <p className="indicator-source">{contextSource}</p>
       <p className="macro-refresh">{config.refresh[locale]}</p>
       <details className="macro-methodology">

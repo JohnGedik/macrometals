@@ -44,7 +44,7 @@ const {
   predictionIsCorrect,
 } = await import("./model-performance-rules.ts");
 const { commodityConfigurations, getCommodityConfiguration } = await import("./commodity-config.ts");
-const { getMacroIndicators, getCommodityHeaderData, loadCommodityIndicators, presentCommodityModel } = await import("./indicators.ts");
+const { getMacroIndicators, getCommodityHeaderData, loadCommodityContext, loadCommodityIndicators, presentCommodityModel } = await import("./indicators.ts");
 const { countActiveIndicators, generateMacroSummary } = await import("./macro-summary.ts");
 const { commoditySourceRightsKey, hydrateCommodityObservations } = await import("./commodity-data.ts");
 const { availableObservation, parseFredObservations, fredSeriesDefinitions, monthlyPeriodIsRecent, annualPeriodIsRecent, periodComparison } = await import("./observation-data.ts");
@@ -1273,6 +1273,40 @@ test("FRED real-yield API network failures fall back to the public CSV", async (
     assert.equal(csvRequests, 2);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("WTI futures spread uses same-session named NYMEX contracts", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.EIA_API_KEY;
+  delete process.env.EIA_API_KEY;
+  const session = Date.parse("2026-12-01T14:30:00Z") / 1000;
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    assert.equal(url.hostname, "query1.finance.yahoo.com");
+    const symbol = decodeURIComponent(url.pathname.split("/").at(-1));
+    const current = symbol === "CLG27.NYM" ? 85 : symbol === "CLF27.NYM" || symbol === "CL=F" ? 86 : 100;
+    return Response.json({ chart: { result: [{
+      meta: {
+        regularMarketPrice: current,
+        regularMarketTime: session,
+        exchangeTimezoneName: "America/New_York",
+        ...(symbol === "CL=F" ? { shortName: "Crude Oil Jan 27" } : {}),
+      },
+      timestamp: [session],
+      indicators: { quote: [{ close: [current], high: [current], low: [current] }] },
+    }] } });
+  };
+  try {
+    const context = await loadCommodityContext(commodityConfigurations.oil, "en");
+    const card = context.cards.find((item) => item.id === "oil-curve");
+    assert.equal(card.value, "+1.00 USD/bbl");
+    assert.equal(card.chart.points[0].value, 1);
+    assert.match(card.provenance, /CLF27\.NYM, CLG27\.NYM/);
+    assert.equal(card.dataHealth.status, "fresh");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey !== undefined) process.env.EIA_API_KEY = originalKey;
   }
 });
 

@@ -261,7 +261,7 @@ STEO explicitly contains both history and forecasts. OPEC publishes monthly appe
 | Gold seasonality | Twelve hardcoded monthly average returns | Replace using an approved price series with documented sample window, monthly return construction, minimum observations and averaging method; otherwise retain an explicit sample label or remove. |
 | Price correlations | Computed Pearson relationships between indicator changes and commodity futures-price returns. | Preserve aligned observations, transformations, minimum sample count and display evidence; do not fall back to the former unverified constants. |
 | U.S. EIA inventories | `WCESTUS1`, latest weekly difference and five-year seasonal comparator | Verify raw units before `/1000`, series identity, weekly period dates and five distinct prior-year matches. Test gaps, duplicates, leap years, seasonal tolerance and revisions. Production availability depends on server key and API access; this review did not use an API credential. |
-| WTI futures curve | Explicitly unavailable | Preserve unavailable state until two named contracts, delivery months, quote timestamps and an approved source are implemented. Do not infer the curve from WTI/Brent or a continuous front-month symbol. |
+| WTI futures curve | Yahoo named NYMEX contracts | Derive the active near delivery month from CL=F metadata, then fetch that named `.NYM` contract and the next delivery month. Require matching exchange sessions and calendar dates; do not infer the curve from WTI/Brent or use CL=F as the second maturity. |
 
 ## Required Data Contract
 

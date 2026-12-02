@@ -28,7 +28,7 @@ export type { CommodityKey } from "@/lib/commodity-config";
 
 type Point = Observation;
 export type IndicatorChartPoint = Point & { label?: string };
-type Series = { current: number; points: Point[]; currentTime?: number; exchangeTimezoneName?: string; hasLiveQuote?: boolean; highs?: Point[]; lows?: Point[] } & Pick<IndicatorDataHealth, "archive" | "release">;
+type Series = { current: number; points: Point[]; currentTime?: number; exchangeTimezoneName?: string; hasLiveQuote?: boolean; shortName?: string; highs?: Point[]; lows?: Point[] } & Pick<IndicatorDataHealth, "archive" | "release">;
 let gprSeriesCache: { expiresAt: number; series: Series } | null = null;
 type Impact = "bullish" | "neutral" | "bearish" | "unavailable";
 type Trend = "up" | "down" | "flat" | "unavailable";
@@ -103,7 +103,7 @@ export type CommodityHeaderData = {
 type MarketResponse = {
   chart?: {
     result?: Array<{
-      meta?: { regularMarketPrice?: number; regularMarketTime?: number; exchangeTimezoneName?: string };
+      meta?: { regularMarketPrice?: number; regularMarketTime?: number; exchangeTimezoneName?: string; shortName?: string };
       timestamp?: number[];
       indicators?: { quote?: Array<{ close?: Array<number | null>; high?: Array<number | null>; low?: Array<number | null> }> };
     }>;
@@ -174,7 +174,7 @@ async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", r
     }
     return finite(current) && points.length ? { current, points,
       currentTime: finite(meta?.regularMarketTime) ? meta.regularMarketTime : undefined,
-      exchangeTimezoneName: meta?.exchangeTimezoneName, hasLiveQuote, highs, lows } : null;
+      exchangeTimezoneName: meta?.exchangeTimezoneName, shortName: meta?.shortName, hasLiveQuote, highs, lows } : null;
   } catch (error) {
     if (reportErrors) {
       console.error("Market comparison request failed", { symbol, error: error instanceof Error ? error.name : "Unknown error" });
@@ -194,6 +194,52 @@ async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", r
   function currentRatio(numerator: Series | null, denominator: Series | null) {
     if (!numerator || !denominator || denominator.current <= 0 || !quoteSessionsMatch(numerator, denominator)) return null;
     return numerator.current / denominator.current;
+  }
+
+  function namedWtiContractSymbols(shortName?: string) {
+    const match = /^Crude Oil ([A-Z][a-z]{2}) (\d{2})$/.exec(shortName ?? "");
+    if (!match) return null;
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthCodes = ["F", "G", "H", "J", "K", "M", "N", "Q", "U", "V", "X", "Z"];
+    const month = monthNames.indexOf(match[1]);
+    const year = Number(match[2]);
+    if (month < 0 || !Number.isInteger(year)) return null;
+    const near = `CL${monthCodes[month]}${String(year).padStart(2, "0")}.NYM`;
+    const nextYear = month === 11 ? (year + 1) % 100 : year;
+    const later = `CL${monthCodes[(month + 1) % 12]}${String(nextYear).padStart(2, "0")}.NYM`;
+    return { near, later };
+  }
+
+  function alignSpread(near: Series | null, later: Series | null): Point[] {
+    if (!near || !later) return [];
+    const laterByDay = new Map(later.points.map((point) => [
+      new Date(point.time * 1000).toISOString().slice(0, 10),
+      point.value,
+    ]));
+    return near.points.flatMap((point) => {
+      const laterValue = laterByDay.get(new Date(point.time * 1000).toISOString().slice(0, 10));
+      return laterValue === undefined ? [] : [{ time: point.time, value: point.value - laterValue }];
+    });
+  }
+
+  async function getWtiCurveSeries(front: Series | null) {
+    const symbols = namedWtiContractSymbols(front?.shortName);
+    if (!symbols) return null;
+    const [near, later] = await Promise.all([
+      getMarketSeries(symbols.near, "1d", "1y"),
+      getMarketSeries(symbols.later, "1d", "1y"),
+    ]);
+    if (!near || !later || !quoteSessionsMatch(near, later)) return null;
+    const points = alignSpread(near, later);
+    if (!points.length) return null;
+    return {
+      near: near.current,
+      later: later.current,
+      current: near.current - later.current,
+      currentTime: Math.min(near.currentTime ?? 0, later.currentTime ?? 0),
+      points,
+      symbols,
+    };
   }
 
   function quoteSessionDependency(left: Series | null, right: Series | null): DerivedDependency {
@@ -617,7 +663,7 @@ function withContextPriceRelationships(
   pricePoints: readonly Point[],
 ): IndicatorCardData[] {
   return cards.map((card) => {
-    const mode = card.id.includes("real-rates") || card.id === "stress-index" || card.id === "oil-inventory"
+    const mode = card.id.includes("real-rates") || card.id === "stress-index" || card.id === "oil-inventory" || card.id === "oil-curve"
       ? "difference"
       : "percentage";
     const result = calculatePriceRelationship(card.chart?.points ?? [], pricePoints, mode);
@@ -737,7 +783,6 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
 
 function contextDataHealth(card: IndicatorCardData, commodity: string): IndicatorDataHealth {
   const checkedAt = Date.now() / 1000;
-  if (card.id === "oil-curve") return { kind: "sourced", status: "unavailable", source: "unconfigured", frequency: "unknown", observedAt: null, checkedAt };
   const realRates = card.id.includes("real-rates");
   const inventory = card.id === "oil-inventory";
   const frequency = inventory ? "weekly" : realRates || commodity === "oil" ? "daily" : "weekly";
@@ -1150,6 +1195,7 @@ async function getOilIndicators(locale: Locale) {
     getMarketSeries("GC=F", "1d"),
     getOilInventory(),
   ]);
+  const wtiCurve = await getWtiCurveSeries(wti);
   const missing = "—";
   const date = (time?: number) => time ? new Date(time * 1000).toISOString().slice(0, 10) : missing;
   const stale = (time: number | undefined, days: number) => time && Date.now() - time * 1000 > days * 86400000 ? (turkish ? " · Eski veri" : " · Stale") : "";
@@ -1167,6 +1213,8 @@ async function getOilIndicators(locale: Locale) {
   const latestRatio = ratioHistory.at(-1);
   const ratioAverage = mean(ratioHistory);
   const ratioImpactValue = ratioImpact(latestRatio?.value ?? null, ratioAverage, false);
+  const curveChange = periodChange(wtiCurve?.points ?? null);
+  const curveImpact = wtiCurve ? impactFromChange(wtiCurve.current, 1, 0.25) : "unavailable";
   const inventoryImpact = inventory?.average === null || !inventory ? "unavailable" : impactFromChange(inventory.change - inventory.average, -1, 0.1);
   const explain = (impact: Impact, bullish: string, neutral: string, bearish: string, unavailable: string) => ({ bullish, neutral, bearish, unavailable })[impact];
   const marketSource = (symbol: string, time?: number) => `Yahoo Finance (${symbol}) · ${turkish ? "Gözlem" : "Observed"}: ${date(time)}${stale(time, 5)}`;
@@ -1202,7 +1250,23 @@ async function getOilIndicators(locale: Locale) {
         turkish ? "Doların 90 günlük değişimi sınırlı." : "The dollar's 90-day change is modest.",
         turkish ? "Güçlenen dolar petrol talebini baskılayabilir." : "A stronger dollar can weigh on demand for oil.",
         turkish ? "Dolar verisi alınamadı." : "Dollar data is unavailable."), { provenance: marketSource("DX-Y.NYB", dollar?.currentTime), chart: { points: dollarChart, unit: "", digits: 0, label: chartLabel, zeroBaseline: false } }),
-      makeCard(locale, "oil", "oil-curve", turkish ? "WTI vadeli işlem farkı" : "WTI futures spread", missing, "unavailable", "unavailable", turkish ? "Güncel, doğrulanmış iki vadeli kontrat kaynağı mevcut değil. Pozitif fark backwardation, negatif fark contango gösterir." : "A current, verified source for two futures maturities is unavailable. A positive spread indicates backwardation; a negative spread indicates contango.", { provenance: turkish ? "Kaynak: mevcut değil · Gözlem: —" : "Source: unavailable · Observed: —" }),
+      makeCard(locale, "oil", "oil-curve", turkish ? "WTI vadeli işlem farkı" : "WTI futures spread",
+        wtiCurve ? `${wtiCurve.current > 0 ? "+" : ""}${number(wtiCurve.current, locale)} ${turkish ? "USD/varil" : "USD/bbl"}` : missing,
+        trend(curveChange, 0.1), curveImpact, explain(curveImpact,
+          turkish ? "Yakın vadeli WTI kontratı daha yüksek fiyatlanıyor; arz sıkılığına işaret edebilir." : "The near WTI contract trades above the next contract, indicating backwardation and potentially tighter supply.",
+          turkish ? "Vadeli fark sınırlı; eğri yönü nötr." : "The futures spread is limited, suggesting a neutral curve.",
+          turkish ? "Yakın vadeli WTI kontratı daha düşük fiyatlanıyor; contango koşullarına işaret ediyor." : "The near WTI contract trades below the next contract, indicating contango.",
+          turkish ? "İki aynı gün fiyatlı WTI vadesi alınamadı." : "Two same-session named WTI maturities are unavailable."),
+        {
+          comparison: {
+            label: turkish ? "90 günlük değişim" : "90-day change",
+            value: curveChange === null ? missing : `${curveChange > 0 ? "+" : ""}${number(curveChange, locale)} ${turkish ? "USD/varil" : "USD/bbl"}`,
+          },
+          provenance: wtiCurve
+            ? `Yahoo Finance (${wtiCurve.symbols.near}, ${wtiCurve.symbols.later}) · ${turkish ? "Yakın eksi sonraki" : "Near minus next"}${stale(wtiCurve.currentTime, 5)}`
+            : turkish ? "Kaynak: mevcut değil · Gözlem: —" : "Source: unavailable · Observed: —",
+          chart: wtiCurve ? { points: wtiCurve.points, unit: " USD/bbl", digits: 2, label: chartLabel, zeroBaseline: true } : undefined,
+        }),
       makeCard(locale, "oil", "oil-gold-ratio", t.names.goldOil, latestRatio ? number(latestRatio.value, locale) : missing, trend(percentageChange(ratioHistory), 1), ratioImpactValue, ratioText, {
         comparison: { label: t.fiveYearAverage, value: ratioAverage === null ? missing : number(ratioAverage, locale) },
         provenance: `Yahoo Finance (GC=F, CL=F) · ${turkish ? "Eşleşen kapanış" : "Matched close"}: ${date(latestRatio?.time)}${stale(latestRatio?.time, 5)}`,
