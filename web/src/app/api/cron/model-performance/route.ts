@@ -19,31 +19,42 @@ export async function GET(request: Request) {
   }
 
   const snapshotDate = new Date().toISOString().slice(0, 10);
-  const [snapshotResult, evaluationResult] = await Promise.allSettled([
-    captureDailyModelSnapshots(snapshotDate),
-    evaluateDueModelPerformance(snapshotDate),
-  ]);
-  if (snapshotResult.status === "rejected" || evaluationResult.status === "rejected") {
-    console.error("Daily model performance job failed", {
-      snapshots: snapshotResult.status === "rejected"
-        ? snapshotResult.reason instanceof Error ? snapshotResult.reason.message : "Unknown error"
-        : "completed",
-      evaluation: evaluationResult.status === "rejected"
-        ? evaluationResult.reason instanceof Error ? evaluationResult.reason.message : "Unknown error"
-        : "completed",
-    });
+  const snapshots = await captureDailyModelSnapshots(snapshotDate).catch((error) => {
+    console.error("Daily model snapshot capture failed",
+      error instanceof Error ? error.message : "Unknown error");
+    return null;
+  });
+  if (!snapshots) {
     return Response.json({
-      error: "Daily model performance job partially failed",
-      snapshotsCompleted: snapshotResult.status === "fulfilled",
-      evaluationCompleted: evaluationResult.status === "fulfilled",
+      error: "Daily model performance snapshot capture failed",
+      snapshotsCompleted: false,
+      evaluationCompleted: false,
     }, {
       status: 502,
       headers: { "Cache-Control": "no-store" },
     });
   }
 
-  const snapshots = snapshotResult.value;
-  const evaluated = evaluationResult.value;
+  const evaluated = await evaluateDueModelPerformance(snapshotDate).catch((error) => {
+    console.error("Daily model performance evaluation failed",
+      error instanceof Error ? error.message : "Unknown error");
+    return null;
+  });
+  if (evaluated === null) {
+    console.error("Daily model performance job failed", {
+      snapshots: "completed",
+      evaluation: "failed",
+    });
+    return Response.json({
+      error: "Daily model performance job partially failed",
+      snapshotsCompleted: true,
+      evaluationCompleted: false,
+    }, {
+      status: 502,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   return Response.json({
     status: "completed",
     snapshotsCreated: snapshots.filter((snapshot) => snapshot.created).length,
