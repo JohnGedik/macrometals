@@ -127,7 +127,7 @@ export function IndicatorChart({
           />
           {zeroBaseline && <ReferenceLine y={0} stroke="var(--muted)" strokeDasharray="4 3" strokeOpacity={0.75} />}
           {lines.map((line) => <Line key={line.id} type="monotone" dataKey={line.id} name={line.label} stroke={line.color}
-            strokeWidth={line.id === "primary" ? 2.2 : 1.5} dot={false} connectNulls
+            strokeWidth={line.id.startsWith("primary") ? 2.2 : 1.5} dot={false} connectNulls
             activeDot={{ r: 4, fill: line.color, stroke: "var(--paper-light)", strokeWidth: 2 }} isAnimationActive={false} />)}
         </LineChart>
         </ResponsiveContainer>

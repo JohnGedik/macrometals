@@ -5,6 +5,7 @@ import { absoluteUrl } from "@/lib/seo";
 
 const staticPages = [
   { path: "/", priority: 1, changeFrequency: "daily" as const },
+  { path: "/about", priority: 0.7, changeFrequency: "monthly" as const },
   { path: "/community", priority: 0.6, changeFrequency: "daily" as const },
   { path: "/community/topics", priority: 0.5, changeFrequency: "daily" as const },
   { path: "/tag/gold", priority: 0.9, changeFrequency: "daily" as const },

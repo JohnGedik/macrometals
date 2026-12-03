@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Brain, Check, Flame, RotateCcw, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { ArrowRight, Brain, Check, Flame, RotateCcw, Share2, Trophy, X } from "lucide-react";
 import { calculateQuizStreak, commodityQuizDate, dailyCommodityQuiz, type QuizLocale } from "@/lib/commodity-quiz";
+import { saveCommodityQuizResult } from "@/app/commodity-quiz-actions";
+import type { CommodityQuizLeader } from "@/lib/commodity-quiz-leaderboard";
+import { Avatar } from "@/components/avatar";
 
 type QuizRecord = { completed: string[]; bestByDate: Record<string, number> };
 const storageKey = "macro-metals.commodity-quiz";
@@ -27,6 +31,16 @@ const copy = {
     streak: "day streak",
     completed: "Completed",
     retry: "Play again",
+    leaderboard: "This week's sharpest reads",
+    leaderboardNote: "Rolling 7-day score",
+    points: "pts",
+    perfectDays: "perfect days",
+    noLeaders: "No ranked results yet. Be the first signed-in reader on the board.",
+    signInRank: "Sign in to save your score and appear on the leaderboard.",
+    saved: "Your best score is saved.",
+    saveFailed: "Your score could not be saved. Your local result is still available.",
+    share: "Share result",
+    copied: "Result copied",
     disclaimer: "For learning and context—not investment advice.",
   },
   tr: {
@@ -47,6 +61,16 @@ const copy = {
     streak: "günlük seri",
     completed: "Tamamlandı",
     retry: "Tekrar oyna",
+    leaderboard: "Bu haftanın en keskin okumaları",
+    leaderboardNote: "Son 7 günün puanı",
+    points: "puan",
+    perfectDays: "tam gün",
+    noLeaders: "Henüz sıralanmış sonuç yok. Listede yer alan ilk oturum açmış okuyucu ol.",
+    signInRank: "Puanını kaydedip sıralamada görünmek için giriş yap.",
+    saved: "En iyi puanın kaydedildi.",
+    saveFailed: "Puanın kaydedilemedi. Yerel sonucun yine de kullanılabilir.",
+    share: "Sonucu paylaş",
+    copied: "Sonuç kopyalandı",
     disclaimer: "Öğrenme ve bağlam içindir; yatırım tavsiyesi değildir.",
   },
 } as const;
@@ -65,7 +89,11 @@ function readRecord(): QuizRecord {
   }
 }
 
-export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
+export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
+  locale: QuizLocale;
+  leaders: CommodityQuizLeader[];
+  signedIn: boolean;
+}) {
   const t = copy[locale];
   const dateKey = commodityQuizDate();
   const questions = useMemo(() => dailyCommodityQuiz(dateKey), [dateKey]);
@@ -73,8 +101,13 @@ export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [answers, setAnswers] = useState<number[]>([]);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [leaders, setLeaders] = useState(initialLeaders);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed" | "auth">("idle");
+  const [shared, setShared] = useState(false);
+  const [, startTransition] = useTransition();
 
   useEffect(() => {
     const timer = window.setTimeout(() => setRecord(readRecord()), 0);
@@ -89,6 +122,11 @@ export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
   const answer = (answerIndex: number) => {
     if (selected !== null) return;
     setSelected(answerIndex);
+    setAnswers((current) => {
+      const next = [...current];
+      next[index] = answerIndex;
+      return next;
+    });
     if (answerIndex === question.correct) setScore((current) => current + 1);
   };
 
@@ -100,6 +138,16 @@ export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
     setRecord(next);
     setFinished(true);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+    if (signedIn) {
+      setSaveState("saving");
+      startTransition(async () => {
+        const result = await saveCommodityQuizResult(dateKey, answers);
+        if (result.ok) {
+          setSaveState("saved");
+          setLeaders(result.leaders);
+        } else setSaveState(result.error === "auth" ? "auth" : "failed");
+      });
+    } else setSaveState("auth");
   };
 
   const advance = () => {
@@ -114,8 +162,23 @@ export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
     setIndex(0);
     setScore(0);
     setSelected(null);
+    setAnswers([]);
     setFinished(false);
+    setSaveState("idle");
+    setShared(false);
     setStarted(true);
+  };
+
+  const shareResult = async () => {
+    const text = `${t.eyebrow}: ${score}/${questions.length} — ${window.location.origin}`;
+    try {
+      if (navigator.share) await navigator.share({ title: t.eyebrow, text });
+      else await navigator.clipboard.writeText(text);
+      setShared(true);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setSaveState("failed");
+    }
   };
 
   return <section className="commodity-quiz content-width" aria-labelledby="commodity-quiz-title">
@@ -129,6 +192,23 @@ export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
         <span>{t.daily}</span>
         <strong><Flame size={15} aria-hidden="true" />{streak} {t.streak}</strong>
         {completedToday && <span className="commodity-quiz-completed"><Check size={13} aria-hidden="true" />{t.completed}</span>}
+      </div>
+      <div className="commodity-quiz-leaderboard">
+        <div className="commodity-quiz-leaderboard-heading">
+          <div><Trophy size={15} aria-hidden="true" /><strong>{t.leaderboard}</strong></div>
+          <span>{t.leaderboardNote}</span>
+        </div>
+        {leaders.length ? <ol>
+          {leaders.map((leader, position) => <li key={leader.username}>
+            <span className="commodity-quiz-rank">{position + 1}</span>
+            <Avatar name={leader.display_name ?? leader.username} imageUrl={leader.avatar_url} />
+            <Link href={`/profile/${leader.username}`}>
+              <strong>{leader.display_name ?? `@${leader.username}`}</strong>
+              <small>{leader.active_streak} {t.streak} · {leader.perfect_days} {t.perfectDays}</small>
+            </Link>
+            <b>{leader.points} <small>{t.points}</small></b>
+          </li>)}
+        </ol> : <p className="commodity-quiz-empty">{t.noLeaders}</p>}
       </div>
     </div>
 
@@ -176,7 +256,15 @@ export function CommodityQuiz({ locale }: { locale: QuizLocale }) {
         <div>
           <h3>{score === questions.length ? t.perfect : score >= 2 ? t.solid : t.practice}</h3>
           <p>{t.disclaimer}</p>
-          <button type="button" onClick={reset}><RotateCcw size={15} aria-hidden="true" />{t.retry}</button>
+          <div className="commodity-quiz-result-actions">
+            <button type="button" onClick={reset}><RotateCcw size={15} aria-hidden="true" />{t.retry}</button>
+            <button type="button" onClick={shareResult}><Share2 size={15} aria-hidden="true" />{shared ? t.copied : t.share}</button>
+          </div>
+          {saveState === "saved" && <p className="commodity-quiz-save success">{t.saved}</p>}
+          {saveState === "saving" && <p className="commodity-quiz-save">{t.leaderboardNote}…</p>}
+          {(saveState === "failed" || saveState === "auth") && <p className="commodity-quiz-save error">
+            {saveState === "auth" && !signedIn ? <>{t.signInRank} <Link href="/login">{locale === "tr" ? "Giriş yap" : "Sign in"}</Link></> : t.saveFailed}
+          </p>}
         </div>
       </div>}
     </div>

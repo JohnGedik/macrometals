@@ -22,7 +22,7 @@ export async function SiteFooter() {
         </div>
         <nav className="footer-links" aria-label="Footer navigation">
           <Link href="/">{t.latest} <ArrowUpRight size={14} /></Link>
-          <Link href="/author/ufuk-Gedikoglu">{t.about} <ArrowUpRight size={14} /></Link>
+          <Link href="/about">{t.about} <ArrowUpRight size={14} /></Link>
           <Link href="/profile">{t.profile} <ArrowUpRight size={14} /></Link>
         </nav>
       </div>

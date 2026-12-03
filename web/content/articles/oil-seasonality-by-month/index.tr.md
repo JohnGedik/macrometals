@@ -11,9 +11,9 @@ tags:
   - Jeopolitik
 author:
   slug: ufuk-Gedikoglu
-  displayName: Dr G
-  bio: Değerli metaller, enerji ve para piyasasındaki makro sinyalleri izleyen bağımsız araştırmacı.
-  avatarUrl:
+  displayName: Ufuk Gedikoglu
+  bio: Emtialar, piyasalar ve veri odaklı bağımsız bir makro araştırmacı; bilgi teknolojileri yöneticisi ve full-stack geliştiricisi.
+  avatarUrl: "https://media.licdn.com/dms/image/v2/C4E03AQHFoEG0dfG9Lw/profile-displayphoto-shrink_200_200/profile-displayphoto-shrink_200_200/0/1526258785709?e=2147483647&v=beta&t=pMQYFgzmagFklTKZ-Qv-tMQeXcYY4-ufFxcDlQmve2Y"
 ---
 
 ## Aylara Göre Petrol Mevsimselliği

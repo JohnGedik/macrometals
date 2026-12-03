@@ -11,9 +11,9 @@ tags:
   - Inflation
 author:
   slug: ufuk-Gedikoglu
-  displayName: Dr G
-  bio: Independent macro researcher tracking the signals in precious metals, energy, and money.
-  avatarUrl:
+  displayName: John Gedik
+  bio: Information technology manager, full-stack developer, and independent macro researcher focused on commodities, markets, and data.
+  avatarUrl: "https://media.licdn.com/dms/image/v2/C4E03AQHFoEG0dfG9Lw/profile-displayphoto-shrink_200_200/profile-displayphoto-shrink_200_200/0/1526258785709?e=2147483647&v=beta&t=pMQYFgzmagFklTKZ-Qv-tMQeXcYY4-ufFxcDlQmve2Y"
 ---
 
 ## Oil, Inflation, and Growth: Understanding the World's Most Important Price

@@ -7,9 +7,11 @@ import { HomeMarketComparison } from "@/components/home-market-comparison";
 import { HomeMacroScores } from "@/components/home-macro-scores";
 import { MacroDataLoading } from "@/components/macro-data-loading";
 import { CommodityQuiz } from "@/components/commodity-quiz";
+import { loadCommodityQuizLeaderboard } from "@/lib/commodity-quiz-leaderboard";
 import { getArticles } from "@/lib/articles";
 import { getTagLabel, messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -30,6 +32,8 @@ export default async function HomePage() {
   const locale = await getLocale();
   const t = messages[locale].home;
   const articles = await getArticles(locale);
+  const supabase = await createSupabaseServerClient();
+  const quizLeaderboard = await loadCommodityQuizLeaderboard(supabase);
 
   return (
     <>
@@ -40,7 +44,7 @@ export default async function HomePage() {
       <Suspense fallback={<MacroDataLoading className="content-width" message={t.loadingMarketComparison} />}>
         <HomeMarketComparison locale={locale} />
       </Suspense>
-      <CommodityQuiz locale={locale} />
+      <CommodityQuiz locale={locale} leaders={quizLeaderboard.leaders} signedIn={quizLeaderboard.signedIn} />
 
       <section className="topic-rail" aria-label={t.followSignal}>
         <span className="eyebrow">{t.followSignal}</span>

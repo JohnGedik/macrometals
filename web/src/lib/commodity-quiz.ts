@@ -193,6 +193,14 @@ export function dailyCommodityQuiz(dateKey: string) {
     commodityQuizQuestions[(start + offset) % commodityQuizQuestions.length]);
 }
 
+export function scoreCommodityQuiz(dateKey: string, answers: readonly number[]) {
+  const questions = dailyCommodityQuiz(dateKey);
+  if (answers.length !== questions.length || answers.some((answer) =>
+      !Number.isInteger(answer) || answer < 0 || answer > 3)) return null;
+  return questions.reduce((total, question, index) =>
+    total + Number(answers[index] === question.correct), 0);
+}
+
 export function calculateQuizStreak(completed: readonly string[], today: string) {
   const dates = new Set(completed);
   let streak = 0;

@@ -1310,6 +1310,40 @@ test("WTI futures spread uses same-session named NYMEX contracts", async () => {
   }
 });
 
+test("oil benchmark card charts WTI and Brent independently", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.EIA_API_KEY;
+  delete process.env.EIA_API_KEY;
+  const day = 86400;
+  const session = Date.parse("2026-12-01T14:30:00Z") / 1000;
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    assert.equal(url.hostname, "query1.finance.yahoo.com");
+    const symbol = decodeURIComponent(url.pathname.split("/").at(-1));
+    const current = symbol === "BZ=F" ? 80 : symbol === "CL=F" ? 75 : 70;
+    return Response.json({ chart: { result: [{
+      meta: {
+        regularMarketPrice: current,
+        regularMarketTime: session,
+        exchangeTimezoneName: "America/New_York",
+        ...(symbol === "CL=F" ? { shortName: "Crude Oil Jan 27" } : {}),
+      },
+      timestamp: [session - day, session],
+      indicators: { quote: [{ close: [current - 1, current], high: [current, current], low: [current - 1, current - 1] }] },
+    }] } });
+  };
+  try {
+    const context = await loadCommodityContext(commodityConfigurations.oil, "en");
+    const card = context.cards.find((item) => item.id === "oil-prices");
+    assert.equal(card.chart.seriesMode, "combined");
+    assert.deepEqual(card.chart.series.map((series) => series.label), ["WTI", "Brent"]);
+    assert.deepEqual(card.chart.series.map((series) => series.points.at(-1).value), [75, 80]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey !== undefined) process.env.EIA_API_KEY = originalKey;
+  }
+});
+
 test("monthly changes match reporting months, including unequal month ends", () => {
   const checkedAt = Date.parse("2025-10-10") / 1000;
   const points = parseFredObservations("observation_date,M2SL\n2024-09-01,10000\n2025-06-01,11000\n2025-08-01,11500\n2025-09-01,12000\n", fredSeriesDefinitions.M2SL, checkedAt);

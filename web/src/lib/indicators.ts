@@ -65,6 +65,7 @@ export type IndicatorCardData = {
     label: string;
     zeroBaseline: boolean;
     series?: { label: string; points: IndicatorChartPoint[] }[];
+    seriesMode?: "filter" | "combined";
   };
 };
 
@@ -1208,6 +1209,7 @@ async function getOilIndicators(locale: Locale) {
   const ratioHistory = alignRatio(gold, wti);
   const chartLabel = t.lastYear;
   const wtiChart = lastYearPoints(wti?.points ?? []);
+  const brentChart = lastYearPoints(brent?.points ?? []);
   const dollarChart = lastYearPoints(dollar?.points ?? []);
   const ratioChart = lastYearPoints(ratioHistory);
   const latestRatio = ratioHistory.at(-1);
@@ -1238,7 +1240,18 @@ async function getOilIndicators(locale: Locale) {
       makeCard(locale, "oil", "oil-prices", "WTI / Brent (USD/bbl)", `WTI ${wti ? `$${number(wti.current, locale)}` : missing} / Brent ${brent ? `$${number(brent.current, locale)}` : missing}`, trend(wtiChange, 1), priceImpact, priceText, {
         comparison: { label: turkish ? "90 günlük değişim" : "90-day change", value: `WTI ${percent(wtiChange)} / Brent ${percent(brentChange)}` },
         provenance: `${marketSource("CL=F", wti?.currentTime)}; ${marketSource("BZ=F", brent?.currentTime)}`,
-        chart: { points: wtiChart, unit: " USD/bbl", digits: 2, label: `WTI · ${chartLabel}`, zeroBaseline: false },
+        chart: {
+          points: wtiChart,
+          unit: " USD/bbl",
+          digits: 2,
+          label: chartLabel,
+          zeroBaseline: false,
+          seriesMode: "combined",
+          series: [
+            { label: "WTI", points: wtiChart },
+            { label: "Brent", points: brentChart },
+          ].filter(({ points }) => points.length > 0),
+        },
       }),
       makeCard(locale, "oil", "oil-inventory", turkish ? "ABD ham petrol stok değişimi" : "U.S. crude inventory change", inventory ? `${inventory.change > 0 ? "+" : ""}${number(inventory.change, locale)} ${turkish ? "milyon varil" : "million barrels"}` : missing, trend(inventory?.change ?? null, 0.1), inventoryImpact, inventoryText, {
         comparison: { label: turkish ? "5 yıllık mevsimsel ortalama" : "5-year seasonal average", value: inventory?.average == null ? missing : `${number(inventory.average, locale)} ${turkish ? "milyon varil" : "million barrels"}` },

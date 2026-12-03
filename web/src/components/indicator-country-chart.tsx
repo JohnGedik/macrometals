@@ -42,6 +42,7 @@ export function IndicatorCountryChart({
   const [range, setRange] = useState<ChartRange>("1y");
   const [comparisons, setComparisons] = useState<string[]>([cardId, "commodity-price"]);
   const t = messages[locale].macro;
+  const combinedSeries = chart.seriesMode === "combined" ? chart.series ?? [] : [];
   const sourcePoints = chart.series?.find(({ label }) => label === selected)?.points ?? chart.points;
   const availableComparisons = comparisonCards.filter((card) =>
     card.id !== cardId && card.chart?.points.length && card.chart.points.some((point) => point.time && Number.isFinite(point.value)));
@@ -52,9 +53,17 @@ export function IndicatorCountryChart({
   const series = useMemo<IndicatorChartSeries[]>(() => {
     const selectedCards = availableComparisons.filter((card) =>
       comparisons.includes(card.id) && (maximized || card.id !== "commodity-price"));
+    const primarySeries = combinedSeries.length
+      ? combinedSeries.map((item, index) => ({
+          id: index === 0 ? "primary" : `primary-${index}`,
+          label: item.label,
+          points: item.points.filter((point) => point.time >= start && point.time <= end),
+          color: colors[index % colors.length],
+        }))
+      : [{ id: "primary", label: name, points: filteredPoints, color: colors[0] }];
     const raw = [
       ...(comparisons.includes(cardId)
-        ? [{ id: "primary", label: name, points: filteredPoints, color: colors[0] }]
+        ? primarySeries
         : []),
       ...selectedCards.map((card, index) => ({
         id: `compare-${card.id}`,
@@ -69,7 +78,7 @@ export function IndicatorCountryChart({
       points: first ? item.points.flatMap((point) =>
         Number.isFinite(point.value) ? [{ ...point, value: point.value / first.value * 100 }] : []) : [],
     }));
-  }, [availableComparisons, cardId, comparisons, end, filteredPoints, maximized, name, start]);
+  }, [availableComparisons, cardId, combinedSeries, comparisons, end, filteredPoints, maximized, name, start]);
   const ranges: ChartRange[] = maximized
     ? ["max", "10y", "5y", "2y", "1y", "6m", "3m", "1m", "1w"]
     : [];
@@ -79,7 +88,7 @@ export function IndicatorCountryChart({
   };
 
   return <div className={`indicator-country-chart${maximized ? " indicator-chart-maximized" : ""}`}>
-    {!!chart.series?.length && <label className="indicator-country-filter">
+    {chart.seriesMode !== "combined" && !!chart.series?.length && <label className="indicator-country-filter">
       <span>{countryLabel}</span>
       <select value={selected} onChange={(event) => setSelected(event.target.value)}>
         <option value="">{allCountriesLabel}</option>

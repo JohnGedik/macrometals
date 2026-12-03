@@ -40,7 +40,7 @@ export async function SiteHeader() {
             <Link href="/community/topics">{t.discussionsTopics}</Link>
             <Link href="/discussions/new">{community.newDiscussion}</Link>
           </HeaderDropdown>
-          <Link href="/author/ufuk-Gedikoglu">{t.about}</Link>
+          <Link href="/about">{t.about}</Link>
         </nav>
         <div className="header-actions">
           <form action="/search" className="header-search">
