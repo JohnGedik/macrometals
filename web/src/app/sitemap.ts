@@ -12,6 +12,7 @@ const staticPages = [
   { path: "/tag/silver", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/tag/copper", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/tag/oil", priority: 0.9, changeFrequency: "daily" as const },
+  { path: "/geopolitics", priority: 0.9, changeFrequency: "daily" as const },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

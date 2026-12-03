@@ -35,6 +35,7 @@ export async function SiteHeader() {
           <Link href="/tag/silver">{t.silver}</Link>
           <Link href="/tag/copper">{t.copper}</Link>
           <Link href="/tag/oil">{t.oil}</Link>
+          <Link href="/geopolitics">{t.geopolitics}</Link>
           <HeaderDropdown label={t.community} variant="community">
             <Link href="/community">{community.articles}</Link>
             <Link href="/community/topics">{t.discussionsTopics}</Link>

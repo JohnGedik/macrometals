@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Suspense } from "react";
 import { ArticleCard } from "@/components/article-card";
 import { HomeMarketComparison } from "@/components/home-market-comparison";
+import { HomeGeopolitics } from "@/components/home-geopolitics";
 import { HomeMacroScores } from "@/components/home-macro-scores";
 import { MacroDataLoading } from "@/components/macro-data-loading";
 import { CommodityQuiz } from "@/components/commodity-quiz";
@@ -44,12 +45,15 @@ export default async function HomePage() {
       <Suspense fallback={<MacroDataLoading className="content-width" message={t.loadingMarketComparison} />}>
         <HomeMarketComparison locale={locale} />
       </Suspense>
+      <Suspense fallback={<MacroDataLoading className="content-width" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
+        <HomeGeopolitics locale={locale} />
+      </Suspense>
       <CommodityQuiz locale={locale} leaders={quizLeaderboard.leaders} signedIn={quizLeaderboard.signedIn} />
 
       <section className="topic-rail" aria-label={t.followSignal}>
         <span className="eyebrow">{t.followSignal}</span>
         <div className="topic-list">
-          {topics.map((topic) => <Link key={topic} href={`/tag/${topic.toLowerCase()}`}>{getTagLabel(topic, locale)}<ArrowUpRight size={13} /></Link>)}
+          {topics.map((topic) => <Link key={topic} href={topic === "Geopolitics" ? "/geopolitics" : `/tag/${topic.toLowerCase()}`}>{getTagLabel(topic, locale)}<ArrowUpRight size={13} /></Link>)}
         </div>
       </section>
 
