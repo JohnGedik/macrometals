@@ -8,6 +8,7 @@ import { HeaderDropdown } from "@/components/header-dropdown";
 import { communityCopy } from "@/lib/community-copy";
 import { messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+import { isSiteAdmin } from "@/lib/admin";
 
 export async function SiteHeader() {
   const locale = await getLocale();
@@ -17,6 +18,7 @@ export async function SiteHeader() {
   const { data: { user } = { user: null } } = supabase
     ? await supabase.auth.getUser()
     : { data: { user: null } };
+  const admin = isSiteAdmin(user);
 
   return (
     <header className="site-header">
@@ -53,6 +55,7 @@ export async function SiteHeader() {
             {user ? <Link href="/profile">{t.myProfile}</Link> : <Link href="/login">{t.signIn} <ArrowUpRight size={13} aria-hidden="true" /></Link>}
             <Link href="/library">{community.library}</Link>
             <Link href="/write">{messages[locale].profile.writeArticle}</Link>
+            {admin && <Link href="/admin">Admin</Link>}
             {user && <form action={signOut}><button type="submit">{t.signOut}</button></form>}
           </HeaderDropdown>
         </div>

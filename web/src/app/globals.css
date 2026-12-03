@@ -578,9 +578,38 @@ textarea:focus-visible {
   gap: 42px 28px;
 }
 
+.home-dashboard-sections {
+  display: grid;
+  gap: 22px;
+  padding: 34px 0 16px;
+}
+.home-macro-scores,
+.home-market-comparison,
+.home-geopolitics,
+.home-dashboard-loading {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 32px 34px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--section-accent);
+  background: var(--section-surface);
+  box-shadow: 0 10px 30px rgb(20 42 35 / 5%);
+}
 .home-macro-scores {
-  padding-top: 46px;
-  padding-bottom: 48px;
+  --section-accent: #39745e;
+  --section-surface: #edf2ed;
+}
+.home-market-comparison {
+  --section-accent: #58748b;
+  --section-surface: #f0f3f4;
+}
+.home-geopolitics {
+  --section-accent: #b99136;
+  --section-surface: #f5f0e5;
+}
+.home-dashboard-loading {
+  --section-accent: var(--forest);
+  --section-surface: var(--paper-light);
 }
 .home-macro-scores .section-heading { align-items: end; margin-bottom: 22px; }
 .home-macro-scores-note { max-width: 300px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: right; }
@@ -617,8 +646,8 @@ textarea:focus-visible {
 .home-macro-score-track { height: 4px; margin-top: 13px; }
 .home-macro-score-track span { background: var(--score-tone); }
 .home-market-comparison {
-  padding-top: 32px;
-  padding-bottom: 56px;
+  --section-accent: #58748b;
+  --section-surface: #f0f3f4;
 }
 .home-market-comparison .section-heading { align-items: end; margin-bottom: 18px; }
 .home-market-comparison-note {
@@ -2100,8 +2129,8 @@ textarea:focus-visible {
 }
 
 .home-geopolitics {
-  padding-top: 48px;
-  padding-bottom: 58px;
+  --section-accent: #b99136;
+  --section-surface: #f5f0e5;
 }
 
 .home-geopolitics .section-heading {
@@ -3253,6 +3282,59 @@ textarea:focus-visible {
 }
 .article-language-version > label { display: block; margin-top: 14px; }
 .article-language-version > .muted-copy { margin: 0; font-size: 11px; }
+.article-translation-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.article-translation-actions .muted-copy { font-size: 11px; }
+.article-translation-actions .button-secondary { flex: 0 0 auto; }
+
+.admin-page > .muted-copy { max-width: 720px; }
+.admin-report-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 24px 0;
+}
+.admin-report-summary strong { color: var(--forest); font-size: 36px; }
+.admin-report-summary span { color: var(--muted); }
+.admin-report-list { display: grid; gap: 16px; }
+.admin-report-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  background: var(--paper-light);
+}
+.admin-report-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+.admin-report-heading h2 { margin: 5px 0 0; font-size: 26px; }
+.admin-report-heading time { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.admin-content-preview {
+  margin: 18px 0;
+  color: var(--ink-soft);
+  line-height: 1.65;
+}
+.admin-report-reason {
+  margin-top: 18px;
+  padding: 14px;
+  border-left: 3px solid var(--forest);
+  background: var(--paper);
+}
+.admin-report-reason p { margin: 6px 0; }
+.admin-report-reason span { color: var(--muted); font-size: 11px; }
+.admin-report-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+.admin-report-actions form { display: flex; gap: 8px; }
 
 .discussion-votes [aria-pressed="true"] {
   border-color: var(--forest);
@@ -3936,12 +4018,17 @@ textarea:focus-visible {
   .geopolitics-indicators { padding-top: 46px; }
   .geopolitics-indicators .indicator-grid { grid-template-columns: 1fr; }
   .geopolitics-indicators .indicator-card:first-child { grid-column: auto; }
-  .home-geopolitics { padding-top: 32px; padding-bottom: 42px; }
+  .home-dashboard-sections { gap: 16px; padding-top: 22px; }
+  .home-macro-scores,
+  .home-market-comparison,
+  .home-geopolitics,
+  .home-dashboard-loading { padding: 24px 20px 28px; }
+  .home-geopolitics { padding-top: 24px; padding-bottom: 28px; }
   .geopolitics-articles { padding-top: 52px; }
 
-  .home-macro-scores { padding-top: 32px; padding-bottom: 34px; }
+  .home-macro-scores { padding-top: 24px; padding-bottom: 28px; }
   .home-macro-scores-note { text-align: left; }
-  .home-market-comparison { padding-top: 28px; padding-bottom: 38px; }
+  .home-market-comparison { padding-top: 24px; padding-bottom: 28px; }
   .home-market-comparison-note { text-align: left; }
   .home-market-comparison-panel { padding: 10px 8px; }
   .home-market-comparison-plot { height: 250px; }
@@ -4218,6 +4305,10 @@ textarea:focus-visible {
   .community-editor-fields { grid-template-columns: 1fr; gap: 8px; }
   .community-editor-actions { flex-wrap: wrap; }
   .community-editor-actions > span { flex-basis: 100%; }
+  .article-translation-actions { align-items: flex-start; flex-direction: column; }
+  .admin-report-heading, .admin-report-actions { align-items: flex-start; flex-direction: column; }
+  .admin-report-actions form { width: 100%; flex-wrap: wrap; }
+  .admin-report-actions form button { flex: 1; }
   .vote-totals { margin-left: 0; }
   .community-profile-stats { gap: 14px 20px; }
 }

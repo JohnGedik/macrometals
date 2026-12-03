@@ -39,15 +39,17 @@ export default async function HomePage() {
   return (
     <>
       <div className="market-note"><span>{t.strapline}</span><span>{t.englishTurkish}</span></div>
-      <Suspense fallback={<MacroDataLoading className="content-width" message={t.loadingScores} />}>
-        <HomeMacroScores locale={locale} />
-      </Suspense>
-      <Suspense fallback={<MacroDataLoading className="content-width" message={t.loadingMarketComparison} />}>
-        <HomeMarketComparison locale={locale} />
-      </Suspense>
-      <Suspense fallback={<MacroDataLoading className="content-width" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
-        <HomeGeopolitics locale={locale} />
-      </Suspense>
+      <div className="home-dashboard-sections">
+        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingScores} />}>
+          <HomeMacroScores locale={locale} />
+        </Suspense>
+        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketComparison} />}>
+          <HomeMarketComparison locale={locale} />
+        </Suspense>
+        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
+          <HomeGeopolitics locale={locale} />
+        </Suspense>
+      </div>
       <CommodityQuiz locale={locale} leaders={quizLeaderboard.leaders} signedIn={quizLeaderboard.signedIn} />
 
       <section className="topic-rail" aria-label={t.followSignal}>
