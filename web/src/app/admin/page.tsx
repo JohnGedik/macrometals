@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { deleteAnalystEstimateAction, moderateReportAction, saveAnalystEstimateAction } from "@/app/admin/actions";
+import { deleteAnalystEstimateAction, deleteLiveNewsAction, moderateReportAction, saveAnalystEstimateAction, saveLiveNewsAction } from "@/app/admin/actions";
 import { getAllAnalystEstimates, type AnalystCommodity, type AnalystEstimate } from "@/lib/analyst-estimates";
 import { isSiteAdmin } from "@/lib/admin";
+import { getAllLiveNews, liveNewsSurfaces, type LiveNewsItem } from "@/lib/live-news";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,35 @@ function EstimateForm({ commodity, estimate }: { commodity: AnalystCommodity; es
   </form>;
 }
 
+function LiveNewsForm({ item }: { item?: LiveNewsItem }) {
+  const prefix = item?.id ?? "new-live-news";
+  return <form className="admin-news-form" action={saveLiveNewsAction}>
+    <input type="hidden" name="news_id" value={item?.id ?? ""} />
+    <label htmlFor={`${prefix}-title`}>Headline
+      <input id={`${prefix}-title`} name="title" required maxLength={140} defaultValue={item?.title} placeholder="Market-moving headline" />
+    </label>
+    <label htmlFor={`${prefix}-content`}>News text (Markdown)
+      <textarea id={`${prefix}-content`} name="content_markdown" required maxLength={12000} rows={item ? 5 : 7}
+        defaultValue={item?.contentMarkdown} placeholder={"**Key point** with [source](https://example.com)"} />
+    </label>
+    <fieldset className="admin-news-surfaces">
+      <legend>Show on</legend>
+      <div>
+        {liveNewsSurfaces.map((surface) => <label key={surface}>
+          <input type="checkbox" name="surfaces" value={surface} defaultChecked={item?.surfaces.includes(surface)} />
+          <span>{surface === "geopolitics" ? "Geopolitics" : surface[0].toUpperCase() + surface.slice(1)}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <label htmlFor={`${prefix}-order`}>Display Order
+      <input id={`${prefix}-order`} name="sort_order" type="number" defaultValue={item?.sortOrder ?? 0} />
+    </label>
+    <div className="admin-news-form-actions">
+      <button className="button-primary" type="submit">{item ? "Save changes" : "Add live news"}</button>
+    </div>
+  </form>;
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -66,13 +96,14 @@ export default async function AdminPage({
   if (!user) redirect("/login");
   if (!isSiteAdmin(user)) redirect("/");
 
-  const [{ data: reports, error }, params, estimates] = await Promise.all([
+  const [{ data: reports, error }, params, estimates, liveNews] = await Promise.all([
     supabase.from("community_reports")
       .select("id, reporter_id, target_type, target_id, reason, created_at, resolution")
       .eq("resolution", "pending")
       .order("created_at", { ascending: true }),
     searchParams,
     getAllAnalystEstimates(),
+    getAllLiveNews(),
   ]);
   if (error) throw new Error("Could not load moderation reports.");
 
@@ -109,6 +140,8 @@ export default async function AdminPage({
       {params.notice === "resolved" && <p className="form-alert success" role="status">Report resolved.</p>}
       {params.error?.includes("estimate") ? <p className="form-alert error" role="alert">The analyst estimate could not be saved. Apply the latest Supabase migration and try again.</p> : null}
       {params.notice?.startsWith("estimate-") && <p className="form-alert success" role="status">Analyst estimates updated.</p>}
+      {params.error?.includes("news") && <p className="form-alert error" role="alert">The live news action could not be completed.</p>}
+      {params.notice?.startsWith("news-") && <p className="form-alert success" role="status">Live news updated.</p>}
       <div className="admin-report-summary">
         <strong>{pending.length}</strong>
         <span>pending {pending.length === 1 ? "report" : "reports"}</span>
@@ -165,6 +198,28 @@ export default async function AdminPage({
               </details>
             </section>;
           })}
+        </div>
+      </section>
+      <section className="admin-live-news" aria-labelledby="admin-live-news-title">
+        <div className="section-kicker"><span className="eyebrow">Site content</span><span className="kicker-line" /></div>
+        <h2 id="admin-live-news-title">Live News</h2>
+        <p className="muted-copy">Publish compact Markdown updates to one or more analysis screens. Lower display order values appear first.</p>
+        <details className="admin-news-add" open={liveNews.length === 0}>
+          <summary>Add live news</summary>
+          <LiveNewsForm />
+        </details>
+        <div className="admin-news-list">
+          {liveNews.map((item) => <article className="admin-news-card" key={item.id}>
+            <div className="admin-news-card-heading">
+              <div><h3>{item.title}</h3><p>{item.surfaces.map((surface) => surface === "geopolitics" ? "Geopolitics" : surface[0].toUpperCase() + surface.slice(1)).join(" · ")}</p></div>
+              <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC</time>
+            </div>
+            <LiveNewsForm item={item} />
+            <form action={deleteLiveNewsAction} className="admin-news-delete">
+              <input type="hidden" name="news_id" value={item.id} />
+              <button className="button-secondary" type="submit">Delete news</button>
+            </form>
+          </article>)}
         </div>
       </section>
     </section>

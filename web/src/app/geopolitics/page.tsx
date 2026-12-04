@@ -7,6 +7,7 @@ import { UsDebtClock } from "@/components/us-debt-clock";
 import { getArticles } from "@/lib/articles";
 import { getLocale } from "@/lib/locale";
 import { getUsDebtSnapshot } from "@/lib/us-debt";
+import { LiveNewsColumn } from "@/components/live-news-column";
 
 const copy = {
   en: {
@@ -60,9 +61,14 @@ export default async function GeopoliticsPage() {
         <div className="section-heading">
           <div><p className="eyebrow">{t.related}</p><h2 id="geopolitics-analysis-title">{t.all}</h2></div>
         </div>
-        <div className="article-grid">
-          {articles.map((article, index) =>
-            <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+        <div className="analysis-live-news-layout">
+          <div className="article-grid analysis-article-grid">
+            {articles.map((article, index) =>
+              <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+          </div>
+          <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
+            <LiveNewsColumn surface="geopolitics" locale={locale} />
+          </Suspense>
         </div>
       </section>
     </section>

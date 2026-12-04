@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { CommentSection } from "@/components/comment-section";
@@ -150,7 +151,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
             <ReportControl type="article" id={article.id} path={`/articles/${article.slug}`} signedIn={!!currentUserId} locale={locale} />
           </div>
           <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={article.userVote ?? 0} signedIn={currentUserId !== null} locale={locale} />
-          <div className="article-prose"><ReactMarkdown>{article.body}</ReactMarkdown></div>
+          <div className="article-prose"><ReactMarkdown remarkPlugins={[remarkGfm]}>{article.body}</ReactMarkdown></div>
           {commodity && <aside className="article-dashboard-link">
             <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>
             <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : `Explore the ${commodityLabel} dashboard`}</h2>

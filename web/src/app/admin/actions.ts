@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isSiteAdmin } from "@/lib/admin";
+import { liveNewsSurfaces, readLiveNewsSurfaces } from "@/lib/live-news";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -115,4 +116,65 @@ export async function deleteAnalystEstimateAction(formData: FormData) {
   revalidatePath(`/tag/${commodity}`);
   revalidatePath("/admin");
   redirect("/admin?section=estimates&notice=estimate-deleted");
+}
+
+export async function saveLiveNewsAction(formData: FormData) {
+  const id = String(formData.get("news_id") ?? "");
+  const title = String(formData.get("title") ?? "").trim();
+  const contentMarkdown = String(formData.get("content_markdown") ?? "").trim();
+  const surfaces = readLiveNewsSurfaces(formData.getAll("surfaces").map(String));
+  const sortOrder = Number(String(formData.get("sort_order") ?? "0"));
+  if ((id && !uuid.test(id)) || title.length < 1 || title.length > 140
+    || contentMarkdown.length < 1 || contentMarkdown.length > 12000
+    || surfaces.length < 1 || !Number.isInteger(sortOrder)) {
+    redirect("/admin?section=live-news&error=invalid-news");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect("/admin?section=live-news&error=news-save-failed");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!isSiteAdmin(user)) redirect("/");
+
+  const values = {
+    title,
+    content_markdown: contentMarkdown,
+    surfaces,
+    sort_order: sortOrder,
+    updated_at: new Date().toISOString(),
+  };
+  const result = id
+    ? await supabase.from("live_news").update(values).eq("id", id).select("id").maybeSingle()
+    : await supabase.from("live_news").insert(values).select("id").single();
+  if (result.error || !result.data) {
+    console.error("Admin could not save live news", result.error?.code ?? "missing-row");
+    redirect("/admin?section=live-news&error=news-save-failed");
+  }
+
+  for (const surface of liveNewsSurfaces) {
+    revalidatePath(surface === "home" ? "/" : surface === "geopolitics" ? "/geopolitics" : `/tag/${surface}`);
+  }
+  revalidatePath("/admin");
+  redirect("/admin?section=live-news&notice=news-saved");
+}
+
+export async function deleteLiveNewsAction(formData: FormData) {
+  const id = String(formData.get("news_id") ?? "");
+  if (!uuid.test(id)) redirect("/admin?section=live-news&error=invalid-news");
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect("/admin?section=live-news&error=news-delete-failed");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!isSiteAdmin(user)) redirect("/");
+
+  const { data, error } = await supabase.from("live_news").delete().eq("id", id).select("surfaces").single();
+  if (error || !data) {
+    console.error("Admin could not delete live news", error?.code ?? "missing-row");
+    redirect("/admin?section=live-news&error=news-delete-failed");
+  }
+
+  for (const surface of liveNewsSurfaces) {
+    revalidatePath(surface === "home" ? "/" : surface === "geopolitics" ? "/geopolitics" : `/tag/${surface}`);
+  }
+  revalidatePath("/admin");
+  redirect("/admin?section=live-news&notice=news-deleted");
 }

@@ -17,6 +17,8 @@ import { getDashboardModelPerformance } from "@/lib/model-performance-dashboard"
 import { JsonLd } from "@/components/json-ld";
 import { absoluteUrl } from "@/lib/seo";
 import type { IndicatorCardData } from "@/lib/indicators";
+import { LiveNewsColumn } from "@/components/live-news-column";
+import { isLiveNewsSurface, type LiveNewsSurface } from "@/lib/live-news";
 
 type RouteProps = { params: Promise<{ tag: string }> };
 type IndicatorLoad = {
@@ -73,10 +75,23 @@ async function CommodityIndicators({ model, context, header, locale }: Indicator
     contextCards={marketContext.cards} contextSource={marketContext.source} commodityPrice={commodityPrice} />;
 }
 
-async function TopicArticles({ data, locale }: { data: Articles | Promise<Articles>; locale: Locale }) {
+async function TopicArticles({ data, locale, showNews, surface }: {
+  data: Articles | Promise<Articles>; locale: Locale; showNews?: boolean; surface?: LiveNewsSurface;
+}) {
   const articles = await data;
-  return articles.length > 0 && <div className="article-grid">{articles.map((article, index) =>
+  if (!showNews || !surface) return articles.length > 0 && <div className="article-grid">{articles.map((article, index) =>
     <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}</div>;
+  return <section className="commodity-analysis-section" aria-labelledby={`${surface}-all-analysis-title`}>
+    <div className="section-heading">
+      <div><p className="eyebrow">{locale === "tr" ? "Piyasa analizi" : "Market analysis"}</p>
+        <h2 id={`${surface}-all-analysis-title`}>{messages[locale].home.allAnalysis}</h2></div>
+    </div>
+    <div className="analysis-live-news-layout">
+      <div className="article-grid analysis-article-grid">{articles.map((article, index) =>
+        <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}</div>
+      <LiveNewsColumn surface={surface} locale={locale} />
+    </div>
+  </section>;
 }
 
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
@@ -133,6 +148,7 @@ export default async function TagPage({ params }: RouteProps) {
       { "@type": "ListItem", position: 2, name: config.name[locale], item: pageUrl },
     ],
   };
+  const newsSurface = isLiveNewsSurface(config.commodity) ? config.commodity : null;
 
   return (
     <section className="listing-page content-width commodity-page">
@@ -148,7 +164,8 @@ export default async function TagPage({ params }: RouteProps) {
           <CommodityIndicators model={model} context={context} header={header} locale={locale} />
         </Suspense>
       </section>
-      <Suspense fallback={null}><TopicArticles data={articles} locale={locale} /></Suspense>
+      {newsSurface && <Suspense fallback={null}><TopicArticles data={articles} locale={locale} showNews surface={newsSurface} /></Suspense>}
+      {!newsSurface && <Suspense fallback={null}><TopicArticles data={articles} locale={locale} /></Suspense>}
       <footer className="commodity-page-footer">
         <p className="commodity-legal-disclaimer">{macro.disclaimer}</p>
         <p className="dashboard-version">{macro.dashboardVersion}</p>

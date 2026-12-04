@@ -13,6 +13,7 @@ import { getArticles } from "@/lib/articles";
 import { getTagLabel, messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { LiveNewsColumn } from "@/components/live-news-column";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -51,8 +52,13 @@ export default async function HomePage() {
             <div><p className="eyebrow">{t.journal}</p><h2>{t.allAnalysis}</h2></div>
             <Link className="text-link" href="/search">{t.exploreAll} <ArrowUpRight size={15} /></Link>
           </div>
-          <div className="article-grid">
-            {articles.map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+          <div className="analysis-live-news-layout">
+            <div className="article-grid analysis-article-grid">
+              {articles.map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+            </div>
+            <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
+              <LiveNewsColumn surface="home" locale={locale} />
+            </Suspense>
           </div>
         </section>
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>

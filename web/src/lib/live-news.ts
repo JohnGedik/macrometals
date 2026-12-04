@@ -1,0 +1,77 @@
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export const liveNewsSurfaces = ["home", "gold", "silver", "copper", "oil", "geopolitics"] as const;
+export type LiveNewsSurface = (typeof liveNewsSurfaces)[number];
+
+export type LiveNewsItem = {
+  id: string;
+  title: string;
+  contentMarkdown: string;
+  surfaces: LiveNewsSurface[];
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type LiveNewsRow = {
+  id: string;
+  title: string;
+  content_markdown: string;
+  surfaces: LiveNewsSurface[];
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export function isLiveNewsSurface(value: string): value is LiveNewsSurface {
+  return (liveNewsSurfaces as readonly string[]).includes(value);
+}
+
+export function readLiveNewsSurfaces(values: string[]): LiveNewsSurface[] {
+  return [...new Set(values.filter(isLiveNewsSurface))];
+}
+
+export function normalizeLiveNewsMarkdown(value: string): string {
+  return value.replace(/\]\s+\(\s*(https?:\/\/[^\s)]+)\s*\)/g, "]($1)");
+}
+
+function fromRow(row: LiveNewsRow): LiveNewsItem {
+  return {
+    id: row.id,
+    title: row.title,
+    contentMarkdown: row.content_markdown,
+    surfaces: row.surfaces,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+const selection = "id, title, content_markdown, surfaces, sort_order, created_at, updated_at";
+
+export async function getLiveNews(surface: LiveNewsSurface): Promise<LiveNewsItem[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("live_news")
+    .select(selection)
+    .contains("surfaces", [surface])
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(6);
+  if (error) {
+    console.error("Could not load live news", surface, error.code);
+    return [];
+  }
+  return (data ?? []).map((row) => fromRow(row as LiveNewsRow));
+}
+
+export async function getAllLiveNews(): Promise<LiveNewsItem[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("live_news")
+    .select(selection)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("Could not load live news.");
+  return (data ?? []).map((row) => fromRow(row as LiveNewsRow));
+}
