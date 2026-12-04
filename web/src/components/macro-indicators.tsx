@@ -5,7 +5,7 @@ import { MacroDrivers } from "@/components/macro-drivers";
 import type { CommodityConfiguration } from "@/lib/commodity-score";
 import { commodityChangesInput } from "@/lib/commodity-changes";
 import { WhatsChangedCard } from "@/components/whats-changed-card";
-import { MacroSummaryCard } from "@/components/macro-summary-card";
+import { MacroSummaryCard, MacroSummaryLayout } from "@/components/macro-summary-card";
 import { DriverInsightsTabs } from "@/components/driver-insights-tabs";
 import { Info } from "lucide-react";
 import Link from "next/link";
@@ -133,9 +133,11 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
         tone: config.summaryTone?.[locale],
         rules: config.scoreRules,
       }} locale={locale} isSample={macroScore.dataMix.sampleWeight > 0} dataNote={macroScore.release.mode === "sourced-only" ? t.sourcedOnlySummaryNote : config.scoreSources ? t.mixedSummaryNote : undefined} />}
-      {macroScore && macroScore.score === null && <section className="macro-summary-card macro-summary-withheld" aria-labelledby={`${config.commodity}-macro-summary-title`}>
-        <h3 id={`${config.commodity}-macro-summary-title`}>{t.macroSummary}</h3><p className="macro-summary-text">{t.summaryWithheld}</p>
-      </section>}
+      {macroScore && macroScore.score === null && <MacroSummaryLayout commodity={config.commodity} locale={locale}>
+        <section className="macro-summary-card macro-summary-withheld" aria-labelledby={`${config.commodity}-macro-summary-title`}>
+          <h3 id={`${config.commodity}-macro-summary-title`}>{t.macroSummary}</h3><p className="macro-summary-text">{t.summaryWithheld}</p>
+        </section>
+      </MacroSummaryLayout>}
       {macroScore && <DriverInsightsTabs commodity={config.commodity} locale={locale}
         scoreDrivers={<MacroDrivers summary={macroScore} locale={locale} />}
         recentChanges={<WhatsChangedCard {...commodityChangesInput(config)} locale={locale} />} />}

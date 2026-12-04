@@ -1,6 +1,26 @@
 import { Info } from "lucide-react";
+import { Suspense } from "react";
+import { AnalystPriceEstimates } from "@/components/analyst-price-estimates";
+import { isAnalystCommodity } from "@/lib/analyst-estimates";
 import { messages, type Locale } from "@/lib/i18n";
 import { countActiveIndicators, generateMacroSummary, type MacroSummaryInput, type MacroSummaryResult } from "@/lib/macro-summary";
+
+export function MacroSummaryLayout({ commodity, locale, children }: {
+  commodity: MacroSummaryInput["commodity"];
+  locale: Locale;
+  children: React.ReactNode;
+}) {
+  const t = messages[locale].macro;
+  return <div className="macro-analysis-grid">
+    {children}
+    {isAnalystCommodity(commodity) && <Suspense fallback={<section className="macro-summary-card analyst-estimates-card" aria-live="polite">
+      <h3>{t.analystEstimatesTitle}</h3>
+      <p className="macro-summary-text">{t.loadingAnalystEstimates}</p>
+    </section>}>
+      <AnalystPriceEstimates commodity={commodity} locale={locale} />
+    </Suspense>}
+  </div>;
+}
 
 export function MacroSummaryCard({ input, locale, isSample = false, dataNote, result }: {
   input: MacroSummaryInput;
@@ -22,7 +42,7 @@ export function MacroSummaryCard({ input, locale, isSample = false, dataNote, re
   const tooltipId = `${input.commodity}-confidence-tooltip`;
   const activeCount = countActiveIndicators(input);
 
-  return (
+  return <MacroSummaryLayout commodity={input.commodity} locale={locale}>
     <section className={`macro-summary-card outlook-${data.outlook}`} aria-labelledby={`${input.commodity}-macro-summary-title`}>
       <h3 id={`${input.commodity}-macro-summary-title`} title={t.macroSummaryAutomationNote}>{t.macroSummary}</h3>
       <div className="macro-summary-status">
@@ -40,5 +60,5 @@ export function MacroSummaryCard({ input, locale, isSample = false, dataNote, re
       <p className="macro-summary-text">{data.summary}</p>
       {(dataNote || isSample) && <p className="macro-summary-footer">{dataNote ?? t.summarySampleNote}</p>}
     </section>
-  );
+  </MacroSummaryLayout>;
 }

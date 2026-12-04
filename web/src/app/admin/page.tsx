@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { moderateReportAction } from "@/app/admin/actions";
+import { deleteAnalystEstimateAction, moderateReportAction, saveAnalystEstimateAction } from "@/app/admin/actions";
+import { getAllAnalystEstimates, type AnalystCommodity, type AnalystEstimate } from "@/lib/analyst-estimates";
 import { isSiteAdmin } from "@/lib/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Admin moderation",
+  title: "Site administration",
   robots: { index: false, follow: false },
 };
 
@@ -31,6 +32,29 @@ function excerpt(value: string, length = 280) {
   return value.length > length ? `${value.slice(0, length).trimEnd()}…` : value;
 }
 
+function EstimateForm({ commodity, estimate }: { commodity: AnalystCommodity; estimate?: AnalystEstimate }) {
+  const prefix = estimate?.id ?? `${commodity}-new`;
+  return <form className="admin-estimate-form" action={saveAnalystEstimateAction}>
+    <input type="hidden" name="estimate_id" value={estimate?.id ?? ""} />
+    <input type="hidden" name="commodity" value={commodity} />
+    <label htmlFor={`${prefix}-analyst`}>Analyst
+      <input id={`${prefix}-analyst`} name="analyst" defaultValue={estimate?.analyst} placeholder="JPMorgan" />
+    </label>
+    <label htmlFor={`${prefix}-price`}>Price Estimate
+      <input id={`${prefix}-price`} name="price_estimate" defaultValue={estimate?.priceEstimate} placeholder="$3,500/oz" />
+    </label>
+    <label htmlFor={`${prefix}-time`}>Time Frame
+      <input id={`${prefix}-time`} name="time_frame" defaultValue={estimate?.timeFrame} placeholder="End of 2026" />
+    </label>
+    <label htmlFor={`${prefix}-order`}>Display Order
+      <input id={`${prefix}-order`} name="sort_order" type="number" defaultValue={estimate?.sortOrder ?? 0} />
+    </label>
+    <div className="admin-estimate-form-actions">
+      <button className="button-primary" type="submit">{estimate ? "Save changes" : "Add estimate"}</button>
+    </div>
+  </form>;
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -42,16 +66,23 @@ export default async function AdminPage({
   if (!user) redirect("/login");
   if (!isSiteAdmin(user)) redirect("/");
 
-  const [{ data: reports, error }, params] = await Promise.all([
+  const [{ data: reports, error }, params, estimates] = await Promise.all([
     supabase.from("community_reports")
       .select("id, reporter_id, target_type, target_id, reason, created_at, resolution")
       .eq("resolution", "pending")
       .order("created_at", { ascending: true }),
     searchParams,
+    getAllAnalystEstimates(),
   ]);
   if (error) throw new Error("Could not load moderation reports.");
 
   const pending = (reports ?? []) as Report[];
+  const commodities: { id: AnalystCommodity; label: string }[] = [
+    { id: "gold", label: "Gold" },
+    { id: "silver", label: "Silver" },
+    { id: "copper", label: "Copper" },
+    { id: "oil", label: "Oil" },
+  ];
   const reporterIds = [...new Set(pending.map((report) => report.reporter_id))];
   const articleIds = pending.filter((report) => report.target_type === "article").map((report) => report.target_id);
   const discussionIds = pending.filter((report) => report.target_type === "discussion").map((report) => report.target_id);
@@ -74,8 +105,10 @@ export default async function AdminPage({
       <div className="section-kicker"><span className="eyebrow">Site administration</span><span className="kicker-line" /></div>
       <h1>Moderation queue</h1>
       <p className="muted-copy">Review reports, remove inappropriate community content, or dismiss reports. Deleted content cannot be restored here.</p>
-      {params.error && <p className="form-alert error" role="alert">The moderation action could not be completed.</p>}
-      {params.notice && <p className="form-alert success" role="status">Report resolved.</p>}
+      {params.error && !params.error.includes("estimate") && params.error !== "failed" && <p className="form-alert error" role="alert">The moderation action could not be completed.</p>}
+      {params.notice === "resolved" && <p className="form-alert success" role="status">Report resolved.</p>}
+      {params.error?.includes("estimate") ? <p className="form-alert error" role="alert">The analyst estimate could not be saved. Apply the latest Supabase migration and try again.</p> : null}
+      {params.notice?.startsWith("estimate-") && <p className="form-alert success" role="status">Analyst estimates updated.</p>}
       <div className="admin-report-summary">
         <strong>{pending.length}</strong>
         <span>pending {pending.length === 1 ? "report" : "reports"}</span>
@@ -104,6 +137,36 @@ export default async function AdminPage({
           </article>;
         })}
       </div> : <p className="empty-state">There are no pending reports.</p>}
+      <section className="admin-estimates" aria-labelledby="admin-estimates-title">
+        <div className="section-kicker"><span className="eyebrow">Commodity pages</span><span className="kicker-line" /></div>
+        <h2 id="admin-estimates-title">Major Analyst Price Estimates</h2>
+        <p className="muted-copy">Add or update the public analyst forecasts shown on each commodity tab.</p>
+        <div className="admin-estimate-groups">
+          {commodities.map(({ id, label }) => {
+            const rows = estimates.filter((estimate) => estimate.commodity === id);
+            return <section className="admin-estimate-group" key={id}>
+              <div className="admin-estimate-group-heading">
+                <h3>{label}</h3>
+                <span>{rows.length} {rows.length === 1 ? "estimate" : "estimates"}</span>
+              </div>
+              <div className="admin-estimate-existing">
+                {rows.map((estimate) => <div className="admin-estimate-row" key={estimate.id}>
+                  <EstimateForm commodity={id} estimate={estimate} />
+                  <form action={deleteAnalystEstimateAction}>
+                    <input type="hidden" name="estimate_id" value={estimate.id} />
+                    <input type="hidden" name="commodity" value={id} />
+                    <button className="button-secondary" type="submit">Delete</button>
+                  </form>
+                </div>)}
+              </div>
+              <details className="admin-estimate-add">
+                <summary>Add {label.toLowerCase()} estimate</summary>
+                <EstimateForm commodity={id} />
+              </details>
+            </section>;
+          })}
+        </div>
+      </section>
     </section>
   );
 }

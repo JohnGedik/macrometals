@@ -19,7 +19,7 @@ Open http://localhost:3000. The journal and seeded sample articles render withou
 3. In Supabase Authentication, enable Google and email providers. Email login uses a passwordless sign-in link. Add `http://localhost:3000/auth/callback` and the deployed callback URL to the allowed redirect URLs.
 4. Configure the Google OAuth client ID and secret in Supabase, and set its callback URL to the Supabase-provided Google provider callback.
 
-To enable English/Turkish AI translation in the article editor, set the server-only `OPENAI_API_KEY` in `web/.env.local` and in Vercel. `OPENAI_TRANSLATION_MODEL` is optional and defaults to `gpt-4.1-mini`. Authors can generate either language from the completed other version, then review and edit it before publishing.
+To enable English/Turkish AI translation in the article editor, set the server-only `OPENAI_API_KEY` in `web/.env.local` and in Vercel. `OPENAI_TRANSLATION_MODEL` is optional and defaults to `gpt-4.1-mini`. Authors can generate either language from the completed other version, then review and edit it before publishing. Major analyst price estimates are maintained manually from the site admin page and do not use the OpenAI API.
 
 The `20261202210000_article_moderation_and_publish_limit.sql` migration enables the `/admin` moderation queue for the `john.gedik@gmail.com` account. The admin can dismiss reports or permanently remove reported articles and discussion content. The same migration enforces a database-backed limit of three newly published articles per author per UTC day; drafts remain unlimited.
 
