@@ -67,7 +67,7 @@ export const messages = {
     },
     home: {
       strapline: "Macro, read through the metals",
-      englishTurkish: "Independent research · English / Türkçe",
+      englishTurkish: "To help readers interpret commodity markets with more context, discipline, and independence.",
       latestAnalysis: "Latest analysis",
       readAnalysis: "Read the analysis",
       followSignal: "Follow a signal",
@@ -732,7 +732,7 @@ export const messages = {
     },
     home: {
       strapline: "Metallerin anlattığı makroekonomi",
-      englishTurkish: "Bağımsız araştırma · İngilizce / Türkçe",
+      englishTurkish: "Okurların emtia piyasalarını daha fazla bağlam, disiplin ve bağımsızlıkla yorumlamasına yardımcı olmak.",
       latestAnalysis: "Son analiz",
       readAnalysis: "Analizi oku",
       followSignal: "Bir sinyali takip et",

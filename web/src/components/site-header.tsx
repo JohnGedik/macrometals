@@ -23,7 +23,8 @@ export async function SiteHeader() {
   return (
     <header className="site-header">
       <div className="header-topline">
-        <span>{t.tagline}</span>
+        <span className="header-topline-tagline">{t.tagline}</span>
+        <span className="header-topline-motto">{messages[locale].footer.tagline}</span>
         <div className="header-top-actions"><span>{t.markets}</span><LanguageSwitch locale={locale} label={t.language} /></div>
       </div>
       <div className="header-main">

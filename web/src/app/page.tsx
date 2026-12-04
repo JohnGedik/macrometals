@@ -38,7 +38,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <div className="market-note"><span>{t.strapline}</span><span>{t.englishTurkish}</span></div>
+      <div className="market-note"><span>{t.strapline}</span></div>
       <div className="home-dashboard-sections">
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingScores} />}>
           <HomeMacroScores locale={locale} />
