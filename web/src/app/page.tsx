@@ -46,6 +46,15 @@ export default async function HomePage() {
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketComparison} />}>
           <HomeMarketComparison locale={locale} />
         </Suspense>
+        <section className="latest-section content-width">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t.journal}</p><h2>{t.allAnalysis}</h2></div>
+            <Link className="text-link" href="/search">{t.exploreAll} <ArrowUpRight size={15} /></Link>
+          </div>
+          <div className="article-grid">
+            {articles.map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+          </div>
+        </section>
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
           <HomeGeopolitics locale={locale} />
         </Suspense>
@@ -56,16 +65,6 @@ export default async function HomePage() {
         <span className="eyebrow">{t.followSignal}</span>
         <div className="topic-list">
           {topics.map((topic) => <Link key={topic} href={topic === "Geopolitics" ? "/geopolitics" : `/tag/${topic.toLowerCase()}`}>{getTagLabel(topic, locale)}<ArrowUpRight size={13} /></Link>)}
-        </div>
-      </section>
-
-      <section className="latest-section content-width">
-        <div className="section-heading">
-          <div><p className="eyebrow">{t.journal}</p><h2>{t.allAnalysis}</h2></div>
-          <Link className="text-link" href="/search">{t.exploreAll} <ArrowUpRight size={15} /></Link>
-        </div>
-        <div className="article-grid">
-          {articles.map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
         </div>
       </section>
 

@@ -1904,6 +1904,31 @@ textarea:focus-visible {
   padding-top: 17px;
 }
 
+.latest-section .article-card {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 20px;
+}
+
+.latest-section .article-image {
+  height: 100%;
+  min-height: 170px;
+  aspect-ratio: auto;
+}
+
+.latest-section .article-card-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding-top: 0;
+}
+
+.latest-section .article-card-bottom {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
 .tag-row {
   display: flex;
   flex-wrap: wrap;
@@ -4029,6 +4054,13 @@ textarea:focus-visible {
     gap: 31px;
   }
 
+  .latest-section .article-card {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .latest-section .article-image { min-height: 150px; }
+
   .geopolitics-page { padding-top: 48px; padding-bottom: 60px; }
   .geopolitics-intro h1 { font-size: 50px; }
   .geopolitics-intro > p { font-size: 14px; }
@@ -4139,6 +4171,15 @@ textarea:focus-visible {
   .article-card h3 {
     font-size: 26px;
   }
+
+  .latest-section .article-card {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .latest-section .article-image { min-height: 138px; }
+  .latest-section .article-card h3 { margin-top: 7px; font-size: 22px; }
+  .latest-section .article-card-body > p { font-size: 11px; }
 
   .field-note {
     padding: 35px 0;
