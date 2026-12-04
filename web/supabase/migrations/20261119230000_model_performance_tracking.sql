@@ -203,7 +203,7 @@ begin
   get diagnostics contribution_count = row_count;
 
   if contribution_count = 0 or contribution_count <> jsonb_array_length(p_contributions)
-      or contribution_count <> jsonb_object_length(p_weights_used) then
+      or contribution_count <> (select count(*) from jsonb_object_keys(p_weights_used)) then
     raise exception 'Snapshot contributions do not match the indicator weights';
   end if;
 
