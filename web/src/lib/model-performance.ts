@@ -59,7 +59,10 @@ async function captureSnapshot(
     p_contributions: contributions,
   });
   if (error || !data || typeof data !== "object" || !("created" in data)) {
-    throw new Error(`Could not capture model snapshot ${model.model_name}: ${error?.code ?? "invalid response"}`);
+    const details = error
+      ? [error.message, error.details, error.hint].filter(Boolean).join(" | ")
+      : "invalid response";
+    throw new Error(`Could not capture model snapshot ${model.model_name}: ${error?.code ?? "response"} - ${details}`);
   }
   return {
     modelId: model.model_id,
