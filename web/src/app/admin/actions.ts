@@ -122,10 +122,13 @@ export async function saveLiveNewsAction(formData: FormData) {
   const id = String(formData.get("news_id") ?? "");
   const title = String(formData.get("title") ?? "").trim();
   const contentMarkdown = String(formData.get("content_markdown") ?? "").trim();
+  const titleTr = String(formData.get("title_tr") ?? "").trim();
+  const contentMarkdownTr = String(formData.get("content_markdown_tr") ?? "").trim();
   const surfaces = readLiveNewsSurfaces(formData.getAll("surfaces").map(String));
   const sortOrder = Number(String(formData.get("sort_order") ?? "0"));
   if ((id && !uuid.test(id)) || title.length < 1 || title.length > 140
     || contentMarkdown.length < 1 || contentMarkdown.length > 12000
+    || titleTr.length > 140 || contentMarkdownTr.length > 12000
     || surfaces.length < 1 || !Number.isInteger(sortOrder)) {
     redirect("/admin?section=live-news&error=invalid-news");
   }
@@ -138,6 +141,8 @@ export async function saveLiveNewsAction(formData: FormData) {
   const values = {
     title,
     content_markdown: contentMarkdown,
+    title_tr: titleTr || null,
+    content_markdown_tr: contentMarkdownTr || null,
     surfaces,
     sort_order: sortOrder,
     updated_at: new Date().toISOString(),

@@ -3585,7 +3585,7 @@ textarea:focus-visible {
 .admin-news-card-heading h3 { margin: 0; font-size: 21px; }
 .admin-news-card-heading p, .admin-news-card-heading time { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
 .admin-news-card-heading time { white-space: nowrap; }
-.admin-news-form { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(320px, 1.7fr) 220px 110px; align-items: start; gap: 12px; }
+.admin-news-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .admin-news-form > label, .admin-news-surfaces { display: grid; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .admin-news-form input, .admin-news-form textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; letter-spacing: 0; resize: vertical; text-transform: none; }
 .admin-news-form input { min-height: 40px; }

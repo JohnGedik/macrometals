@@ -7,6 +7,8 @@ export type LiveNewsItem = {
   id: string;
   title: string;
   contentMarkdown: string;
+  titleTr: string | null;
+  contentMarkdownTr: string | null;
   surfaces: LiveNewsSurface[];
   sortOrder: number;
   createdAt: string;
@@ -17,6 +19,8 @@ type LiveNewsRow = {
   id: string;
   title: string;
   content_markdown: string;
+  title_tr: string | null;
+  content_markdown_tr: string | null;
   surfaces: LiveNewsSurface[];
   sort_order: number;
   created_at: string;
@@ -40,6 +44,8 @@ function fromRow(row: LiveNewsRow): LiveNewsItem {
     id: row.id,
     title: row.title,
     contentMarkdown: row.content_markdown,
+    titleTr: row.title_tr,
+    contentMarkdownTr: row.content_markdown_tr,
     surfaces: row.surfaces,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
@@ -47,7 +53,7 @@ function fromRow(row: LiveNewsRow): LiveNewsItem {
   };
 }
 
-const selection = "id, title, content_markdown, surfaces, sort_order, created_at, updated_at";
+const selection = "id, title, content_markdown, title_tr, content_markdown_tr, surfaces, sort_order, created_at, updated_at";
 
 export async function getLiveNews(surface: LiveNewsSurface): Promise<LiveNewsItem[]> {
   const supabase = await createSupabaseServerClient();

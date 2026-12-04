@@ -60,12 +60,19 @@ function LiveNewsForm({ item }: { item?: LiveNewsItem }) {
   const prefix = item?.id ?? "new-live-news";
   return <form className="admin-news-form" action={saveLiveNewsAction}>
     <input type="hidden" name="news_id" value={item?.id ?? ""} />
-    <label htmlFor={`${prefix}-title`}>Headline
+    <label htmlFor={`${prefix}-title`}>English headline
       <input id={`${prefix}-title`} name="title" required maxLength={140} defaultValue={item?.title} placeholder="Market-moving headline" />
     </label>
-    <label htmlFor={`${prefix}-content`}>News text (Markdown)
+    <label htmlFor={`${prefix}-content`}>English news text (Markdown)
       <textarea id={`${prefix}-content`} name="content_markdown" required maxLength={12000} rows={item ? 5 : 7}
         defaultValue={item?.contentMarkdown} placeholder={"**Key point** with [source](https://example.com)"} />
+    </label>
+    <label htmlFor={`${prefix}-title-tr`}>Turkish headline
+      <input id={`${prefix}-title-tr`} name="title_tr" maxLength={140} defaultValue={item?.titleTr ?? ""} placeholder="Piyasaları etkileyen başlık" />
+    </label>
+    <label htmlFor={`${prefix}-content-tr`}>Turkish news text (Markdown)
+      <textarea id={`${prefix}-content-tr`} name="content_markdown_tr" maxLength={12000} rows={item ? 5 : 7}
+        defaultValue={item?.contentMarkdownTr ?? ""} placeholder={"**Önemli nokta** ve [kaynak](https://example.com)"} />
     </label>
     <fieldset className="admin-news-surfaces">
       <legend>Show on</legend>
@@ -203,7 +210,7 @@ export default async function AdminPage({
       <section className="admin-live-news" aria-labelledby="admin-live-news-title">
         <div className="section-kicker"><span className="eyebrow">Site content</span><span className="kicker-line" /></div>
         <h2 id="admin-live-news-title">Live News</h2>
-        <p className="muted-copy">Publish compact Markdown updates to one or more analysis screens. Lower display order values appear first.</p>
+        <p className="muted-copy">Publish compact English and Turkish Markdown updates to one or more analysis screens. Turkish readers see English when a Turkish translation is blank.</p>
         <details className="admin-news-add" open={liveNews.length === 0}>
           <summary>Add live news</summary>
           <LiveNewsForm />

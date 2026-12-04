@@ -21,8 +21,10 @@ export async function LiveNewsColumn({ surface, locale }: { surface: LiveNewsSur
         <time dateTime={item.updatedAt}>{new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
           month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC",
         }).format(new Date(item.updatedAt))} UTC</time>
-        <h3>{item.title}</h3>
-        <div className="live-news-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{normalizeLiveNewsMarkdown(item.contentMarkdown)}</ReactMarkdown></div>
+        <h3>{locale === "tr" ? item.titleTr || item.title : item.title}</h3>
+        <div className="live-news-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{normalizeLiveNewsMarkdown(
+          locale === "tr" ? item.contentMarkdownTr || item.contentMarkdown : item.contentMarkdown
+        )}</ReactMarkdown></div>
       </article>)}
     </div> : <p className="live-news-empty">{t.empty}</p>}
   </aside>;
