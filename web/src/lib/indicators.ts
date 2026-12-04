@@ -140,48 +140,59 @@ function previousCloseForQuote(series: Series) {
 
 async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", reportErrors = false): Promise<Series | null> {
   if (!getSourceRights("yahoo").allowed) return null;
-  try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
-    const response = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) {
-      if (reportErrors) console.error("Market comparison request failed", { symbol, status: response.status });
-      return null;
-    }
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; MacroMetalsMonitor/1.0)",
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) {
+        if (reportErrors) console.error("Market comparison request failed", { symbol, status: response.status, attempt });
+        return null;
+      }
 
-    const payload = (await response.json()) as MarketResponse;
-    const result = payload.chart?.result?.[0];
-    const meta = result?.meta;
-    const timestamps = result?.timestamp ?? [];
-    const quote = result?.indicators?.quote?.[0];
-    const closes = quote?.close ?? [];
-    const points = timestamps.flatMap((time, index) => {
-      const value = closes[index];
-      return finite(value) ? [{ time, value }] : [];
-    });
-    const highs = timestamps.flatMap((time, index) => finite(quote?.high?.[index]) ? [{ time, value: quote!.high![index]! }] : []);
-    const lows = timestamps.flatMap((time, index) => finite(quote?.low?.[index]) ? [{ time, value: quote!.low![index]! }] : []);
-    const livePrice = meta?.regularMarketPrice;
-    const hasLiveQuote = finite(livePrice);
-    const current = hasLiveQuote
-      ? livePrice
-      : points.at(-1)?.value;
+      const payload = (await response.json()) as MarketResponse;
+      const result = payload.chart?.result?.[0];
+      const meta = result?.meta;
+      const timestamps = result?.timestamp ?? [];
+      const quote = result?.indicators?.quote?.[0];
+      const closes = quote?.close ?? [];
+      const points = timestamps.flatMap((time, index) => {
+        const value = closes[index];
+        return finite(value) ? [{ time, value }] : [];
+      });
+      const highs = timestamps.flatMap((time, index) => finite(quote?.high?.[index]) ? [{ time, value: quote!.high![index]! }] : []);
+      const lows = timestamps.flatMap((time, index) => finite(quote?.low?.[index]) ? [{ time, value: quote!.low![index]! }] : []);
+      const livePrice = meta?.regularMarketPrice;
+      const hasLiveQuote = finite(livePrice);
+      const current = hasLiveQuote
+        ? livePrice
+        : points.at(-1)?.value;
 
-    if ((!finite(current) || !points.length) && reportErrors) {
-      console.error("Market comparison response has no usable data", { symbol });
+      if ((!finite(current) || !points.length) && reportErrors) {
+        console.error("Market comparison response has no usable data", { symbol });
+      }
+      return finite(current) && points.length ? { current, points,
+        currentTime: finite(meta?.regularMarketTime) ? meta.regularMarketTime : undefined,
+        exchangeTimezoneName: meta?.exchangeTimezoneName, shortName: meta?.shortName, hasLiveQuote, highs, lows } : null;
+    } catch (error) {
+      const finalAttempt = attempt === 2;
+      if (reportErrors) {
+        console.error("Market comparison request failed", {
+          symbol,
+          error: error instanceof Error ? error.name : "Unknown error",
+          attempt,
+        });
+      }
+      if (finalAttempt) return null;
     }
-    return finite(current) && points.length ? { current, points,
-      currentTime: finite(meta?.regularMarketTime) ? meta.regularMarketTime : undefined,
-      exchangeTimezoneName: meta?.exchangeTimezoneName, shortName: meta?.shortName, hasLiveQuote, highs, lows } : null;
-  } catch (error) {
-    if (reportErrors) {
-      console.error("Market comparison request failed", { symbol, error: error instanceof Error ? error.name : "Unknown error" });
-    }
-    return null;
   }
+  return null;
 }
   function quoteSessionsMatch(left: Series | null, right: Series | null) {
     if (!left || !right) return false;
@@ -1308,7 +1319,12 @@ export async function getCommodityHeaderData(
     value: premiumHealth?.status === "fresh" ? premiumSource.points.at(-1)?.value ?? null : null,
     observedAt: premiumSource.points.at(-1)?.time ?? null,
   } : undefined;
-  const series = await getMarketSeries(spec.symbol, "1d", "10y", reportMarketErrors);
+  const series = await getMarketSeries(
+    spec.symbol,
+    "1d",
+    reportMarketErrors ? "1mo" : "10y",
+    reportMarketErrors,
+  );
   const rights = [...new Map([
     getSourceRights("yahoo").disclosure,
     ...(premiumHealth?.rights ?? []),
