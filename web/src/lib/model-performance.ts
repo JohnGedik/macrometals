@@ -3,6 +3,7 @@ import "server-only";
 import { getCommodityConfiguration } from "@/lib/commodity-config";
 import { scoreCommodity, type CommodityConfiguration } from "@/lib/commodity-score";
 import { getCommodityHeaderData, loadCommodityIndicators } from "@/lib/indicators";
+import { getSourceRights } from "@/lib/source-rights";
 import type { ModelWeights } from "@/lib/metal-model";
 import {
   calculateSnapshotScore,
@@ -27,6 +28,7 @@ type SnapshotResult = {
   created: boolean;
   score: number | null;
   signal: string | null;
+  assetPrice: number | null;
 };
 
 function isWeights(value: unknown, indicatorIds: readonly string[]): value is ModelWeights {
@@ -71,6 +73,7 @@ async function captureSnapshot(
     created: data.created === true,
     score,
     signal,
+    assetPrice,
   };
 }
 
@@ -82,8 +85,16 @@ export async function createPerformanceAdminClient() {
 async function loadMetalInputs(config: CommodityConfiguration) {
   const [model, header] = await Promise.all([
     loadCommodityIndicators({ ...config, contextProvider: undefined }, "en").model,
-    getCommodityHeaderData(config),
+    getCommodityHeaderData(config, true),
   ]);
+  if (header.price === null) {
+    console.error("Daily model snapshot market price unavailable", {
+      metal: config.commodity,
+      automatedAccessConfirmed: process.env.YAHOO_FINANCE_AUTOMATED_ACCESS_CONFIRMED === "true",
+      publicDistributionConfirmed: process.env.MARKET_DATA_PUBLIC_DISTRIBUTION_CONFIRMED === "true",
+      yahooAllowed: getSourceRights("yahoo").allowed,
+    });
+  }
   return {
     config: model.config,
     systemScore: scoreCommodity(model.config),

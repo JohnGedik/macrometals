@@ -59,6 +59,8 @@ export async function GET(request: Request) {
     status: "completed",
     snapshotsCreated: snapshots.filter((snapshot) => snapshot.created).length,
     snapshotsUnchanged: snapshots.filter((snapshot) => !snapshot.created).length,
+    snapshotsWithPrice: snapshots.filter((snapshot) => snapshot.assetPrice !== null).length,
+    snapshotsWithoutPrice: snapshots.filter((snapshot) => snapshot.assetPrice === null).length,
     evaluationsUpdated: evaluated,
   }, { headers: { "Cache-Control": "no-store" } });
 }

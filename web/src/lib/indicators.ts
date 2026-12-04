@@ -1293,7 +1293,10 @@ async function getOilIndicators(locale: Locale) {
   };
 }
 
-export async function getCommodityHeaderData(config: CommodityConfiguration): Promise<CommodityHeaderData> {
+export async function getCommodityHeaderData(
+  config: CommodityConfiguration,
+  reportMarketErrors = false,
+): Promise<CommodityHeaderData> {
   const spec = config.market;
   const premiumSource = config.commodity === "gold"
     ? chinaGoldPremium
@@ -1305,7 +1308,7 @@ export async function getCommodityHeaderData(config: CommodityConfiguration): Pr
     value: premiumHealth?.status === "fresh" ? premiumSource.points.at(-1)?.value ?? null : null,
     observedAt: premiumSource.points.at(-1)?.time ?? null,
   } : undefined;
-  const series = await getMarketSeries(spec.symbol, "1d", "10y");
+  const series = await getMarketSeries(spec.symbol, "1d", "10y", reportMarketErrors);
   const rights = [...new Map([
     getSourceRights("yahoo").disclosure,
     ...(premiumHealth?.rights ?? []),
