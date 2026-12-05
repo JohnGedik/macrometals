@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
+      "path": "/api/cron/market-data",
+      "schedule": "0 5 * * *"
+    },
+    {
       "path": "/api/cron/model-performance",
       "schedule": "30 23 * * *"
     }

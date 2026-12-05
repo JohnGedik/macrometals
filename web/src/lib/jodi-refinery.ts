@@ -2,11 +2,12 @@ import "server-only";
 import { getSourceRights } from "@/lib/source-rights";
 import { jodiAnnualUrls, jodiDownloadPage, jodiRefinerySeriesId, parseJodiRefinery } from "@/lib/jodi-refinery-parser";
 import type { Observation } from "@/lib/commodity-score";
+import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 const refreshMs = 60 * 60 * 1000;
 const retentionMs = 6 * refreshMs;
 let cache: { points: Observation[]; retrievedAt: number } | null = null;
-let pending: Promise<Observation[] | null> | null = null;
+let pending: { mode: "refresh" | "request"; promise: Promise<Observation[] | null> } | null = null;
 
 async function download(url: string, limit: number) {
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
@@ -20,10 +21,16 @@ async function download(url: string, limit: number) {
 
 export async function getJodiRefineryFeed(): Promise<Observation[] | null> {
   if (!getSourceRights("jodi", jodiRefinerySeriesId).allowed) return null;
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<{ points: Observation[] }>("jodi:refinery-runs");
+    if (stored) return stored.state.points;
+  }
   const age = cache ? Date.now() - cache.retrievedAt : Infinity;
-  if (cache && age >= 0 && age < refreshMs) return cache.points;
+  if (!refreshingMarketData() && cache && age >= 0 && age < refreshMs) return cache.points;
   if (age < 0 || age >= retentionMs) cache = null;
-  pending ??= (async () => {
+  const mode = refreshingMarketData() ? "refresh" : "request";
+  if (pending?.mode === mode) return pending.promise;
+  const promise = (async () => {
     try {
       const html = await download(jodiDownloadPage, 1_000_000);
       const urls = jodiAnnualUrls(html, new Date().getUTCFullYear());
@@ -31,12 +38,22 @@ export async function getJodiRefineryFeed(): Promise<Observation[] | null> {
       const retrievedAt = Date.now();
       const points = parseJodiRefinery(files, retrievedAt / 1000);
       cache = { points, retrievedAt };
+      await captureMarketSeries("jodi:refinery-runs", {
+        provider: "JODI / International Energy Forum",
+        frequency: "monthly",
+        unit: "thousand barrels/day",
+        sourceUrl: jodiDownloadPage,
+      }, { points });
       return points;
     } catch (error) {
+      if (error instanceof MarketDataCaptureError) throw error;
       console.error("JODI refinery download failed", error instanceof Error ? error.message : "Unknown error");
       const cacheAge = cache ? Date.now() - cache.retrievedAt : Infinity;
       return cache && cacheAge >= 0 && cacheAge < retentionMs ? cache.points : null;
     }
-  })().finally(() => { pending = null; });
-  return pending;
+  })().finally(() => {
+    if (pending?.promise === promise) pending = null;
+  });
+  pending = { mode, promise };
+  return promise;
 }

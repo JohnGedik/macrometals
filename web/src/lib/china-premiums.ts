@@ -1,6 +1,7 @@
 import snapshot from "../../data/china-premiums.json" with { type: "json" };
 import type { IndicatorDataHealth, Observation } from "@/lib/commodity-score";
 import { getSourceRights, unverifiedSampleRights } from "@/lib/source-rights";
+import { readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 export const chinaPremiumSourceUrl = "https://www.sge.com.cn/sjzx/quotation_daily_new";
 
@@ -43,8 +44,21 @@ export const chinaSilverPremium = {
   method: `${snapshot.method.silver}; premium converted from CNY/kg to USD/troy oz using the same-day USDCNY rate`,
 };
 
-export function chinaPremiumHealth(commodity: "gold" | "silver"): IndicatorDataHealth {
-  const source = commodity === "gold" ? chinaGoldPremium : chinaSilverPremium;
+type ChinaPremiumSource = typeof chinaGoldPremium;
+
+export async function loadChinaPremium(commodity: "gold" | "silver"): Promise<ChinaPremiumSource> {
+  if (refreshingMarketData()) {
+    const { refreshChinaPremiums } = await import("@/lib/china-premiums-refresh");
+    await refreshChinaPremiums();
+  }
+  const stored = await readStoredMarketSeries<ChinaPremiumSource>(`china:${commodity}-premium`);
+  return stored?.state ?? (commodity === "gold" ? chinaGoldPremium : chinaSilverPremium);
+}
+
+export function chinaPremiumHealth(
+  commodity: "gold" | "silver",
+  source: ChinaPremiumSource = commodity === "gold" ? chinaGoldPremium : chinaSilverPremium,
+): IndicatorDataHealth {
   const checkedAt = Date.now() / 1000;
   const latest = source.points.at(-1)?.time ?? null;
   const fresh = latest !== null && checkedAt - latest <= 7 * 86400 && getSourceRights("yahoo").allowed;

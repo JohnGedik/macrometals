@@ -13,7 +13,7 @@ import { fredArchivePermitted, getSourceRights, type SourceRightsDisclosure } fr
 import { hydrateCommodityObservations } from "@/lib/commodity-data";
 import { wgcCentralBankCountryObservations, wgcEtfSeriesId, wgcObservationFeeds } from "@/lib/wgc-gold-observations";
 import { silverIndustrialFeed, silverSolarFeed, silverMineFeed, silverEtpFeed } from "@/lib/silver-industrial-observations";
-import { cftcGoldCotApiUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
+import { cftcGoldCotApiUrl, cftcGoldCotSourceUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
 import { silverEtpSeriesId } from "@/lib/silver-industrial-parser";
 import { gprDownloadUrl, gprSeriesId, parseRecentGprRows } from "@/lib/gpr";
 import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDependency } from "@/lib/derived-data";
@@ -22,7 +22,8 @@ import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
 import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
 import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
 import { estimateEtfHoldings, estimateGoldEtfHoldings } from "@/lib/gold-etf-estimate";
-import { chinaGoldPremium, chinaPremiumHealth, chinaSilverPremium } from "@/lib/china-premiums";
+import { chinaPremiumHealth, loadChinaPremium } from "@/lib/china-premiums";
+import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 export type { CommodityKey } from "@/lib/commodity-config";
 
@@ -30,6 +31,10 @@ type Point = Observation;
 export type IndicatorChartPoint = Point & { label?: string };
 type Series = { current: number; points: Point[]; currentTime?: number; exchangeTimezoneName?: string; hasLiveQuote?: boolean; shortName?: string; highs?: Point[]; lows?: Point[] } & Pick<IndicatorDataHealth, "archive" | "release">;
 let gprSeriesCache: { expiresAt: number; series: Series } | null = null;
+const marketSeriesPending = new Map<string, Promise<Series | null>>();
+const fredSeriesPending = new Map<string, Promise<Series | null>>();
+const cftcSeriesPending = new Map<string, Promise<Series | null>>();
+let gprPending: { mode: "refresh" | "request"; promise: Promise<Series | null> } | null = null;
 type Impact = "bullish" | "neutral" | "bearish" | "unavailable";
 type Trend = "up" | "down" | "flat" | "unavailable";
 
@@ -139,7 +144,23 @@ function previousCloseForQuote(series: Series) {
 }
 
 async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", reportErrors = false): Promise<Series | null> {
+  const key = `${refreshingMarketData() ? "refresh" : "request"}:${symbol}:${interval}:${range}`;
+  const existing = marketSeriesPending.get(key);
+  if (existing) return existing;
+  const pending = loadMarketSeries(symbol, interval, range, reportErrors).finally(() => {
+    marketSeriesPending.delete(key);
+  });
+  marketSeriesPending.set(key, pending);
+  return pending;
+}
+
+async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", reportErrors = false): Promise<Series | null> {
+  const seriesId = `yahoo:${symbol}:${interval}:${range}`;
   if (!getSourceRights("yahoo").allowed) return null;
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<Series>(seriesId);
+    if (stored) return stored.state;
+  }
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -177,10 +198,20 @@ async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", r
       if ((!finite(current) || !points.length) && reportErrors) {
         console.error("Market comparison response has no usable data", { symbol });
       }
-      return finite(current) && points.length ? { current, points,
+      const series = finite(current) && points.length ? { current, points,
         currentTime: finite(meta?.regularMarketTime) ? meta.regularMarketTime : undefined,
         exchangeTimezoneName: meta?.exchangeTimezoneName, shortName: meta?.shortName, hasLiveQuote, highs, lows } : null;
+      if (series) {
+        await captureMarketSeries(seriesId, {
+          provider: "Yahoo Finance",
+          frequency: interval === "1d" ? "daily" : "weekly",
+          unit: "market quote",
+          sourceUrl: `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}/history`,
+        }, series);
+      }
+      return series;
     } catch (error) {
+      if (error instanceof MarketDataCaptureError) throw error;
       const finalAttempt = attempt === 2;
       if (reportErrors) {
         console.error("Market comparison request failed", {
@@ -267,7 +298,23 @@ async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", r
   }
 
 async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Promise<Series | null> {
+  const key = `${refreshingMarketData() ? "refresh" : "request"}:${seriesId}`;
+  const existing = fredSeriesPending.get(key);
+  if (existing) return existing;
+  const pending = loadFredSeries(seriesId).finally(() => {
+    fredSeriesPending.delete(key);
+  });
+  fredSeriesPending.set(key, pending);
+  return pending;
+}
+
+async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Promise<Series | null> {
+  const storedSeriesId = `fred:${seriesId}`;
   if (!getSourceRights("fred", seriesId).allowed) return null;
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<Series>(storedSeriesId);
+    if (stored) return stored.state;
+  }
   const apiKey = process.env.FRED_API_KEY;
   if (!apiKey) {
     console.error("FRED_API_KEY is not configured; using public FRED CSV");
@@ -327,16 +374,40 @@ async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Prom
         : Promise.resolve({ status: "disabled" as const }),
       seriesId === "M2SL" ? getH6ReleaseEvidence(points.at(-1)!) : Promise.resolve(undefined),
     ]);
-    return { current: points.at(-1)!.value, currentTime: points.at(-1)!.time, points, archive, release };
-  } catch {
+    const series = { current: points.at(-1)!.value, currentTime: points.at(-1)!.time, points, archive, release };
+    await captureMarketSeries(storedSeriesId, {
+      provider: "FRED",
+      frequency: fredSeriesDefinitions[seriesId].frequency,
+      unit: fredSeriesDefinitions[seriesId].normalizedUnit,
+      sourceUrl: `https://fred.stlouisfed.org/series/${seriesId}`,
+    }, series);
+    return series;
+  } catch (error) {
+    if (error instanceof MarketDataCaptureError) throw error;
     console.error("FRED API request failed", { seriesId });
     return null;
   }
 }
 
 async function getCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Promise<Series | null> {
+  const key = `${refreshingMarketData() ? "refresh" : "request"}:${commodity}`;
+  const existing = cftcSeriesPending.get(key);
+  if (existing) return existing;
+  const pending = loadCftcCotSeries(commodity).finally(() => {
+    cftcSeriesPending.delete(key);
+  });
+  cftcSeriesPending.set(key, pending);
+  return pending;
+}
+
+async function loadCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Promise<Series | null> {
   const definition = cftcCotDefinitions[commodity];
+  const storedSeriesId = `cftc:${commodity}`;
   if (!getSourceRights("cftc", definition.seriesId).allowed) return null;
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<Series>(storedSeriesId);
+    if (stored) return stored.state;
+  }
   const url = new URL(cftcGoldCotApiUrl);
   url.search = new URLSearchParams({
     "$select": "report_date_as_yyyy_mm_dd,cftc_contract_market_code,m_money_positions_long_all,m_money_positions_short_all",
@@ -362,8 +433,16 @@ async function getCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Pro
         failure = "invalid or empty response";
         continue;
       }
-      return { current: latest.value, currentTime: latest.time, points };
+      const series = { current: latest.value, currentTime: latest.time, points };
+      await captureMarketSeries(storedSeriesId, {
+        provider: "CFTC",
+        frequency: "weekly",
+        unit: "contracts",
+        sourceUrl: cftcGoldCotSourceUrl,
+      }, series);
+      return series;
     } catch (error) {
+      if (error instanceof MarketDataCaptureError) throw error;
       failure = error instanceof Error ? error.message : "Unknown error";
     }
   }
@@ -372,8 +451,23 @@ async function getCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Pro
 }
 
 async function getGprSeries(): Promise<Series | null> {
+  const mode = refreshingMarketData() ? "refresh" : "request";
+  if (gprPending?.mode === mode) return gprPending.promise;
+  const promise = loadGprSeries().finally(() => {
+    if (gprPending?.promise === promise) gprPending = null;
+  });
+  gprPending = { mode, promise };
+  return promise;
+}
+
+async function loadGprSeries(): Promise<Series | null> {
   if (!getSourceRights("gpr", gprSeriesId).allowed) return null;
-  if (gprSeriesCache && gprSeriesCache.expiresAt > Date.now()) return gprSeriesCache.series;
+  const seriesId = "gpr:recent";
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<Series>(seriesId);
+    if (stored) return stored.state;
+  }
+  if (!refreshingMarketData() && gprSeriesCache && gprSeriesCache.expiresAt > Date.now()) return gprSeriesCache.series;
   try {
     const response = await fetch(gprDownloadUrl, {
       headers: { Accept: "application/vnd.ms-excel" },
@@ -409,8 +503,15 @@ async function getGprSeries(): Promise<Series | null> {
     }
     const series = { current: latest.value, currentTime: latest.time, points };
     gprSeriesCache = { expiresAt: Date.now() + 60 * 60 * 1000, series };
+    await captureMarketSeries(seriesId, {
+      provider: "Caldara-Iacoviello",
+      frequency: "monthly",
+      unit: "index points",
+      sourceUrl: gprDownloadUrl,
+    }, series);
     return series;
   } catch (error) {
+    if (error instanceof MarketDataCaptureError) throw error;
     console.error("GPR workbook request failed", error instanceof Error ? error.message : "Unknown error");
     return null;
   }
@@ -790,6 +891,17 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     gpr: gpr?.points ?? null,
   }, checkedAt,
     { "real-yields": realYields ?? {}, m2: m2 ?? {}, "breakeven-5y": breakeven ?? {}, "breakeven-10y": silverBreakeven ?? {} });
+  if (refreshingMarketData()) {
+    await Promise.all(resolvedConfig.indicators.flatMap((indicator) => {
+      if (!indicator.observations?.length || !indicator.dataHealth) return [];
+      return [captureMarketSeries(`indicator:${resolvedConfig.commodity}:${indicator.id}`, {
+        provider: indicator.dataHealth.source,
+        frequency: indicator.dataHealth.frequency === "unknown" ? "derived" : indicator.dataHealth.frequency,
+        unit: indicator.unit.en,
+        sourceUrl: indicator.dataHealth.url,
+      }, { points: indicator.observations })];
+    }));
+  }
   return presentCommodityModel(withPriceRelationships(resolvedConfig, market?.points ?? []), locale);
 }
 
@@ -831,9 +943,9 @@ function protectDerivedCard(card: IndicatorCardData, inputs: readonly DerivedDep
     previousValue: undefined, yoyChange: undefined, score: undefined, severity: undefined, dataHealth: health };
 }
 
-function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): IndicatorCardData {
-  const source = commodity === "gold" ? chinaGoldPremium : chinaSilverPremium;
-  const health = chinaPremiumHealth(commodity);
+async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): Promise<IndicatorCardData> {
+  const source = await loadChinaPremium(commodity);
+  const health = chinaPremiumHealth(commodity, source);
   const latest = source.points.at(-1);
   const change = periodChange(source.points, 90);
   const threshold = commodity === "gold" ? 5 : 0.5;
@@ -1030,7 +1142,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
     const silverEtpImpact = impactFromChange(silverEtpChange, 1, 1);
     return {
       cards: withContextPriceRelationships([
-        chinaPremiumCard(locale, "silver"),
+        await chinaPremiumCard(locale, "silver"),
         makeCard(locale, direction, "silver-etp-weekly-estimate",
           locale === "tr" ? "Haftalık gümüş ETP varlık tahmini (SLV ayarlı)" : "Weekly silver ETP holdings estimate (SLV-adjusted)",
           silverEtpFresh && silverEtpEstimate ? `${number(silverEtpEstimate.current.value, locale, 0)} Moz` : "—",
@@ -1139,7 +1251,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
 
   return {
     cards: withContextPriceRelationships([
-      chinaPremiumCard(locale, "gold"),
+      await chinaPremiumCard(locale, "gold"),
       makeCard(locale, direction, "gold-etf-weekly-estimate",
         locale === "tr" ? "Haftalık altın ETF varlık tahmini (GLD ayarlı)" : "Weekly gold ETF holdings estimate (GLD-adjusted)",
         goldEtfFresh && goldEtfEstimate ? `${number(goldEtfEstimate.current.value, locale, 0)} t` : "—",
@@ -1310,11 +1422,11 @@ export async function getCommodityHeaderData(
 ): Promise<CommodityHeaderData> {
   const spec = config.market;
   const premiumSource = config.commodity === "gold"
-    ? chinaGoldPremium
+    ? await loadChinaPremium("gold")
     : config.commodity === "silver"
-      ? chinaSilverPremium
+      ? await loadChinaPremium("silver")
       : null;
-  const premiumHealth = premiumSource ? chinaPremiumHealth(config.commodity as "gold" | "silver") : null;
+  const premiumHealth = premiumSource ? chinaPremiumHealth(config.commodity as "gold" | "silver", premiumSource) : null;
   const chinaPremium = premiumSource ? {
     value: premiumHealth?.status === "fresh" ? premiumSource.points.at(-1)?.value ?? null : null,
     observedAt: premiumSource.points.at(-1)?.time ?? null,

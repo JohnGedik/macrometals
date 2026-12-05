@@ -2179,8 +2179,10 @@ test("China premiums use exact Yahoo/SGE unit conversion and same-date alignment
     - chinaGoldPremium.latest.premium * 31.1034768 / chinaGoldPremium.latest.fx) < 1e-9);
   assert.ok(Math.abs(chinaSilverPremium.points.at(-1).value
     - chinaSilverPremium.latest.premium / 32.15074656862798 / chinaSilverPremium.latest.fx) < 1e-9);
-  assert.ok(chinaGoldPremium.latest.date <= "2026-11-30");
-  assert.ok(chinaSilverPremium.latest.date <= "2026-11-30");
+  for (const source of [chinaGoldPremium, chinaSilverPremium]) {
+    const generatedDate = new Date(source.generatedAt * 1000).toISOString().slice(0, 10);
+    assert.ok(source.latest.date <= generatedDate);
+  }
 });
 
 test("unverified price relationship constants do not leak into dashboards", async () => {

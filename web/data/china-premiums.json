@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T22:06:46.027Z",
+  "generatedAt": "2026-12-04T22:17:23.658Z",
   "method": {
     "gold": "SGE Au99.99 close CNY/g minus Yahoo GC=F close USD/oz × Yahoo USDCNY=X ÷ 31.1034768",
     "silver": "SGE Ag(T+D) close CNY/kg minus Yahoo SI=F close USD/oz × Yahoo USDCNY=X × 32.15074656862798",
@@ -9357,11 +9357,11 @@
     {
       "date": "2026-12-04",
       "sge": 782.49,
-      "benchmark": 3820.89990234375,
+      "benchmark": 3820.10009765625,
       "fx": 6.654799938201904,
-      "benchmarkCny": 817.5074637955861,
-      "premium": -35.01746379558608,
-      "premiumPercent": -4.283442701917892
+      "benchmarkCny": 817.3363401549984,
+      "premium": -34.846340154998416,
+      "premiumPercent": -4.263402768606888
     }
   ],
   "silver": [
@@ -18692,11 +18692,11 @@
     {
       "date": "2026-12-04",
       "sge": 10223,
-      "benchmark": 46.494998931884766,
+      "benchmark": 46.5,
       "fx": 6.654799938201904,
-      "benchmarkCny": 9947.920549467459,
-      "premium": 275.07945053254116,
-      "premiumPercent": 2.7651954915066845
+      "benchmarkCny": 9948.990561929351,
+      "premium": 274.0094380706487,
+      "premiumPercent": 2.754143109946941
     }
   ]
 }

@@ -1,3 +1,6 @@
+import type { Observation } from "@/lib/commodity-score";
+import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+
 const treasuryDebtUrl =
   "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=2";
 
@@ -16,9 +19,15 @@ export type UsDebtSnapshot = {
   recordDate: string;
   capturedAt: string;
   sourceUrl: string;
+  points: Observation[];
 };
 
 export async function getUsDebtSnapshot(): Promise<UsDebtSnapshot | null> {
+  const seriesId = "treasury:us-public-debt";
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<UsDebtSnapshot>(seriesId);
+    if (stored) return stored.state;
+  }
   try {
     const response = await fetch(treasuryDebtUrl, {
       next: { revalidate: 21_600 },
@@ -50,14 +59,26 @@ export async function getUsDebtSnapshot(): Promise<UsDebtSnapshot | null> {
       return null;
     }
 
-    return {
+    const state: UsDebtSnapshot = {
       amount: latest.amount,
       dailyChange: (latest.amount - previous.amount) / elapsedDays,
       recordDate: latest.recordDate,
       capturedAt: new Date().toISOString(),
       sourceUrl: treasuryDebtUrl,
+      points: records.reverse().map((record) => ({
+        time: Date.parse(`${record.recordDate}T12:00:00Z`) / 1000,
+        value: record.amount,
+      })),
     };
+    await captureMarketSeries(seriesId, {
+      provider: "U.S. Treasury Fiscal Data",
+      frequency: "daily",
+      unit: "USD",
+      sourceUrl: treasuryDebtUrl,
+    }, state);
+    return state;
   } catch (error) {
+    if (error instanceof MarketDataCaptureError) throw error;
     console.error("Could not load U.S. Treasury debt data", error);
     return null;
   }

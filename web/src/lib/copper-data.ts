@@ -4,6 +4,7 @@ import {
   parseShfeCopperInventory, shfeWeeklyInventoryUrl,
 } from "@/lib/copper-data-parser";
 import type { Observation } from "@/lib/commodity-score";
+import { captureMarketSeries, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 export type CopperFeeds = {
   "copper-industrial-demand": readonly Observation[];
@@ -26,18 +27,20 @@ const icsgCache: FeedCache<Pick<CopperFeeds, "copper-industrial-demand" | "coppe
 const pmiCache: FeedCache<CopperFeeds["china-pmi"]> = { value: null, refreshedAt: 0, pending: null };
 const inventoryCache: FeedCache<CopperFeeds["exchange-inventories"]> = { value: null, refreshedAt: 0, pending: null };
 
-async function fetchApprovedSource(url: string, timeout: number) {
+async function fetchApprovedSource(url: string, timeout: number, deadline?: AbortSignal) {
   let failure: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (deadline?.aborted) throw deadline.reason instanceof Error ? deadline.reason : new Error("Copper source deadline exceeded");
     try {
       const response = await fetch(url, {
         cache: "no-store",
-        signal: AbortSignal.timeout(timeout),
+        signal: deadline ? AbortSignal.any([deadline, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
         headers: { "user-agent": "Mozilla/5.0 (compatible; MacroMetals/1.0; market research)" },
       });
       if (!response.ok) throw new Error(`Copper source request failed: ${response.status}`);
       return response;
     } catch (error) {
+      if (deadline?.aborted) throw error;
       failure = error;
     }
   }
@@ -86,16 +89,18 @@ function shiftedWeeks(date: Date, weeks: number) {
   return result;
 }
 
-async function loadShfeInventoryPoint(target: Date, retrievedAt: number) {
+async function loadShfeInventoryPoint(target: Date, retrievedAt: number, deadline: AbortSignal) {
   for (let offset = 0; offset <= 7; offset += 1) {
+    if (deadline.aborted) throw deadline.reason instanceof Error ? deadline.reason : new Error("SHFE inventory deadline exceeded");
     const date = new Date(target);
     date.setUTCDate(date.getUTCDate() - offset);
     const reportDate = date.toISOString().slice(0, 10).replaceAll("-", "");
     const sourceUrl = `${shfeWeeklyInventoryUrl}/weeklystock_${reportDate}/EN/all.html`;
     try {
-      const response = await fetchApprovedSource(sourceUrl, 20_000);
+      const response = await fetchApprovedSource(sourceUrl, 20_000, deadline);
       return parseShfeCopperInventory(await response.text(), sourceUrl, retrievedAt);
     } catch {
+      if (deadline.aborted) throw deadline.reason instanceof Error ? deadline.reason : new Error("SHFE inventory deadline exceeded");
       if (offset === 7) throw new Error(`SHFE copper inventory report is missing near ${target.toISOString().slice(0, 10)}`);
     }
   }
@@ -103,10 +108,16 @@ async function loadShfeInventoryPoint(target: Date, retrievedAt: number) {
 }
 
 async function loadShfeInventory(retrievedAt: number) {
-  const latest = fridayOnOrBefore(new Date(retrievedAt * 1000));
-  const targets = [latest, shiftedWeeks(latest, 13), shiftedWeeks(latest, 52)];
-  const points = await Promise.all(targets.map((target) => loadShfeInventoryPoint(target, retrievedAt)));
-  return points.sort((first, second) => first.time - second.time);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new Error("SHFE inventory refresh exceeded 90 seconds")), 90_000);
+  try {
+    const latest = fridayOnOrBefore(new Date(retrievedAt * 1000));
+    const targets = [latest, shiftedWeeks(latest, 13), shiftedWeeks(latest, 52)];
+    const points = await Promise.all(targets.map((target) => loadShfeInventoryPoint(target, retrievedAt, controller.signal)));
+    return points.sort((first, second) => first.time - second.time);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function getFeed<T>(cache: FeedCache<T>, load: (retrievedAt: number) => Promise<T>, name: string): Promise<T | null> {
@@ -131,18 +142,50 @@ async function getFeed<T>(cache: FeedCache<T>, load: (retrievedAt: number) => Pr
 }
 
 export async function getCopperFeeds() {
+  const storedSeriesIds = [
+    "copper-industrial-demand",
+    "copper-mine-supply",
+    "china-pmi",
+    "exchange-inventories",
+  ] as const;
+  if (!refreshingMarketData()) {
+    const stored = await Promise.all(storedSeriesIds.map(async (id) => {
+      const value = await readStoredMarketSeries<{ points: Observation[] }>(`copper:${id}`);
+      return value ? [id, value.state.points] as const : null;
+    }));
+    const available = stored.filter((entry) => entry !== null);
+    if (available.length) return Object.fromEntries(available);
+  }
   const [icsg, pmi, inventory] = await Promise.all([
     getFeed(icsgCache, loadIcsg, "ICSG copper data"),
     getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI"),
     getFeed(inventoryCache, loadShfeInventory, "SHFE copper inventory"),
   ]);
-  return {
+  const feeds = {
     ...(icsg ?? {}),
     ...(pmi ? { "china-pmi": pmi } : {}),
     ...(inventory ? { "exchange-inventories": inventory } : {}),
   };
+  await Promise.all(Object.entries(feeds).map(([id, points]) => captureMarketSeries(`copper:${id}`, {
+    provider: id === "china-pmi" ? "National Bureau of Statistics of China"
+      : id === "exchange-inventories" ? "Shanghai Futures Exchange" : "International Copper Study Group",
+    frequency: id === "china-pmi" ? "monthly"
+      : id === "exchange-inventories" ? "weekly" : "annual",
+    unit: id === "exchange-inventories" ? "thousand tonnes" : id === "china-pmi" ? "index points" : "million tonnes",
+  }, { points })));
+  return feeds;
 }
 
-export function getChinaPmiFeed() {
-  return getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI");
+export async function getChinaPmiFeed() {
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<{ points: Observation[] }>("copper:china-pmi");
+    if (stored) return stored.state.points;
+  }
+  const points = await getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI");
+  if (points) await captureMarketSeries("copper:china-pmi", {
+    provider: "National Bureau of Statistics of China",
+    frequency: "monthly",
+    unit: "index points",
+  }, { points });
+  return points;
 }

@@ -1,3 +1,6 @@
+import type { Observation } from "@/lib/commodity-score";
+import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+
 export type InventoryPoint = { date: string; value: number };
 
 export function calculateInventory(points: InventoryPoint[]) {
@@ -33,6 +36,11 @@ export function calculateInventory(points: InventoryPoint[]) {
 }
 
 export async function getOilInventory() {
+  const seriesId = "eia:us-crude-inventory";
+  if (!refreshingMarketData()) {
+    const stored = await readStoredMarketSeries<NonNullable<ReturnType<typeof calculateInventory>> & { points: Observation[] }>(seriesId);
+    if (stored) return stored.state;
+  }
   const key = process.env.EIA_API_KEY?.trim();
   if (!key) return null;
   const url = new URL("https://api.eia.gov/v2/petroleum/stoc/wstk/data/");
@@ -58,8 +66,22 @@ export async function getOilInventory() {
       if (points.length < 2) throw new Error("EIA inventory response has fewer than two usable observations");
       const inventory = calculateInventory(points);
       if (!inventory) throw new Error("EIA inventory observations do not contain consecutive weekly history");
-      return inventory;
+      const state = {
+        ...inventory,
+        points: points.map((point) => ({
+          time: Date.parse(`${point.date}T12:00:00Z`) / 1000,
+          value: point.value,
+        })),
+      };
+      await captureMarketSeries(seriesId, {
+        provider: "U.S. Energy Information Administration",
+        frequency: "weekly",
+        unit: "thousand barrels",
+        sourceUrl: url.toString().replaceAll(key, "[redacted]"),
+      }, state);
+      return state;
     } catch (error) {
+      if (error instanceof MarketDataCaptureError) throw error;
       failure = error;
     }
   }

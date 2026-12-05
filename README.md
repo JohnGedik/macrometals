@@ -162,7 +162,15 @@ cd web
 npm run import:china-premiums
 ```
 
-The importer writes `web/data/china-premiums.json` with aligned daily inputs and derived premiums. It stores no upstream files or credentials. SGE reuse terms remain under review; the card discloses that separate rights status while Yahoo's existing automation and public-distribution approval governs the benchmark/FX history.
+The manual importer writes `web/data/china-premiums.json` with aligned daily inputs and derived premiums. The deployed application now refreshes the same series from the daily Vercel market-data cron and reads the resulting Supabase-backed history at request time; the checked-in file remains a last-good fallback for an empty store. It stores no upstream files or credentials. SGE reuse terms remain under review; the card discloses that separate rights status while Yahoo's existing automation and public-distribution approval governs the benchmark/FX history.
+
+### Scheduled market-data storage
+
+The daily `05:00 UTC` Vercel cron calls `/api/cron/market-data`. It refreshes Gold, Silver, Copper and Oil concurrently, with source-level request deduplication. Yahoo, FRED, CFTC, GPR, NBS, SHFE, ICSG, EIA, JODI and China premium observations are captured in Supabase at their highest available reporting frequency. Normal page requests first read these persisted series instead of contacting upstream providers. If no stored series exists, they retain the previous live-fetch behavior as a transition fallback.
+
+Apply `web/supabase/migrations/20261204180000_market_data_observation_store.sql` before enabling the cron. The server requires `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; use the same `CRON_SECRET` configured for the existing model-performance schedule. Captures are idempotent by series and observation timestamp, so reruns update corrected values without duplicating unchanged history. The latest parsed source state is stored for fast dashboard reads, while normalized observations provide reusable historical storage.
+
+The route `/api/cron/market-data/{commodity}` remains available for authenticated manual refreshes and failure recovery. Manual WGC and Silver Survey workbooks are still checked-in imports because their authenticated or annual publication workflows cannot currently be safely refreshed inside a Vercel request; their resolved observations are also captured into the same store during a successful commodity refresh.
 
 The Silver context panel also provides a weekly **SLV-adjusted global ETP holdings estimate**. It scales the latest official annual Silver Survey holdings anchor by SLV's subsequent price return: `estimate = official anchor × SLV current / SLV at anchor`. This is explicitly a proxy, not measured physical global ETP holdings. It is non-scored and remains unavailable unless both the annual official anchor and Yahoo/SLV market history are fresh and permitted.
 
