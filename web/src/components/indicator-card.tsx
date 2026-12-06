@@ -7,6 +7,8 @@ import { messages, type Locale } from "@/lib/i18n";
 import { IndicatorCountryChart } from "@/components/indicator-country-chart";
 import { PriceRelationship } from "@/components/price-relationship";
 import { IndicatorDataHealth } from "@/components/indicator-data-health";
+import { indicatorExplainerSlugs } from "@/lib/indicator-explainers";
+import Link from "next/link";
 
 const trendIcons = {
   up: ArrowUp,
@@ -45,6 +47,7 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
 }) {
   const t = messages[locale].macro;
   const [maximized, setMaximized] = useState(false);
+  const explainerSlug = indicatorExplainerSlugs[card.id];
   const relationship = (card.impact === "bullish"
     ? t.expandedRelationshipBullish
     : card.impact === "bearish"
@@ -93,6 +96,9 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
         </div>
       )}
       <IndicatorInterpretation text={card.explanation} />
+      {explainerSlug && <Link className="indicator-explainer-link" href={`/articles/${explainerSlug}`} prefetch={false}>
+        {t.indicatorExplainerLink}<span aria-hidden="true">→</span>
+      </Link>}
       {maximized && <section className="indicator-expanded-explanation" aria-label={t.expandedExplanationTitle}>
         <h4>{t.expandedExplanationTitle}</h4>
         <p>{importance}</p>

@@ -1958,6 +1958,20 @@ textarea:focus-visible {
   line-height: 1.5;
 }
 
+.indicator-explainer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: 7px;
+  color: var(--forest);
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
 .stress-meter {
   margin: -1px 0 8px;
 }
