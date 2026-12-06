@@ -8,10 +8,10 @@ const staticPages = [
   { path: "/about", priority: 0.7, changeFrequency: "monthly" as const },
   { path: "/community", priority: 0.6, changeFrequency: "daily" as const },
   { path: "/community/topics", priority: 0.5, changeFrequency: "daily" as const },
-  { path: "/tag/gold", priority: 0.9, changeFrequency: "daily" as const },
-  { path: "/tag/silver", priority: 0.9, changeFrequency: "daily" as const },
-  { path: "/tag/copper", priority: 0.9, changeFrequency: "daily" as const },
-  { path: "/tag/oil", priority: 0.9, changeFrequency: "daily" as const },
+  { path: "/gold", priority: 0.9, changeFrequency: "daily" as const },
+  { path: "/silver", priority: 0.9, changeFrequency: "daily" as const },
+  { path: "/copper", priority: 0.9, changeFrequency: "daily" as const },
+  { path: "/oil", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/geopolitics", priority: 0.9, changeFrequency: "daily" as const },
 ];
 

@@ -75,6 +75,7 @@ export function MacroScorePanel({ cards, config, locale, macroScore, dashboardMo
                   {macroScore.release.missingRequired.length > 0 && <p>{t.missingCriticalFactors}: {macroScore.release.missingRequired.join(" · ")}</p>}
                 </>}
               </div>}
+              <p className="gold-macro-disclosure">{t.scoreNotForecast}</p>
               <ModelPerformance metrics={performance.system} locale={locale} id={`${config.commodity}-system`} />
             </div>
             {dashboardModel && <section className="macro-model-personal" aria-labelledby={`${config.commodity}-personal-model-title`}>
@@ -139,7 +140,7 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
         </section>
       </MacroSummaryLayout>}
       {macroScore && <DriverInsightsTabs commodity={config.commodity} locale={locale}
-        scoreDrivers={<MacroDrivers summary={macroScore} locale={locale} />}
+        scoreDrivers={<MacroDrivers summary={macroScore} cards={cards} config={config} locale={locale} />}
         recentChanges={<WhatsChangedCard {...commodityChangesInput(config)} locale={locale} />} />}
       <IndicatorGroup title={t.goldTierOne} cards={positionedCards.filter((card) => card.group === "tier1")}
         locale={locale} comparisonCards={comparisonCards} />

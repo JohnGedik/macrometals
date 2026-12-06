@@ -57,7 +57,7 @@ test("market overview combines the existing quote and cached score for each comm
   const $ = load(renderToStaticMarkup(await HomeMarketOverview({ locale: "en" })));
   assert.equal($("h2").text(), "Prices & macro scores");
   assert.deepEqual($(".home-market-move-heading h3").map((_, el) => $(el).text()).get(), ["Gold", "Silver", "Copper", "Oil"]);
-  assert.deepEqual($(".home-market-move").map((_, el) => $(el).attr("href")).get(), ["/tag/gold", "/tag/silver", "/tag/copper", "/tag/oil"]);
+  assert.deepEqual($(".home-market-move").map((_, el) => $(el).attr("href")).get(), ["/gold", "/silver", "/copper", "/oil"]);
   assert.deepEqual($(".home-market-move-price strong").map((_, el) => $(el).text()).get(), ["$2,500.50 / oz", "$30.75 / oz", "$4.123 / lb", "Price unavailable"]);
   assert.deepEqual($(".home-market-move-change").map((_, el) => $(el).text()).get(), ["+1.25%", "-2.50%", "0.00%", "Change unavailable"]);
   assert.deepEqual($(".home-macro-score-value").map((_, el) => $(el).text()).get(), ["—", "60/100", "60/100", "60/100"]);
@@ -65,6 +65,7 @@ test("market overview combines the existing quote and cached score for each comm
   assert.match($(".home-market-move-score .home-market-move-time").first().text(), /Dec 5, 2026.*12:15.*UTC/);
   assert.equal($(".home-market-move-price .home-market-move-time").last().text(), "Observation time unavailable");
   assert.match($(".home-market-moves-note").text(), /previous session close/);
+  assert.doesNotMatch($(".home-market-moves-note").text(), /Yahoo Finance|Weighted macro signals/);
   assert.deepEqual(globalThis[callsKey].quotes, ["gold", "silver", "copper", "oil"]);
   assert.deepEqual(globalThis[callsKey].models, ["gold", "silver", "copper", "oil"].map((commodity) => [commodity, "en"]));
 });
@@ -77,4 +78,5 @@ test("market overview is localized in Turkish", async () => {
   assert.equal($(".home-market-move-price strong").first().text(), "$2.500,50 / oz");
   assert.equal($(".home-market-move-change").first().text(), "+1,25%");
   assert.equal($(".home-market-move-change").last().text(), "Değişim mevcut değil");
+  assert.doesNotMatch($(".home-market-moves-note").text(), /Yahoo Finance|Ağırlıklı makro sinyaller/);
 });

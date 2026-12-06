@@ -33,11 +33,11 @@ export async function HomeMarketOverview({ locale }: { locale: Locale }) {
     <section className="home-market-moves content-width" aria-labelledby="home-market-overview-title">
       <div className="section-heading">
         <div><p className="eyebrow">{t.macroSnapshot}</p><h2 id="home-market-overview-title">{t.marketOverviewTitle}</h2></div>
-        <p className="home-market-moves-note">{t.marketMovesNote} {t.marketMovesSource} · {t.macroScoresNote}</p>
+        <p className="home-market-moves-note">{t.marketMovesNote} {messages[locale].macro.scoreNotForecast}</p>
       </div>
       <div className="home-market-moves-grid">
         {cards.map(({ commodity, config, move, summary, calculatedAt }) => (
-          <Link className={`home-market-move impact-${summary.status}`} href={`/tag/${commodity}`} key={commodity} prefetch={false}>
+          <Link className={`home-market-move impact-${summary.status}`} href={`/${commodity}`} key={commodity} prefetch={false}>
             <div className="home-market-move-heading"><h3>{config.name[locale]}</h3><ArrowUpRight size={17} aria-hidden="true" /></div>
             <div className="home-market-move-price">
               <span className="home-market-move-label">{t.marketPrice}</span>

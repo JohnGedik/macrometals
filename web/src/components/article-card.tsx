@@ -2,12 +2,13 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { Article } from "@/lib/articles";
 import { getTagLabel, messages, type Locale } from "@/lib/i18n";
+import { topicPath } from "@/lib/topic-path";
 
 export function ArticleCard({ article, index, locale = "en" }: { article: Article; index: number; locale?: Locale }) {
   const t = messages[locale].article;
   const topicHref = (tag: string) => tag.toLowerCase() === "geopolitics"
     ? "/geopolitics"
-    : `/tag/${tag.toLowerCase()}`;
+    : topicPath(tag);
 
   return (
     <article className="article-card">

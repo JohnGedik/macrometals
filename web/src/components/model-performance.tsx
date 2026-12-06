@@ -38,7 +38,6 @@ export function ModelPerformance({
         <h4 id={`${id}-performance-title`}>{t.performanceTitle}</h4>
         {action}
       </div>
-      <p>{t.performanceNote}</p>
     </div>
     <div className="model-performance-grid">
       {completeMetrics.map((metric) => <article className="model-performance-horizon" key={metric.horizon_days}>

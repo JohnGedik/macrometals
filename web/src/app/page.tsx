@@ -14,6 +14,7 @@ import { getTagLabel, messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LiveNewsColumn } from "@/components/live-news-column";
+import { topicPath } from "@/lib/topic-path";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -70,7 +71,7 @@ export default async function HomePage() {
       <section className="topic-rail" aria-label={t.followSignal}>
         <span className="eyebrow">{t.followSignal}</span>
         <div className="topic-list">
-          {topics.map((topic) => <Link key={topic} href={topic === "Geopolitics" ? "/geopolitics" : `/tag/${topic.toLowerCase()}`}>{getTagLabel(topic, locale)}<ArrowUpRight size={13} /></Link>)}
+          {topics.map((topic) => <Link key={topic} href={topic === "Geopolitics" ? "/geopolitics" : topicPath(topic)}>{getTagLabel(topic, locale)}<ArrowUpRight size={13} /></Link>)}
         </div>
       </section>
 

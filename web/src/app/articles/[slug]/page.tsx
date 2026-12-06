@@ -17,6 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getTagLabel, messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { absoluteUrl } from "@/lib/seo";
+import { topicPath } from "@/lib/topic-path";
 
 type RouteProps = { params: Promise<{ slug: string }>; searchParams: Promise<{ error?: string; notice?: string }> };
 
@@ -131,7 +132,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
       <header className="article-hero">
         <div className="article-hero-image" style={{ backgroundImage: `url("${article.coverImage}")` }} />
         <div className="article-hero-content content-width">
-          <div className="tag-row">{article.tags.map((tag) => <Link key={tag} href={`/tag/${tag.toLowerCase()}`}>{getTagLabel(tag, locale)}</Link>)}</div>
+          <div className="tag-row">{article.tags.map((tag) => <Link key={tag} href={topicPath(tag)}>{getTagLabel(tag, locale)}</Link>)}</div>
           <h1>{article.title}</h1>
           <p className="article-deck">{article.summary}</p>
           <div className="article-author-line"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} /><div><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link><span>{new Date(article.publishedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })} · {Math.max(1, Math.ceil(article.body.trim().split(/\s+/).length / 225))} {t.readingTime}</span></div></div>
@@ -156,7 +157,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
             <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>
             <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : `Explore the ${commodityLabel} dashboard`}</h2>
             <p>{locale === "tr" ? "Bu analizi fiyat, makro gösterge ve kaynak sağlık verileriyle birlikte inceleyin." : "Read this analysis alongside prices, macro indicators, and source-health details."}</p>
-            <Link className="text-link" href={`/tag/${commodity}`}>{locale === "tr" ? "Dashboardu aç" : "Open the dashboard"} <span>→</span></Link>
+            <Link className="text-link" href={`/${commodity}`}>{locale === "tr" ? "Dashboardu aç" : "Open the dashboard"} <span>→</span></Link>
           </aside>}
           <div className="article-author-card"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} size="large" /><div><span className="eyebrow">{t.writtenBy}</span><h2><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link></h2><p>{article.author.bio}</p></div></div>
           <CommentSection articleId={article.id} articleSlug={article.slug} comments={comments} currentUserId={currentUserId} locale={locale} />

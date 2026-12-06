@@ -19,6 +19,8 @@ import { absoluteUrl } from "@/lib/seo";
 import type { IndicatorCardData } from "@/lib/indicators";
 import { LiveNewsColumn } from "@/components/live-news-column";
 import { isLiveNewsSurface, type LiveNewsSurface } from "@/lib/live-news";
+import { ReleaseCalendar } from "@/components/release-calendar";
+import { easternToday, getReleaseSchedule, releaseSchedules } from "@/lib/release-calendar";
 
 type RouteProps = { params: Promise<{ tag: string }> };
 type IndicatorLoad = {
@@ -75,6 +77,21 @@ async function CommodityIndicators({ model, context, header, locale }: Indicator
     contextCards={marketContext.cards} contextSource={marketContext.source} commodityPrice={commodityPrice} />;
 }
 
+async function CommodityReleaseCalendar({ model, commodity, locale }: {
+  model: IndicatorLoad["model"]; commodity: string; locale: Locale;
+}) {
+  const cftc = getReleaseSchedule("cftc");
+  const eia = commodity === "oil" ? getReleaseSchedule("eia") : null;
+  const [result, cftcSchedule, eiaSchedule] = await Promise.all([model, cftc, eia]);
+  const releases = [{
+    id: "cftc" as const, url: releaseSchedules.cftc.url, schedule: cftcSchedule, indicatorIds: ["cot-positioning"],
+  }, ...(eiaSchedule ? [{
+    id: "eia" as const, url: releaseSchedules.eia.url, schedule: eiaSchedule,
+    indicatorIds: ["global-demand", "global-supply", "commercial-inventories", "spare-capacity"],
+  }] : [])];
+  return <ReleaseCalendar releases={releases} cards={result.cards} locale={locale} today={easternToday()} />;
+}
+
 async function TopicArticles({ data, locale, showNews, surface }: {
   data: Articles | Promise<Articles>; locale: Locale; showNews?: boolean; surface?: LiveNewsSurface;
 }) {
@@ -106,7 +123,7 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return {
     title: `${label} ${locale === "tr" ? "analizleri" : "analysis"}`,
     description,
-    alternates: { canonical: `/tag/${encodeURIComponent(decodeURIComponent(tag).toLowerCase())}` },
+    alternates: { canonical: config ? `/${config.commodity}` : `/tag/${encodeURIComponent(decodeURIComponent(tag).toLowerCase())}` },
   };
 }
 
@@ -139,7 +156,7 @@ export default async function TagPage({ params }: RouteProps) {
     ? getDashboardModelPerformance(config.commodity as "gold" | "silver" | "copper" | "oil", defaultModel)
     : Promise.resolve({ system: [], personal: {} });
   const macro = messages[locale].macro;
-  const pageUrl = absoluteUrl(`/tag/${config.commodity}`);
+  const pageUrl = absoluteUrl(`/${config.commodity}`);
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -164,6 +181,9 @@ export default async function TagPage({ params }: RouteProps) {
           <CommodityIndicators model={model} context={context} header={header} locale={locale} />
         </Suspense>
       </section>
+      <Suspense fallback={<p role="status">{messages[locale].releaseCalendar.loading}</p>}>
+        <CommodityReleaseCalendar model={model} commodity={config.commodity} locale={locale} />
+      </Suspense>
       {newsSurface && <Suspense fallback={null}><TopicArticles data={articles} locale={locale} showNews surface={newsSurface} /></Suspense>}
       {!newsSurface && <Suspense fallback={null}><TopicArticles data={articles} locale={locale} /></Suspense>}
       <footer className="commodity-page-footer">

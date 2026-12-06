@@ -39,7 +39,7 @@ The Next.js site uses `@supabase/ssr` for its cookie-based login flow. `@supabas
 - `/community/topics` topic-filtered articles and discussions; `/discussions/new` and `/discussions/[id]` create and read discussions
 - `/library` signed-in user's drafts, published articles, and saved articles
 - `/write` create articles and drafts; `/write/[slug]` edit your own articles
-- `/tag/[tag]` related articles
+- `/gold`, `/silver`, `/copper`, `/oil` commodity dashboards; `/tag/[tag]` related articles for other topics
 - `/search?q=...` article content, title, summary, category, author, and tag search
 - `/author/[slug]` author profile and articles
 - `/profile/[username]` public member profile, published articles, and received votes
@@ -68,7 +68,7 @@ Reports are private and require manual review by a trusted administrator in the 
 
 ### Commodity configuration and Macro Scores
 
-All commodity dashboards use the registry in [`web/src/lib/commodity-config.ts`](web/src/lib/commodity-config.ts), the pure score engine in [`web/src/lib/commodity-score.ts`](web/src/lib/commodity-score.ts), and the same `/tag/[tag]` route and renderer. Yahoo/FRED factors are permission-gated; source availability is not approval for scoring. Remaining annual histories are illustrative samples, not verified or live market data, and their public values/charts are hidden because origin and reuse rights are undocumented. Market/EIA context cards are not additional score factors.
+All commodity dashboards use the registry in [`web/src/lib/commodity-config.ts`](web/src/lib/commodity-config.ts), the pure score engine in [`web/src/lib/commodity-score.ts`](web/src/lib/commodity-score.ts), and the shared `/tag/[tag]` renderer. The public URLs are `/gold`, `/silver`, `/copper`, and `/oil`; old `/tag/` commodity links redirect permanently. Yahoo/FRED factors are permission-gated; source availability is not approval for scoring. Remaining annual histories are illustrative samples, not verified or live market data, and their public values/charts are hidden because origin and reuse rights are undocumented. Market/EIA context cards are not additional score factors.
 
 Public dashboards use a `scoringPolicy` with `mode: "sourced-only"` and an explicit `approvedIndicators` allowlist. Gold retains an 80% minimum coverage and required Tier 1 factors. At the owner's request, Silver, Copper and Oil instead have `minimumCoverage: 0` and no required factors. Silver approves all eight factors; Copper approves refined demand, China PMI, mine supply, managed-money positioning, real rates and the broad dollar; Oil approves seven verified factors and a partial reporting-economy refinery proxy. These partial-score dashboards can publish with any positive eligible weight, rescaling available factors to 100%; the UI still discloses actual coverage and excluded weight. None can publish from zero eligible inputs, samples, unapproved, stale or invalid data. Gold's allowlist includes seasonality, reported WGC reserve changes and ETF holdings, FRED real rates, the broad dollar index (DTWEXBGS), five-year breakeven inflation, and CFTC COMEX Gold Managed Money net positioning. DTWEXBGS is not ICE DXY. Monthly Caldara-Iacoviello Recent GPR is sourced for Gold display but excluded from Gold scoring; it is approved for Oil scoring. Gold's 80% threshold is a conservative publication guardrail, not an empirically validated accuracy threshold. See [DATA_AUDIT.md](DATA_AUDIT.md) for the remaining issues.
 

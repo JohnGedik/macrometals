@@ -25,7 +25,7 @@ export async function SiteHeader() {
       <div className="header-topline">
         <span className="header-topline-tagline">{t.tagline}</span>
         <span className="header-topline-motto">{messages[locale].footer.tagline}</span>
-        <div className="header-top-actions"><span>{t.markets}</span><LanguageSwitch locale={locale} label={t.language} /></div>
+        <div className="header-top-actions"><LanguageSwitch locale={locale} label={t.language} /></div>
       </div>
       <div className="header-main">
         <Link className="wordmark" href="/" aria-label="Macro Metals Monitor home">
@@ -34,10 +34,10 @@ export async function SiteHeader() {
         </Link>
         <nav className="primary-nav" aria-label="Main navigation">
           <Link href="/">{t.latest}</Link>
-          <Link href="/tag/gold">{t.gold}</Link>
-          <Link href="/tag/silver">{t.silver}</Link>
-          <Link href="/tag/copper">{t.copper}</Link>
-          <Link href="/tag/oil">{t.oil}</Link>
+          <Link href="/gold">{t.gold}</Link>
+          <Link href="/silver">{t.silver}</Link>
+          <Link href="/copper">{t.copper}</Link>
+          <Link href="/oil">{t.oil}</Link>
           <Link href="/geopolitics">{t.geopolitics}</Link>
           <HeaderDropdown label={t.community} variant="community">
             <Link href="/community">{community.articles}</Link>

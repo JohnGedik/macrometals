@@ -57,7 +57,7 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
   const importance = t.expandedImportance
     .replace("{commodity}", card.commodityName ?? card.subject.replace(/^on /, ""));
   return (
-    <article className={`indicator-card trend-indicator-card impact-${card.impact}${maximized ? " indicator-card-maximized" : ""}`}>
+    <article id={card.factorScore !== undefined ? `score-input-${card.id}` : undefined} className={`indicator-card trend-indicator-card impact-${card.impact}${maximized ? " indicator-card-maximized" : ""}`}>
       <div className="indicator-card-top">
         <h3>{card.name}</h3>
         {card.chart && <button type="button" className="indicator-card-maximize"
@@ -99,7 +99,7 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
         <p>{card.explanation}</p>
         <p>{relationship}</p>
       </section>}
-      {card.dataHealth && <IndicatorDataHealth health={card.dataHealth} locale={locale} exclusionReason={card.group !== "context" ? card.scoreExclusion : undefined} />}
+      {card.dataHealth && <IndicatorDataHealth health={card.dataHealth} locale={locale} exclusionReason={card.scoreExclusion} />}
       <PriceRelationship commodityName={card.commodityName} indicatorName={card.name} indicatorId={card.id} correlation={card.priceCorrelation}
         evidence={card.priceRelationshipEvidence} locale={locale} />
       {card.provenance && <p className="indicator-source">{card.provenance}</p>}

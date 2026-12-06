@@ -57,7 +57,7 @@ export default async function MetalModelPage({ params }: Props) {
   }
 
   return <section className="metal-model-page content-width">
-    <Link className="back-link" href={`/tag/${commodity}`}>{t.back}</Link>
+    <Link className="back-link" href={`/${commodity}`}>{t.back}</Link>
     <h1>{config.name[locale]} · {t.title}</h1>
     <p>{t.intro}</p>
     {content}

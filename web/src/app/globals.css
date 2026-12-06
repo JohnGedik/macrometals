@@ -727,6 +727,18 @@ textarea:focus-visible {
   padding-top: 36px;
   border-top: 1px solid var(--line);
 }
+.release-calendar { margin-top: 46px; padding-top: 36px; border-top: 1px solid var(--line); }
+.release-calendar-note { margin: 0 0 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.release-calendar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.release-calendar-card { min-width: 0; padding: 20px; border: 1px solid var(--line); background: var(--paper); }
+.release-calendar-card h3 { margin: 0; font-size: 16px; }
+.release-calendar-card p, .release-calendar-card li, .release-calendar-card a { font-size: 12px; line-height: 1.5; }
+.release-calendar-card a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.release-calendar-card .release-calendar-label { margin: 17px 0 6px; color: var(--muted); font-weight: 700; }
+.release-calendar-dates { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0 0 6px; list-style: none; font-weight: 700; }
+.release-calendar-observations { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.release-calendar-observations li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.release-calendar-observations li > span:not(:first-child) { color: var(--muted); }
 
 .home-dashboard-sections {
   display: grid;
@@ -1437,10 +1449,8 @@ textarea:focus-visible {
 .macro-model-personal a { display: inline-block; margin-top: 6px; color: var(--yellow); font-weight: 700; text-decoration: underline; }
 
 .model-performance { margin-top: auto; padding-top: 14px; border-top: 1px solid #53675b; }
-.model-performance-heading { min-height: 37px; }
 .model-performance-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; min-width: 0; }
 .model-performance-heading h4 { margin: 0; color: var(--paper-light); font-size: 12px; }
-.model-performance-heading p { margin: 4px 0 0 !important; color: #aeb9b1 !important; font-size: 9px !important; }
 .model-performance-title-row a { margin: 0; color: var(--yellow); font-size: 10px; font-weight: 700; text-decoration: underline; }
 .model-performance-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .model-performance-horizon { min-width: 0; padding: 9px 8px; border: 1px solid #53675b; background: rgb(255 255 255 / 3%); }
@@ -1509,6 +1519,13 @@ textarea:focus-visible {
 .gold-macro-score-total > strong.macro-score-withheld { max-width: 100%; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
 .macro-score-policy { margin-top: 9px; color: #d3dbd4; font-size: 10px; line-height: 1.6; }
 .macro-score-policy p { margin: 5px 0 0; }
+.score-excluded-inputs { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; }
+.score-excluded-inputs h4 { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.score-excluded-inputs p { margin: 6px 0 0; color: var(--muted); }
+.score-excluded-inputs ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-soft); }
+.score-excluded-inputs li { margin-top: 4px; overflow-wrap: anywhere; }
+.score-excluded-inputs a { color: var(--forest); text-decoration: underline; text-underline-offset: 2px; }
+.indicator-card[id^="score-input-"] { scroll-margin-top: 20px; }
 .macro-coverage-info { display: inline-flex; flex: 0 0 24px; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: inherit; cursor: help; }
 .macro-coverage-tooltip { position: absolute; z-index: 30; top: 100%; left: 0; width: min(360px, calc(100vw - 80px)); padding: 10px; border: 1px solid #617468; background: var(--forest); color: var(--paper-light); font-size: 11px; line-height: 1.5; visibility: hidden; opacity: 0; pointer-events: none; box-shadow: 0 3px 12px rgb(28 41 36 / 16%); }
 .macro-score-coverage:hover .macro-coverage-tooltip, .macro-score-coverage:focus-within .macro-coverage-tooltip { visibility: visible; opacity: 1; }
@@ -4147,10 +4164,6 @@ textarea:focus-visible {
   .header-top-actions {
     justify-content: center;
     gap: 8px;
-  }
-
-  .header-top-actions > span {
-    display: none;
   }
 
   .header-main {
