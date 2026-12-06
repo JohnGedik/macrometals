@@ -1970,6 +1970,14 @@ textarea:focus-visible {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
+  transition: color 150ms ease, gap 150ms ease;
+}
+
+.indicator-explainer-link:hover,
+.indicator-explainer-link:focus-visible {
+  gap: 8px;
+  color: var(--accent);
+  outline-offset: 3px;
 }
 
 .stress-meter {

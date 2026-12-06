@@ -1401,8 +1401,8 @@ export const messages = {
 
 export function getTagLabel(tag: string, locale: Locale) {
   const labels = {
-    en: { Gold: "Gold", Silver: "Silver", Copper: "Copper", Oil: "Oil", Inflation: "Inflation", Debt: "Debt", Dollar: "Dollar", Geopolitics: "Geopolitics" },
-    tr: { Gold: "Altın", Silver: "Gümüş", Copper: "Bakır", Oil: "Petrol", Inflation: "Enflasyon", Debt: "Borç", Dollar: "Dolar", Geopolitics: "Jeopolitik" },
+    en: { Gold: "Gold", Silver: "Silver", Copper: "Copper", Oil: "Oil", Inflation: "Inflation", Debt: "Debt", Dollar: "Dollar", Geopolitics: "Geopolitics", Macro: "Macro", "Central Banks": "Central Banks", Seasonality: "Seasonality", Industry: "Industry" },
+    tr: { Gold: "Altın", Silver: "Gümüş", Copper: "Bakır", Oil: "Petrol", Inflation: "Enflasyon", Debt: "Borç", Dollar: "Dolar", Geopolitics: "Jeopolitik", Macro: "Makro", "Central Banks": "Merkez Bankaları", Seasonality: "Mevsimsellik", Industry: "Sanayi" },
   };
   return labels[locale][tag as keyof typeof labels.en] ?? tag;
 }

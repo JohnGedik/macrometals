@@ -1,5 +1,5 @@
 ---
-id: 22222222-2222-4222-8222-222222222222
+id: 99999999-9999-4999-8999-999999999999
 slug: real-interest-rates-and-gold
 title: "Reel Faizler ve Altın Fiyatları: Altının En Güçlü Belirleyicilerinden Birini Anlamak"
 summary: Enflasyondan arındırılmış faiz oranlarının altın piyasasını uzun vadede şekillendiren en önemli güçlerden biri olmasının nedenleri.

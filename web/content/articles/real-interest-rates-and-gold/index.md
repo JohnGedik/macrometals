@@ -1,5 +1,5 @@
 ---
-id: 22222222-2222-4222-8222-222222222222
+id: 99999999-9999-4999-8999-999999999999
 slug: real-interest-rates-and-gold
 title: "Real Interest Rates and Gold Prices: Understanding One of Gold's Most Powerful Drivers"
 summary: Why inflation-adjusted interest rates are one of the most important long-term forces shaping the gold market.
