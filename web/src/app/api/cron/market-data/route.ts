@@ -4,7 +4,7 @@ import { withMarketDataRefresh } from "@/lib/market-data-store";
 import { getUsDebtSnapshot } from "@/lib/us-debt";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 const commodities = ["gold", "silver", "copper", "oil"] as const;
 

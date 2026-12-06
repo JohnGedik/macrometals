@@ -1,7 +1,7 @@
 import { refreshCommodityMarketData } from "@/lib/commodity-data-refresh";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 export async function GET(request: Request, { params }: { params: Promise<{ commodity: string }> }) {
   const secret = process.env.CRON_SECRET;
