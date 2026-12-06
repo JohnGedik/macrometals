@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ArticleCard } from "@/components/article-card";
 import { HomeMarketComparison } from "@/components/home-market-comparison";
 import { HomeGeopolitics } from "@/components/home-geopolitics";
-import { HomeMacroScores } from "@/components/home-macro-scores";
+import { HomeMarketOverview } from "@/components/home-market-overview";
 import { MacroDataLoading } from "@/components/macro-data-loading";
 import { CommodityQuiz } from "@/components/commodity-quiz";
 import { loadCommodityQuizLeaderboard } from "@/lib/commodity-quiz-leaderboard";
@@ -41,8 +41,8 @@ export default async function HomePage() {
     <>
       <div className="market-note"><span>{t.strapline}</span></div>
       <div className="home-dashboard-sections">
-        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingScores} />}>
-          <HomeMacroScores locale={locale} />
+        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketOverview} />}>
+          <HomeMarketOverview locale={locale} />
         </Suspense>
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketComparison} />}>
           <HomeMarketComparison locale={locale} />

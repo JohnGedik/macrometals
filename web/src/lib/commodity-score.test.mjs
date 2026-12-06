@@ -44,7 +44,7 @@ const {
   predictionIsCorrect,
 } = await import("./model-performance-rules.ts");
 const { commodityConfigurations, getCommodityConfiguration } = await import("./commodity-config.ts");
-const { getMacroIndicators, getCommodityHeaderData, loadCommodityContext, loadCommodityIndicators, presentCommodityModel } = await import("./indicators.ts");
+const { getMacroIndicators, getCommodityHeaderData, getCommodityMarketMove, getMarketComparisonSeries, loadCommodityContext, loadCommodityIndicators, presentCommodityModel } = await import("./indicators.ts");
 const { countActiveIndicators, generateMacroSummary } = await import("./macro-summary.ts");
 const { commoditySourceRightsKey, hydrateCommodityObservations } = await import("./commodity-data.ts");
 const { availableObservation, parseFredObservations, fredSeriesDefinitions, monthlyPeriodIsRecent, annualPeriodIsRecent, periodComparison } = await import("./observation-data.ts");
@@ -2518,15 +2518,58 @@ test("header daily return uses the latest completed exchange-session close", asy
   try {
     const priorSession = await getCommodityHeaderData(config);
     assert.ok(Math.abs(priorSession.dailyChange - (110 - 105) / 105 * 100) < 1e-10);
+    const priorMove = await getCommodityMarketMove(config);
+    assert.equal(priorMove.price, priorSession.price);
+    assert.equal(priorMove.dailyChange, priorSession.dailyChange);
+    assert.equal(priorMove.observedAt, quoteTime);
     timestamps = [sessionTime("2026-11-10"), sessionTime("2026-11-11")];
     const inSession = await getCommodityHeaderData(config);
     assert.equal(inSession.dailyChange, 10);
+    assert.equal((await getCommodityMarketMove(config)).dailyChange, 10);
     timestamps = [sessionTime("2026-11-10"), sessionTime("2026-11-11")];
     globalThis.fetch = async () => Response.json({ chart: { result: [{
       meta: { regularMarketPrice: 110, regularMarketTime: quoteTime }, timestamp: timestamps,
       indicators: { quote: [{ close: [100, 105], high: [102, 107], low: [98, 103] }] },
     }] } });
     assert.equal((await getCommodityHeaderData(config)).dailyChange, null);
+    assert.equal((await getCommodityMarketMove(config)).dailyChange, null);
+    globalThis.fetch = async () => Response.json({ chart: { result: [{
+      meta: { regularMarketTime: quoteTime, exchangeTimezoneName: "America/New_York" }, timestamp: timestamps,
+      indicators: { quote: [{ close: [100, 105] }] },
+    }] } });
+    const closeMove = await getCommodityMarketMove(config);
+    assert.equal(closeMove.price, 105);
+    assert.equal(closeMove.dailyChange, 5);
+    assert.equal(closeMove.observedAt, timestamps.at(-1));
+    globalThis.fetch = async () => Response.json({ chart: { result: [{
+      meta: { regularMarketPrice: 110, exchangeTimezoneName: "America/New_York" }, timestamp: timestamps,
+      indicators: { quote: [{ close: [100, 105] }] },
+    }] } });
+    const undatedMove = await getCommodityMarketMove(config);
+    assert.equal(undatedMove.dailyChange, null);
+    assert.equal(undatedMove.observedAt, null);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("homepage quote and comparison share an in-flight market series", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+  const quoteTime = Date.parse("2026-11-11T15:00:00Z") / 1000;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return Response.json({ chart: { result: [{
+      meta: { regularMarketPrice: 110, regularMarketTime: quoteTime, exchangeTimezoneName: "America/New_York" },
+      timestamp: [quoteTime - 86400, quoteTime],
+      indicators: { quote: [{ close: [100, 105] }] },
+    }] } });
+  };
+  try {
+    const config = commodityConfigurations.gold;
+    const [move, series] = await Promise.all([getCommodityMarketMove(config), getMarketComparisonSeries(config.market.symbol)]);
+    assert.equal(fetchCount, 1);
+    assert.equal(move.price, 110);
+    assert.equal(series.current, move.price);
+    assert.equal(move.dailyChange, 10);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -2541,8 +2584,10 @@ test("Yahoo and FRED public feeds fail closed until source-specific reuse permis
     const config = { ...commodityConfigurations.gold, contextProvider: undefined };
     const dashboard = await getMacroIndicators(config, "en");
     const header = await getCommodityHeaderData(config);
+    const move = await getCommodityMarketMove(config);
     assert.equal(fetchCount, 0);
     assert.equal(header.price, null);
+    assert.deepEqual(move, { price: null, dailyChange: null, observedAt: null });
     assert.equal(header.rights[0].status, "review-required");
     assert.equal(dashboard.cards.find((card) => card.id === "dxy").value, "—");
     assert.equal(dashboard.cards.find((card) => card.id === "dxy").dataHealth.rights[0].status, "review-required");

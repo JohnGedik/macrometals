@@ -143,6 +143,11 @@ function previousCloseForQuote(series: Series) {
   return null;
 }
 
+function quoteDailyChange(series: Series) {
+  const previousClose = previousCloseForQuote(series);
+  return previousClose !== null && previousClose !== 0 ? ((series.current - previousClose) / previousClose) * 100 : null;
+}
+
 async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", reportErrors = false): Promise<Series | null> {
   const key = `${refreshingMarketData() ? "refresh" : "request"}:${symbol}:${interval}:${range}`;
   const existing = marketSeriesPending.get(key);
@@ -296,6 +301,17 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
   export async function getMarketComparisonSeries(symbol: string): Promise<Series | null> {
     return getMarketSeries(symbol, "1d", "10y", true);
   }
+
+export async function getCommodityMarketMove(config: CommodityConfiguration) {
+  const series = await getMarketComparisonSeries(config.market.symbol);
+  const dailyChange = series ? quoteDailyChange(series) : null;
+  const observedAt = series?.hasLiveQuote ? series.currentTime ?? null : series?.points.at(-1)?.time ?? null;
+  return {
+    price: series && Number.isFinite(series.current) ? series.current : null,
+    dailyChange: dailyChange !== null && Number.isFinite(dailyChange) ? dailyChange : null,
+    observedAt: observedAt !== null && Number.isFinite(new Date(observedAt * 1000).getTime()) ? observedAt : null,
+  };
+}
 
 async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Promise<Series | null> {
   const key = `${refreshingMarketData() ? "refresh" : "request"}:${seriesId}`;
@@ -1444,8 +1460,7 @@ export async function getCommodityHeaderData(
   if (!series) return { price: null, chinaPremium, dailyChange: null, oneYearReturn: null, high52Week: null, low52Week: null, observedAt: null, unit: spec.unit, points: [], history: [], rights };
 
   const last = series.points.at(-1);
-  const previousClose = previousCloseForQuote(series);
-  const dailyChange = previousClose !== null && previousClose !== 0 ? ((series.current - previousClose) / previousClose) * 100 : null;
+  const dailyChange = quoteDailyChange(series);
   const oneYearStart = (series.currentTime ?? last?.time ?? 0) - 365 * 86400;
   const yearPoints = series.points.filter((point) => point.time >= oneYearStart);
   const yearFirst = yearPoints[0];

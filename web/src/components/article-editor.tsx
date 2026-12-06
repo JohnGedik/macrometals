@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import MDEditor from "@uiw/react-md-editor";
 import "@uiw/react-md-editor/markdown-editor.css";
 import "@uiw/react-markdown-preview/markdown.css";
-import { saveArticleAction, deleteArticleAction, translateArticleAction } from "@/app/write/actions";
+import { saveArticleAction, deleteArticleAction } from "@/app/write/actions";
 import { messages, type Locale } from "@/lib/i18n";
 
 const categorySlugs = ["gold", "silver", "oil", "copper", "macro", "inflation", "debt", "dollar", "central-banks", "geopolitics"];
@@ -53,45 +53,14 @@ export function ArticleEditor({
     },
   });
   const [submitError, setSubmitError] = useState<"invalid" | "save" | "auth" | "profile" | "limit" | null>(null);
-  const [translationError, setTranslationError] = useState<"invalid" | "translation" | "auth" | null>(null);
   const [pending, setPending] = useState(false);
-  const [translating, setTranslating] = useState<Locale | null>(null);
   const categories = t.categories as readonly string[];
-
-  async function translate(sourceLanguage: Locale) {
-    if (pending || translating) return;
-    const source = translations[sourceLanguage];
-    if (!source.title.trim() || !source.summary.trim() || !source.content.trim()) {
-      setTranslationError("invalid");
-      return;
-    }
-    const targetLanguage: Locale = sourceLanguage === "en" ? "tr" : "en";
-    const target = translations[targetLanguage];
-    if ((target.title || target.summary || target.content)
-      && !window.confirm(t.replaceTranslation)) return;
-
-    setTranslating(sourceLanguage);
-    setTranslationError(null);
-    try {
-      const result = await translateArticleAction(sourceLanguage, source);
-      if (result.error) {
-        setTranslationError(result.error);
-        return;
-      }
-      setTranslations((current) => ({ ...current, [result.targetLanguage]: result.translation }));
-    } catch (error) {
-      console.error("Article translation failed", error);
-      setTranslationError("translation");
-    } finally {
-      setTranslating(null);
-    }
-  }
 
   async function submitArticle(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     if (!(submitter instanceof HTMLButtonElement) || submitter.name !== "intent") return;
     event.preventDefault();
-    if (pending || translating) return;
+    if (pending) return;
     const formData = new FormData(event.currentTarget, submitter);
     setPending(true);
     setSubmitError(null);
@@ -118,12 +87,6 @@ export function ArticleEditor({
           {(["en", "tr"] as const).map((language) => <fieldset className="article-language-version" key={language}>
             <legend>{language === "en" ? t.englishVersion : t.turkishVersion}</legend>
             {language === "tr" && <p className="muted-copy">{t.translationOptional}</p>}
-            <div className="article-translation-actions">
-              <button className="button-secondary" type="button" onClick={() => translate(language)} disabled={pending || translating !== null}>
-                {translating === language ? t.translating : language === "en" ? t.translateToTurkish : t.translateToEnglish}
-              </button>
-              <span className="muted-copy">{t.translationReview}</span>
-            </div>
             <input type="hidden" name={`content_markdown_${language}`} value={translations[language].content} />
             <label htmlFor={`article-title-${language}`}>{t.articleTitle}</label>
             <input id={`article-title-${language}`} name={`title_${language}`} value={translations[language].title} onChange={(event) => setTranslations((current) => ({ ...current, [language]: { ...current[language], title: event.target.value } }))} maxLength={140} required={language === "en"} />
@@ -135,10 +98,6 @@ export function ArticleEditor({
             </div>
           </fieldset>)}
         </div>
-        {translationError && <p className="form-alert error" role="alert">
-          {translationError === "invalid" ? t.translationInvalid : translationError === "auth" ? t.signInAgain : t.translationFailed}
-          {translationError === "auth" && <> <a href="/login" target="_blank" rel="noopener noreferrer">{t.signInLink}</a></>}
-        </p>}
         <div className="community-editor-fields">
           <div><label htmlFor="article-category">{t.category}</label><select id="article-category" name="category" defaultValue={values.category ?? "macro"}>{categories.map((category, index) => <option key={categorySlugs[index]} value={categorySlugs[index]}>{category}</option>)}</select></div>
         </div>
@@ -151,10 +110,10 @@ export function ArticleEditor({
           {submitError === "auth" && <> <a href="/login" target="_blank" rel="noopener noreferrer">{t.signInLink}</a></>}
         </p>}
         <div className="community-editor-actions">
-          {values.id && <button className="button-secondary" type="submit" formAction={deleteArticleAction} formNoValidate disabled={pending || translating !== null}>{t.delete}</button>}
+          {values.id && <button className="button-secondary" type="submit" formAction={deleteArticleAction} formNoValidate disabled={pending}>{t.delete}</button>}
           <span />
-          <button className="button-secondary" type="submit" name="intent" value="draft" disabled={pending || translating !== null}>{pending ? t.saving : t.saveDraft}</button>
-          <button className="button-primary" type="submit" name="intent" value="publish" disabled={pending || translating !== null}>{values.published ? t.saveArticle : t.publish} <span>→</span></button>
+          <button className="button-secondary" type="submit" name="intent" value="draft" disabled={pending}>{pending ? t.saving : t.saveDraft}</button>
+          <button className="button-primary" type="submit" name="intent" value="publish" disabled={pending}>{values.published ? t.saveArticle : t.publish} <span>→</span></button>
         </div>
       </form>
     </div>
