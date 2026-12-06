@@ -16,7 +16,8 @@ test("model snapshots are shared across locales, isolated by commodity and permi
   globalThis.__incrementalCache = {
     async generateSimpleCacheKey(key) { return key; },
     async get(key, options) {
-      assert.equal(options.revalidate, 900);
+      assert.ok(options.revalidate === false || options.revalidate === 4294967294);
+      assert.deepEqual(options.tags, ["market-data"]);
       const value = entries.get(key);
       return value ? { value, isStale: stale } : null;
     },

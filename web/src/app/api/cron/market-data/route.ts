@@ -2,13 +2,14 @@ import { refreshCommodityMarketData } from "@/lib/commodity-data-refresh";
 import { getMarketComparisonSeries } from "@/lib/indicators";
 import { withMarketDataRefresh } from "@/lib/market-data-store";
 import { getUsDebtSnapshot } from "@/lib/us-debt";
+import { revalidateTag } from "next/cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const commodities = ["gold", "silver", "copper", "oil"] as const;
 
-export async function GET(request: Request) {
+async function refresh(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return Response.json({ error: "Cron authentication is not configured" }, {
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
   if (failed.length) {
     console.error("Commodity market data refresh partially failed", completed);
   }
+  revalidateTag("market-data", { expire: 0 });
   return Response.json({
     status: failed.length ? "partial" : "completed",
     results: completed,
@@ -52,3 +54,6 @@ export async function GET(request: Request) {
     headers: { "Cache-Control": "no-store" },
   });
 }
+
+export const GET = refresh;
+export const POST = refresh;

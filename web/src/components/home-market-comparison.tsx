@@ -35,7 +35,7 @@ const getCachedMarketComparison = unstable_cache(
     return { points, observedAt: points.at(-1)?.time ?? null };
   },
   ["home-market-comparison-v3"],
-  { revalidate: 900 },
+  { tags: ["market-data"], revalidate: false },
 );
 
 export async function HomeMarketComparison({ locale }: { locale: Locale }) {

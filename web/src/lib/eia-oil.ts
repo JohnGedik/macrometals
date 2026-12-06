@@ -2,7 +2,7 @@ import "server-only";
 import * as XLSX from "@e965/xlsx";
 import { parseEiaSpareCapacity, parseSteoOil, spareCapacityUrl, steoOilUrl, type EiaOilFeeds } from "@/lib/eia-oil-parser";
 import type { Observation } from "@/lib/commodity-score";
-import { captureMarketSeries, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+import { captureMarketSeriesInBackground, marketDataStoreConfigured, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 let cache: { expiresAt: number; feeds: Partial<EiaOilFeeds> } | null = null;
 let pending: { mode: "refresh" | "request"; promise: Promise<Partial<EiaOilFeeds>> } | null = null;
@@ -44,7 +44,7 @@ async function load(): Promise<Partial<EiaOilFeeds>> {
       console.error("EIA spare capacity data is invalid", error instanceof Error ? error.message : "Unknown error");
     }
   } else console.error("EIA spare capacity download failed", spare.reason instanceof Error ? spare.reason.message : "Unknown error");
-  await Promise.all(Object.entries(feeds).map(([id, points]) => captureMarketSeries(`eia:${id}`, {
+  await Promise.all(Object.entries(feeds).map(([id, points]) => captureMarketSeriesInBackground(`eia:${id}`, {
     provider: "U.S. Energy Information Administration",
     frequency: id === "eia-oil-spare-capacity" ? "annual" : "monthly",
     unit: id === "eia-oil-spare-capacity" ? "million barrels/day" : "million barrels",
@@ -62,9 +62,10 @@ export async function getEiaOilFeeds(): Promise<Partial<EiaOilFeeds>> {
       return value ? [id, value.state.points] as const : null;
     }));
     const available = stored.filter((entry) => entry !== null);
-    if (available.length) return Object.fromEntries(available);
+    if (available.length === ids.length) return Object.fromEntries(available);
   }
-  if (!refreshingMarketData() && cache && cache.expiresAt > Date.now()) return cache.feeds;
+  if (!refreshingMarketData() && cache
+      && (marketDataStoreConfigured() || cache.expiresAt > Date.now())) return cache.feeds;
   const mode = refreshingMarketData() ? "refresh" : "request";
   if (pending?.mode === mode) return pending.promise;
   const promise = load().finally(() => {

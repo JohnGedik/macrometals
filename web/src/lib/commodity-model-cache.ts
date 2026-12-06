@@ -13,7 +13,7 @@ const compress = promisify(gzip);
 const decompress = promisify(gunzip);
 
 const getCachedSnapshot = unstable_cache(
-  async ({ commodity }: { commodity: string; rightsKey: string; month: string; deployment: string; copperFeedVersion?: number }) => {
+  async ({ commodity }: { commodity: string; rightsKey: string; month: string; deployment: string; marketFeedVersion: number }) => {
     const config = getCommodityConfiguration(commodity);
     if (!config) throw new Error(`Missing commodity configuration: ${commodity}`);
     const model = await loadCommodityModel(config, "en");
@@ -22,7 +22,7 @@ const getCachedSnapshot = unstable_cache(
     return { snapshot: snapshot.toString("base64"), calculatedAt: Date.now() };
   },
   ["commodity-model-snapshot-v1"],
-  { revalidate: 900 },
+  { tags: ["market-data"], revalidate: false },
 );
 
 const pendingSnapshots = new Map<string, ReturnType<typeof getCachedSnapshot>>();
@@ -48,7 +48,7 @@ export async function getCachedCommodityModel(commodity: string, locale: Locale)
     rightsKey: commoditySourceRightsKey(config),
     month: new Date().toISOString().slice(0, 7),
     deployment: process.env.VERCEL_GIT_COMMIT_SHA ?? "local",
-    ...(commodity === "copper" ? { copperFeedVersion: 3 } : {}),
+    marketFeedVersion: 5,
   });
   const snapshot = await decompress(Buffer.from(cached.snapshot, "base64"));
   const resolvedConfig = JSON.parse(snapshot.toString("utf8")) as CommodityConfiguration;

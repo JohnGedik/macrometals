@@ -1,9 +1,12 @@
 import { refreshCommodityMarketData } from "@/lib/commodity-data-refresh";
+import { revalidateTag } from "next/cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(request: Request, { params }: { params: Promise<{ commodity: string }> }) {
+type RouteContext = { params: Promise<{ commodity: string }> };
+
+async function refresh(request: Request, { params }: RouteContext) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return Response.json({ error: "Cron authentication is not configured" }, {
@@ -26,12 +29,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ comm
   const startedAt = Date.now();
   try {
     await refreshCommodityMarketData(commodity);
+    revalidateTag("market-data", { expire: 0 });
     return Response.json({
       status: "completed",
       commodity,
       durationMs: Date.now() - startedAt,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    revalidateTag("market-data", { expire: 0 });
     console.error("Commodity market data refresh failed", {
       commodity,
       error: error instanceof Error ? error.message : "Unknown error",
@@ -41,3 +46,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ comm
     });
   }
 }
+
+export const GET = refresh;
+export const POST = refresh;

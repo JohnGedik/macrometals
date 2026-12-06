@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calculateInventory, getOilInventory } from "./oil-inventory.ts";
+import { registerHooks } from "node:module";
+
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "server-only") return nextResolve(new URL("./server-only.stub.mjs", import.meta.url).href, context);
+    if (specifier.startsWith("@/")) return nextResolve(new URL(`${specifier.slice(2)}.ts`, new URL("../", import.meta.url)).href, context);
+    return nextResolve(specifier, context);
+  },
+});
+const { calculateInventory, getOilInventory } = await import("./oil-inventory.ts");
+hooks.deregister();
 
 test("compares weekly changes with the closest week in each previous year", () => {
   const points = [
@@ -26,12 +36,28 @@ test("does not invent a seasonal average or bridge missing weeks", () => {
   assert.equal(calculateInventory([{ date: "2026-01-02", value: 1000 }, { date: "2026-01-16", value: 2000 }]), null);
 });
 
-test("returns unavailable when no EIA key is configured", async () => {
+test("uses EIA's public demo key when no project key is configured", async () => {
+  const originalFetch = globalThis.fetch;
   const key = process.env.EIA_API_KEY;
   delete process.env.EIA_API_KEY;
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    assert.equal(url.searchParams.get("api_key"), "DEMO_KEY");
+    return Response.json({
+      response: {
+        data: [
+          { period: "2026-01-09", value: "102000" },
+          { period: "2026-01-02", value: "101000" },
+        ],
+      },
+    });
+  };
   try {
-    assert.equal(await getOilInventory(), null);
+    const result = await getOilInventory();
+    assert.equal(result.date, "2026-01-09");
+    assert.equal(result.change, 1);
   } finally {
+    globalThis.fetch = originalFetch;
     if (key !== undefined) process.env.EIA_API_KEY = key;
   }
 });

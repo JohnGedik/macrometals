@@ -69,7 +69,7 @@ test("JODI proxy requires permission, freshness and a matched year for scoring a
   }
 });
 
-test("JODI retrieval is permission-gated, deduplicated and retains a successful feed for at most six hours", async () => {
+test("JODI retrieval is permission-gated, deduplicated and has a bounded development fallback cache", async () => {
   const originalNow = Date.now;
   const originalFetch = globalThis.fetch;
   const originalError = console.error;

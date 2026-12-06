@@ -331,7 +331,7 @@ test("registered public commodities approve only explicitly cleared factors", ()
     assert.deepEqual(result.policy.approvedIndicators, config.commodity === "gold"
       ? ["gold-seasonality", "real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2", "geopolitical-risk", "cot-positioning"]
       : config.commodity === "silver" ? ["industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"]
-      : config.commodity === "copper" ? ["industrial-demand", "china-pmi", "mine-supply", "dxy", "real-rates", "cot-positioning"]
+      : config.commodity === "copper" ? ["industrial-demand", "china-pmi", "exchange-inventories", "mine-supply", "dxy", "real-rates", "cot-positioning"]
       : ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "dxy", "geopolitical-risk", "cot-positioning"]);
     assert.equal(result.score, null);
     assert.equal(result.coverage, config.commodity === "gold" ? 5 : 0);
@@ -847,7 +847,7 @@ test("public dashboards hide samples with undocumented origins while excluding t
     assert.deepEqual(dashboard.summary.dataMix, config.commodity === "gold"
       ? { sourcedWeight: 5, sampleWeight: 0, excludedWeight: 95 }
       : { sourcedWeight: 0, sampleWeight: 0, excludedWeight: 100 });
-    assert.equal(dashboard.summary.release.approvedCount, config.commodity === "gold" ? 9 : config.commodity === "silver" ? 8 : config.commodity === "copper" ? 5 : 7);
+    assert.equal(dashboard.summary.release.approvedCount, config.commodity === "gold" ? 9 : config.commodity === "silver" ? 8 : config.commodity === "copper" ? 7 : 7);
     assert.equal(dashboard.summary.release.referenceSampleWeight, config.commodity === "gold" ? 95 : 100);
     const seasonality = dashboard.cards.find((card) => card.id === "gold-seasonality");
     const unverifiedSamples = dashboard.cards.filter((card) => card.id !== "gold-seasonality");
@@ -2130,7 +2130,9 @@ test("price relationships are computed from aligned historical changes", () => {
   assert.ok(computed.correlation > 0.99);
   assert.equal(computed.start, indicators[0].time);
   assert.equal(computed.end, indicators.at(-1).time);
-  assert.equal(calculatePriceRelationship(indicators.slice(0, 4), alignedPrices, "difference"), null);
+  const annual = calculatePriceRelationship(indicators.slice(0, 4), alignedPrices, "difference");
+  assert.ok(annual, "four annual observations yield three usable changes");
+  assert.equal(annual.observations, 3);
 });
 
 test("weekly gold ETF estimate scales the latest official anchor by GLD performance", () => {
@@ -2325,7 +2327,7 @@ World Refined Copper Usage 2/ 25,857 26,633 27,416 28,159 18,960`;
 
   const config = hydrateCommodityObservations(commodityConfigurations.copper, { ...copper, "china-pmi": pmi }, checkedAt);
   const dashboard = presentCommodityModel(config, "en");
-  assert.equal(dashboard.summary.coverage, 55);
+  assert.equal(dashboard.summary.coverage, 60);
   for (const [id, value] of [["industrial-demand", "28.2 Mt"], ["mine-supply", "23.2 Mt"], ["china-pmi", "49.3"]]) {
     const card = dashboard.cards.find((item) => item.id === id);
     assert.equal(card.value, value);

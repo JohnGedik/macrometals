@@ -11,7 +11,7 @@ export type PriceRelationshipEvidence = {
 };
 
 function pearsonCorrelation(pairs: readonly { indicator: number; price: number }[]) {
-  if (pairs.length < 4) return null;
+  if (pairs.length < 3) return null;
   const indicatorMean = pairs.reduce((sum, pair) => sum + pair.indicator, 0) / pairs.length;
   const priceMean = pairs.reduce((sum, pair) => sum + pair.price, 0) / pairs.length;
   let covariance = 0;
@@ -40,7 +40,7 @@ export function calculatePriceRelationship(
     Number.isFinite(point.time) && Number.isFinite(point.value)).sort((first, second) => first.time - second.time);
   const sortedPrices = [...pricePoints].filter((point) =>
     Number.isFinite(point.time) && Number.isFinite(point.value) && point.value > 0).sort((first, second) => first.time - second.time);
-  if (sortedIndicators.length < 5 || sortedPrices.length < 5) return null;
+  if (sortedIndicators.length < 4 || sortedPrices.length < 4) return null;
 
   const medianStep = sortedIndicators.slice(1).reduce((sum, point, index) =>
     sum + point.time - sortedIndicators[index].time, 0) / (sortedIndicators.length - 1);
@@ -64,6 +64,8 @@ export function calculatePriceRelationship(
       : (point.indicator - previous.indicator) / Math.abs(previous.indicator) * 100;
     return Number.isFinite(price) && Number.isFinite(indicator) ? [{ indicator, price }] : [];
   });
+  const minimumChanges = sortedIndicators.length === 4 ? 3 : 4;
+  if (changes.length < minimumChanges) return null;
   const correlation = pearsonCorrelation(changes);
   if (correlation === null) return null;
   return {

@@ -75,7 +75,7 @@ export function CommodityHeader({
   const formatPrice = (value: number | null) => value === null ? "—" : `$${priceFormat.format(value)} / ${data.unit}`;
   const formatPremium = (value: number | null) => value === null
     ? "—"
-    : `${value > 0 ? "+" : value < 0 ? "−" : ""}$${priceFormat.format(Math.abs(value))} / troy oz`;
+    : `${value > 0 ? "+" : value < 0 ? "−" : ""}$${priceFormat.format(Math.abs(value))} / oz`;
   const formatPercent = (value: number | null) => value === null ? "—" : `${percentFormat.format(value)}%`;
   const observed = data.observedAt === null ? "—" : dateFormat.format(new Date(data.observedAt * 1000));
 

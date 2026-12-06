@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
 
-test("copper providers refresh independently and retain successful data only within the permitted window", async () => {
+test("copper providers refresh independently and retain development cache data for its fallback window", async () => {
   const originalNow = Date.now;
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
@@ -66,11 +66,12 @@ test("copper providers refresh independently and retain successful data only wit
     assert.equal(first["copper-industrial-demand"].at(-1).value, 28.159);
     assert.equal(first["copper-mine-supply"].at(-1).value, 23.18);
     assert.equal(first["china-pmi"], undefined);
-    assert.deepEqual(first["exchange-inventories"].map((point) => point.value), [1.5, 1.5, 1.5]);
+    assert.deepEqual(first["exchange-inventories"].map((point) => point.value),
+      Array.from({ length: 9 }, () => 1.5));
     assert.deepEqual(concurrent, first);
     assert.equal(state.icsgRequests, 1);
     assert.equal(state.nbsRequests, 2);
-    assert.equal(state.inventoryRequests, 3);
+    assert.equal(state.inventoryRequests, 9);
 
     state.failNbs = false;
     const recovered = await getCopperFeeds();
@@ -92,7 +93,7 @@ test("copper providers refresh independently and retain successful data only wit
     assert.equal(expired["copper-industrial-demand"], undefined);
     assert.equal(expired["copper-mine-supply"], undefined);
     assert.equal(expired["china-pmi"].at(-1).value, 49.3);
-    assert.ok(state.inventoryRequests > 3);
+    assert.ok(state.inventoryRequests > 9);
     state.failIcsg = false;
     assert.equal((await getCopperFeeds())["copper-mine-supply"].at(-1).value, 23.18);
   } finally {

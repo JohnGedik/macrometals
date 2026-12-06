@@ -1,5 +1,5 @@
 import type { Observation } from "@/lib/commodity-score";
-import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+import { captureMarketSeriesInBackground, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 const treasuryDebtUrl =
   "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=2";
@@ -30,7 +30,11 @@ export async function getUsDebtSnapshot(): Promise<UsDebtSnapshot | null> {
   }
   try {
     const response = await fetch(treasuryDebtUrl, {
-      next: { revalidate: 21_600 },
+      ...(refreshingMarketData() ? { cache: "no-store" as const } : { next: { tags: ["market-data"], revalidate: false } }),
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; MacroMetalsMonitor/1.0)",
+      },
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
@@ -70,7 +74,7 @@ export async function getUsDebtSnapshot(): Promise<UsDebtSnapshot | null> {
         value: record.amount,
       })),
     };
-    await captureMarketSeries(seriesId, {
+    await captureMarketSeriesInBackground(seriesId, {
       provider: "U.S. Treasury Fiscal Data",
       frequency: "daily",
       unit: "USD",

@@ -1,5 +1,5 @@
 import type { Observation } from "@/lib/commodity-score";
-import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+import { captureMarketSeriesInBackground, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 export type InventoryPoint = { date: string; value: number };
 
@@ -41,8 +41,7 @@ export async function getOilInventory() {
     const stored = await readStoredMarketSeries<NonNullable<ReturnType<typeof calculateInventory>> & { points: Observation[] }>(seriesId);
     if (stored) return stored.state;
   }
-  const key = process.env.EIA_API_KEY?.trim();
-  if (!key) return null;
+  const key = process.env.EIA_API_KEY?.trim() || "DEMO_KEY";
   const url = new URL("https://api.eia.gov/v2/petroleum/stoc/wstk/data/");
   url.searchParams.set("api_key", key);
   url.searchParams.set("frequency", "weekly");
@@ -54,7 +53,7 @@ export async function getOilInventory() {
   let failure: unknown;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      const response = await fetch(url, { next: { revalidate: 21600 }, signal: AbortSignal.timeout(10000) });
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error(`EIA inventory request failed: ${response.status}`);
       const payload = (await response.json()) as { response?: { data?: Array<{ period?: string; value?: string | number | null }> } };
       const points = (payload.response?.data ?? []).flatMap((row) => {
@@ -73,7 +72,7 @@ export async function getOilInventory() {
           value: point.value,
         })),
       };
-      await captureMarketSeries(seriesId, {
+      await captureMarketSeriesInBackground(seriesId, {
         provider: "U.S. Energy Information Administration",
         frequency: "weekly",
         unit: "thousand barrels",

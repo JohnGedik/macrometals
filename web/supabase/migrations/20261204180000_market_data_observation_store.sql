@@ -72,7 +72,11 @@ begin
       else excluded.state
     end,
     checksum = excluded.checksum,
-    refreshed_at = excluded.refreshed_at;
+    refreshed_at = case
+      when market_data_series.checksum = excluded.checksum
+        then market_data_series.refreshed_at
+      else excluded.refreshed_at
+    end;
 
   insert into public.market_data_observations (
     series_id, observed_at, value, payload, retrieved_at, updated_at

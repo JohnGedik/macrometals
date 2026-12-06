@@ -23,7 +23,7 @@ import { getJodiRefineryFeed } from "@/lib/jodi-refinery";
 import { calculatePriceRelationship, type PriceRelationshipEvidence } from "@/lib/price-relationship";
 import { estimateEtfHoldings, estimateGoldEtfHoldings } from "@/lib/gold-etf-estimate";
 import { chinaPremiumHealth, loadChinaPremium } from "@/lib/china-premiums";
-import { captureMarketSeries, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+import { captureMarketSeriesInBackground, marketDataStoreConfigured, MarketDataCaptureError, readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
 
 export type { CommodityKey } from "@/lib/commodity-config";
 
@@ -34,6 +34,8 @@ let gprSeriesCache: { expiresAt: number; series: Series } | null = null;
 const marketSeriesPending = new Map<string, Promise<Series | null>>();
 const fredSeriesPending = new Map<string, Promise<Series | null>>();
 const cftcSeriesPending = new Map<string, Promise<Series | null>>();
+const fredSeriesMemory = new Map<string, Series>();
+const cftcSeriesMemory = new Map<string, Series>();
 let gprPending: { mode: "refresh" | "request"; promise: Promise<Series | null> } | null = null;
 type Impact = "bullish" | "neutral" | "bearish" | "unavailable";
 type Trend = "up" | "down" | "flat" | "unavailable";
@@ -207,7 +209,7 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
         currentTime: finite(meta?.regularMarketTime) ? meta.regularMarketTime : undefined,
         exchangeTimezoneName: meta?.exchangeTimezoneName, shortName: meta?.shortName, hasLiveQuote, highs, lows } : null;
       if (series) {
-        await captureMarketSeries(seriesId, {
+        await captureMarketSeriesInBackground(seriesId, {
           provider: "Yahoo Finance",
           frequency: interval === "1d" ? "daily" : "weekly",
           unit: "market quote",
@@ -330,6 +332,8 @@ async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Pro
   if (!refreshingMarketData()) {
     const stored = await readStoredMarketSeries<Series>(storedSeriesId);
     if (stored) return stored.state;
+    const cached = fredSeriesMemory.get(seriesId);
+    if (cached) return cached;
   }
   const apiKey = process.env.FRED_API_KEY;
   if (!apiKey) {
@@ -339,7 +343,12 @@ async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Pro
     let rawCsv: string | null = null;
     if (apiKey) {
       const url = new URL("https://api.stlouisfed.org/fred/series/observations");
-      url.search = new URLSearchParams({ series_id: seriesId, api_key: apiKey, file_type: "json" }).toString();
+      url.search = new URLSearchParams({
+        series_id: seriesId,
+        api_key: apiKey,
+        file_type: "json",
+        observation_start: "2020-01-01",
+      }).toString();
       let failure: unknown;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
@@ -362,7 +371,7 @@ async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Pro
     }
     if (!rawCsv) {
       const url = new URL("https://fred.stlouisfed.org/graph/fredgraph.csv");
-      url.search = new URLSearchParams({ id: seriesId, cosd: "2015-01-01" }).toString();
+      url.search = new URLSearchParams({ id: seriesId, cosd: "2020-01-01" }).toString();
       let failure: unknown;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
@@ -391,7 +400,8 @@ async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Pro
       seriesId === "M2SL" ? getH6ReleaseEvidence(points.at(-1)!) : Promise.resolve(undefined),
     ]);
     const series = { current: points.at(-1)!.value, currentTime: points.at(-1)!.time, points, archive, release };
-    await captureMarketSeries(storedSeriesId, {
+    fredSeriesMemory.set(seriesId, series);
+    await captureMarketSeriesInBackground(storedSeriesId, {
       provider: "FRED",
       frequency: fredSeriesDefinitions[seriesId].frequency,
       unit: fredSeriesDefinitions[seriesId].normalizedUnit,
@@ -423,6 +433,8 @@ async function loadCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Pr
   if (!refreshingMarketData()) {
     const stored = await readStoredMarketSeries<Series>(storedSeriesId);
     if (stored) return stored.state;
+    const cached = cftcSeriesMemory.get(commodity);
+    if (cached) return cached;
   }
   const url = new URL(cftcGoldCotApiUrl);
   url.search = new URLSearchParams({
@@ -450,7 +462,8 @@ async function loadCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Pr
         continue;
       }
       const series = { current: latest.value, currentTime: latest.time, points };
-      await captureMarketSeries(storedSeriesId, {
+      cftcSeriesMemory.set(commodity, series);
+      await captureMarketSeriesInBackground(storedSeriesId, {
         provider: "CFTC",
         frequency: "weekly",
         unit: "contracts",
@@ -483,7 +496,8 @@ async function loadGprSeries(): Promise<Series | null> {
     const stored = await readStoredMarketSeries<Series>(seriesId);
     if (stored) return stored.state;
   }
-  if (!refreshingMarketData() && gprSeriesCache && gprSeriesCache.expiresAt > Date.now()) return gprSeriesCache.series;
+  if (!refreshingMarketData() && gprSeriesCache
+      && (marketDataStoreConfigured() || gprSeriesCache.expiresAt > Date.now())) return gprSeriesCache.series;
   try {
     const response = await fetch(gprDownloadUrl, {
       headers: { Accept: "application/vnd.ms-excel" },
@@ -519,7 +533,7 @@ async function loadGprSeries(): Promise<Series | null> {
     }
     const series = { current: latest.value, currentTime: latest.time, points };
     gprSeriesCache = { expiresAt: Date.now() + 60 * 60 * 1000, series };
-    await captureMarketSeries(seriesId, {
+    await captureMarketSeriesInBackground(seriesId, {
       provider: "Caldara-Iacoviello",
       frequency: "monthly",
       unit: "index points",
@@ -773,7 +787,8 @@ function withPriceRelationships(
   const relationships: Record<string, number> = {};
   const evidence: Record<string, PriceRelationshipEvidence> = {};
   for (const indicator of config.indicators) {
-    if (indicator.dataHealth?.kind !== "sourced" || indicator.dataHealth.status !== "fresh"
+    if (indicator.dataHealth?.kind !== "sourced"
+        || indicator.dataHealth.status === "unavailable"
         || !indicator.observations?.length) continue;
     const result = calculatePriceRelationship(
       indicator.observations,
@@ -907,17 +922,6 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     gpr: gpr?.points ?? null,
   }, checkedAt,
     { "real-yields": realYields ?? {}, m2: m2 ?? {}, "breakeven-5y": breakeven ?? {}, "breakeven-10y": silverBreakeven ?? {} });
-  if (refreshingMarketData()) {
-    await Promise.all(resolvedConfig.indicators.flatMap((indicator) => {
-      if (!indicator.observations?.length || !indicator.dataHealth) return [];
-      return [captureMarketSeries(`indicator:${resolvedConfig.commodity}:${indicator.id}`, {
-        provider: indicator.dataHealth.source,
-        frequency: indicator.dataHealth.frequency === "unknown" ? "derived" : indicator.dataHealth.frequency,
-        unit: indicator.unit.en,
-        sourceUrl: indicator.dataHealth.url,
-      }, { points: indicator.observations })];
-    }));
-  }
   return presentCommodityModel(withPriceRelationships(resolvedConfig, market?.points ?? []), locale);
 }
 
@@ -966,13 +970,13 @@ async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): P
   const change = periodChange(source.points, 90);
   const threshold = commodity === "gold" ? 5 : 0.5;
   const available = health.status === "fresh" && latest;
-  const unit = " USD/troy oz";
+  const unit = " USD/oz";
   const digits = 2;
   const label = commodity === "gold"
     ? locale === "tr" ? "Çin Altın Primi" : "China Gold Premium"
     : locale === "tr" ? "Çin Gümüş Primi" : "China Silver Premium";
   const value = available
-    ? `${latest.value > 0 ? "+" : latest.value < 0 ? "−" : ""}$${number(Math.abs(latest.value), locale, digits)}/troy oz`
+    ? `${latest.value > 0 ? "+" : latest.value < 0 ? "−" : ""}$${number(Math.abs(latest.value), locale, digits)}/oz`
     : "—";
   const explanation = locale === "tr"
     ? `SGE ${commodity === "gold" ? "Au99.99" : "Ag(T+D)"} kapanışı ile aynı günkü Yahoo ${commodity === "gold" ? "GC=F" : "SI=F"} kapanışı arasındaki fark, aynı günkü USDCNY kuru kullanılarak troy ons başına ABD dolarına çevrilir. Bu, resmi LBMA primi değil, Yahoo karşılaştırmalı göstergesidir.`
@@ -984,7 +988,7 @@ async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): P
       group: "context",
       comparison: {
         label: locale === "tr" ? "90 günlük değişim" : "90-day change",
-        value: change === null ? "—" : `${change > 0 ? "+" : change < 0 ? "−" : ""}$${number(Math.abs(change), locale, digits)}/troy oz`,
+        value: change === null ? "—" : `${change > 0 ? "+" : change < 0 ? "−" : ""}$${number(Math.abs(change), locale, digits)}/oz`,
       },
       dataHealth: health,
       provenance: `${source.method}; snapshot generated ${new Date(source.generatedAt * 1000).toISOString().slice(0, 10)}`,

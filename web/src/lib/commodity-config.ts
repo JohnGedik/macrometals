@@ -145,8 +145,8 @@ export const commodityConfigurations = {
     disclosure: localized((locale) => messages[locale].macro.copperMacroSampleNotice),
     source: localized((locale) => messages[locale].macro.copperSource),
     refresh: {
-      en: "ICSG and NBS feeds refresh independently after one hour; successful observations may be reused from process memory for up to six hours. Model snapshots refresh every 15 minutes. FRED and CFTC requests bypass caching.",
-      tr: "ICSG ve NBS verileri bir saat sonra bağımsız olarak yenilenir; başarılı gözlemler işlem belleğinden en fazla altı saat boyunca yeniden kullanılabilir. Model anlık görüntüleri 15 dakikada bir yenilenir. FRED ve CFTC istekleri önbelleğe alınmaz.",
+      en: "Source observations and model snapshots remain cached until an authenticated source-update event imports replacement data. Failed updates preserve the previous successful snapshot.",
+      tr: "Kaynak gözlemleri ve model anlık görüntüleri, kimliği doğrulanmış bir kaynak güncelleme olayı yeni veriyi içe aktarana kadar önbellekte tutulur. Başarısız güncellemeler önceki başarılı anlık görüntüyü korur.",
     },
     methodology: localized((locale) => {
       const t = messages[locale].macro;
@@ -177,7 +177,7 @@ export const commodityConfigurations = {
     scoreTitle: localized((locale) => messages[locale].macro.oilMacroScoreTitle),
     disclosure: localized((locale) => messages[locale].macro.oilMacroSampleNotice),
     source: { en: "Futures quotes may be delayed and are not spot prices.", tr: "Vadeli işlem fiyatları gecikmeli olabilir; spot fiyat değildir." },
-    refresh: { en: "EIA STEO and GPR downloads are cached for one hour. JODI refreshes after one hour and can reuse successful data for up to six hours. Model snapshots refresh every 15 minutes. FRED and CFTC refresh on request. Market quotes require separate permissions.", tr: "EIA STEO ve GPR indirmeleri bir saat önbellekte tutulur. JODI bir saat sonra yenilenir ve başarılı verileri en fazla altı saat kullanabilir. Model anlık görüntüleri 15 dakikada bir yenilenir. FRED ve CFTC istek üzerine yenilenir. Piyasa fiyatları ayrı izin gerektirir." },
+    refresh: { en: "Source observations and model snapshots remain cached until an authenticated source-update event imports replacement data. Failed updates preserve the previous successful snapshot. Market quotes require separate permissions.", tr: "Kaynak gözlemleri ve model anlık görüntüleri, kimliği doğrulanmış bir kaynak güncelleme olayı yeni veriyi içe aktarana kadar önbellekte tutulur. Başarısız güncellemeler önceki başarılı anlık görüntüyü korur. Piyasa fiyatları için ayrı izinler gerekir." },
     methodology: {
       en: {
         title: "How to read Oil indicators",

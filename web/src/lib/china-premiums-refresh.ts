@@ -1,12 +1,11 @@
 import "server-only";
 
-import { captureMarketSeries } from "@/lib/market-data-store";
+import { captureMarketSeriesInBackground } from "@/lib/market-data-store";
 import { getSourceRights } from "@/lib/source-rights";
 
 const troyOuncesPerKilogram = 32.15074656862798;
 const gramsPerTroyOunce = 31.1034768;
 let pending: Promise<void> | null = null;
-let lastSuccessfulRefresh = 0;
 
 type PremiumRow = {
   date: string;
@@ -21,6 +20,7 @@ type PremiumRow = {
 async function getSgeSeries(symbol: string) {
   const response = await fetch("https://www.sge.com.cn/graph/Dailyhq", {
     method: "POST",
+    cache: "no-store",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       "User-Agent": "Mozilla/5.0 (compatible; MacroMetals/1.0; market research)",
@@ -40,6 +40,7 @@ async function getSgeSeries(symbol: string) {
 async function getYahooSeries(symbol: string) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5y&interval=1d`;
   const response = await fetch(url, {
+    cache: "no-store",
     headers: { "User-Agent": "Mozilla/5.0" },
     signal: AbortSignal.timeout(30_000),
   });
@@ -120,17 +121,15 @@ async function refresh() {
   await Promise.all(([
     ["gold", premiumState(goldRows, "gold")],
     ["silver", premiumState(silverRows, "silver")],
-  ] as const).map(([commodity, state]) => captureMarketSeries(`china:${commodity}-premium`, {
+  ] as const).map(([commodity, state]) => captureMarketSeriesInBackground(`china:${commodity}-premium`, {
     provider: "SGE / Yahoo Finance",
     frequency: "daily",
     unit: "USD/troy ounce",
     sourceUrl: "https://www.sge.com.cn/sjzx/quotation_daily_new",
   }, state)));
-  lastSuccessfulRefresh = Date.now();
 }
 
 export function refreshChinaPremiums() {
-  if (Date.now() - lastSuccessfulRefresh < 10 * 60 * 1000) return Promise.resolve();
   pending ??= refresh().finally(() => { pending = null; });
   return pending;
 }

@@ -49,7 +49,12 @@ type ChinaPremiumSource = typeof chinaGoldPremium;
 export async function loadChinaPremium(commodity: "gold" | "silver"): Promise<ChinaPremiumSource> {
   if (refreshingMarketData()) {
     const { refreshChinaPremiums } = await import("@/lib/china-premiums-refresh");
-    await refreshChinaPremiums();
+    try {
+      await refreshChinaPremiums();
+    } catch (error) {
+      console.error("China premium refresh failed; retaining the previous snapshot",
+        error instanceof Error ? error.message : "Unknown error");
+    }
   }
   const stored = await readStoredMarketSeries<ChinaPremiumSource>(`china:${commodity}-premium`);
   return stored?.state ?? (commodity === "gold" ? chinaGoldPremium : chinaSilverPremium);

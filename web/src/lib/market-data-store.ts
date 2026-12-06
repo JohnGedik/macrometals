@@ -17,6 +17,23 @@ type StoredSeries<T> = {
 };
 
 const refreshScope = new AsyncLocalStorage<boolean>();
+const bootstrapCaptures = new Set<Promise<unknown>>();
+const captureQueue: Array<() => void> = [];
+let activeCaptures = 0;
+
+function enqueueCapture<T>(operation: () => Promise<T>) {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      activeCaptures += 1;
+      operation().then(resolve, reject).finally(() => {
+        activeCaptures -= 1;
+        captureQueue.shift()?.();
+      });
+    };
+    if (activeCaptures < 2) run();
+    else captureQueue.push(run);
+  });
+}
 
 export class MarketDataCaptureError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -46,7 +63,7 @@ function semanticChecksum(state: unknown) {
   return createHash("sha256").update(semantic).digest("hex");
 }
 
-function marketDataStoreConfigured() {
+export function marketDataStoreConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 }
 
@@ -75,8 +92,18 @@ export async function captureMarketSeries<T extends { points: readonly Observati
   seriesId: string,
   metadata: StoreMetadata,
   state: T,
+  options: { bootstrap?: boolean } = {},
 ) {
-  if (!refreshingMarketData()) {
+  return enqueueCapture(() => captureMarketSeriesNow(seriesId, metadata, state, options));
+}
+
+async function captureMarketSeriesNow<T extends { points: readonly Observation[] }>(
+  seriesId: string,
+  metadata: StoreMetadata,
+  state: T,
+  options: { bootstrap?: boolean },
+) {
+  if (!refreshingMarketData() && !options.bootstrap) {
     return {
       changedObservations: 0,
       checksum: semanticChecksum(state),
@@ -85,7 +112,12 @@ export async function captureMarketSeries<T extends { points: readonly Observati
   }
   const serialized = serializeState(state);
   const checksum = semanticChecksum(state);
-  if (!marketDataStoreConfigured()) throw new MarketDataCaptureError("Market data storage is not configured");
+  if (!marketDataStoreConfigured()) {
+    if (options.bootstrap) {
+      return { changedObservations: 0, checksum, skipped: true as const };
+    }
+    throw new MarketDataCaptureError("Market data storage is not configured");
+  }
   try {
     const { createAdminClient } = await import("@supabase/server/core");
     const observations = state.points.filter((point) =>
@@ -99,13 +131,36 @@ export async function captureMarketSeries<T extends { points: readonly Observati
       p_state: JSON.parse(serialized),
       p_checksum: checksum,
       p_observations: observations,
-    }).abortSignal(AbortSignal.timeout(20_000));
-    if (error || typeof data !== "number") throw new Error(`Market data capture failed: ${error?.code ?? "invalid response"}`);
+    }).abortSignal(AbortSignal.timeout(60_000));
+    if (error || typeof data !== "number") {
+      throw new Error(`Market data capture failed: ${error?.message ?? "invalid response"}`, { cause: error });
+    }
     return { changedObservations: data, checksum };
   } catch (error) {
-    console.error("Market data capture failed", { seriesId, error: error instanceof Error ? error.message : "Unknown error" });
+    console.error("Market data capture failed", {
+      seriesId,
+      code: (error as { code?: unknown })?.code
+        ?? (error instanceof Error && error.cause && typeof error.cause === "object"
+          ? (error.cause as { code?: unknown }).code
+          : undefined),
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+    if (options.bootstrap && !refreshingMarketData()) {
+      return { changedObservations: 0, checksum, skipped: false as const };
+    }
     throw new MarketDataCaptureError(`Could not capture ${seriesId}`, {
       cause: error instanceof Error ? error : undefined,
     });
   }
+}
+
+export function captureMarketSeriesInBackground<T extends { points: readonly Observation[] }>(
+  seriesId: string,
+  metadata: StoreMetadata,
+  state: T,
+) {
+  if (refreshingMarketData()) return captureMarketSeries(seriesId, metadata, state);
+  const capture = captureMarketSeries(seriesId, metadata, state, { bootstrap: true })
+    .finally(() => bootstrapCaptures.delete(capture));
+  bootstrapCaptures.add(capture);
 }
