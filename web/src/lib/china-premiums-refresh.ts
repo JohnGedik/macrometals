@@ -1,11 +1,11 @@
 import "server-only";
 
-import { captureMarketSeriesInBackground } from "@/lib/market-data-store";
+import { captureMarketSeries } from "@/lib/market-data-store";
 import { getSourceRights } from "@/lib/source-rights";
 
 const troyOuncesPerKilogram = 32.15074656862798;
 const gramsPerTroyOunce = 31.1034768;
-let pending: Promise<void> | null = null;
+let pending: ReturnType<typeof refresh> | null = null;
 
 type PremiumRow = {
   date: string;
@@ -118,15 +118,18 @@ async function refresh() {
   ]);
   const goldRows = combine(sgeGold, gold, fx, (price, rate) => price * rate / gramsPerTroyOunce);
   const silverRows = combine(sgeSilver, silver, fx, (price, rate) => price * rate * troyOuncesPerKilogram);
-  await Promise.all(([
-    ["gold", premiumState(goldRows, "gold")],
-    ["silver", premiumState(silverRows, "silver")],
-  ] as const).map(([commodity, state]) => captureMarketSeriesInBackground(`china:${commodity}-premium`, {
+  const states = {
+    gold: premiumState(goldRows, "gold"),
+    silver: premiumState(silverRows, "silver"),
+  };
+  await Promise.all((Object.entries(states) as Array<[keyof typeof states, typeof states[keyof typeof states]]>)
+    .map(([commodity, state]) => captureMarketSeries(`china:${commodity}-premium`, {
     provider: "SGE / Yahoo Finance",
     frequency: "daily",
     unit: "USD/troy ounce",
     sourceUrl: "https://www.sge.com.cn/sjzx/quotation_daily_new",
-  }, state)));
+  }, state, { bootstrap: true })));
+  return states;
 }
 
 export function refreshChinaPremiums() {

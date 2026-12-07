@@ -2,6 +2,7 @@ import snapshot from "../../data/china-premiums.json" with { type: "json" };
 import type { IndicatorDataHealth, Observation } from "@/lib/commodity-score";
 import { getSourceRights, unverifiedSampleRights } from "@/lib/source-rights";
 import { readStoredMarketSeries, refreshingMarketData } from "@/lib/market-data-store";
+import { refreshChinaPremiums } from "@/lib/china-premiums-refresh";
 
 export const chinaPremiumSourceUrl = "https://www.sge.com.cn/sjzx/quotation_daily_new";
 
@@ -45,19 +46,22 @@ export const chinaSilverPremium = {
 };
 
 type ChinaPremiumSource = typeof chinaGoldPremium;
+const chinaPremiumRefreshAgeSeconds = 15 * 60;
 
 export async function loadChinaPremium(commodity: "gold" | "silver"): Promise<ChinaPremiumSource> {
-  if (refreshingMarketData()) {
-    const { refreshChinaPremiums } = await import("@/lib/china-premiums-refresh");
+  const stored = await readStoredMarketSeries<ChinaPremiumSource>(`china:${commodity}-premium`);
+  const current = stored?.state ?? (commodity === "gold" ? chinaGoldPremium : chinaSilverPremium);
+  const stale = Date.now() / 1000 - current.generatedAt >= chinaPremiumRefreshAgeSeconds;
+  if (getSourceRights("yahoo").allowed && (refreshingMarketData() || stale)) {
     try {
-      await refreshChinaPremiums();
+      const refreshed = await refreshChinaPremiums();
+      return refreshed[commodity];
     } catch (error) {
       console.error("China premium refresh failed; retaining the previous snapshot",
         error instanceof Error ? error.message : "Unknown error");
     }
   }
-  const stored = await readStoredMarketSeries<ChinaPremiumSource>(`china:${commodity}-premium`);
-  return stored?.state ?? (commodity === "gold" ? chinaGoldPremium : chinaSilverPremium);
+  return current;
 }
 
 export function chinaPremiumHealth(
