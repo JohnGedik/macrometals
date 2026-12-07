@@ -32,6 +32,7 @@ export type IndicatorChartPoint = Point & { label?: string };
 type Series = { current: number; points: Point[]; currentTime?: number; exchangeTimezoneName?: string; hasLiveQuote?: boolean; shortName?: string; highs?: Point[]; lows?: Point[] } & Pick<IndicatorDataHealth, "archive" | "release">;
 let gprSeriesCache: { expiresAt: number; series: Series } | null = null;
 const marketSeriesPending = new Map<string, Promise<Series | null>>();
+const marketQuoteMaxAgeSeconds = 60;
 const fredSeriesPending = new Map<string, Promise<Series | null>>();
 const cftcSeriesPending = new Map<string, Promise<Series | null>>();
 const fredSeriesMemory = new Map<string, Series>();
@@ -164,9 +165,13 @@ async function getMarketSeries(symbol: string, interval = "1wk", range = "5y", r
 async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", reportErrors = false): Promise<Series | null> {
   const seriesId = `yahoo:${symbol}:${interval}:${range}`;
   if (!getSourceRights("yahoo").allowed) return null;
+  let storedFallback: Series | null = null;
   if (!refreshingMarketData()) {
     const stored = await readStoredMarketSeries<Series>(seriesId);
-    if (stored) return stored.state;
+    if (stored) {
+      storedFallback = stored.state;
+      if (Date.now() / 1000 - stored.refreshedAt < marketQuoteMaxAgeSeconds) return stored.state;
+    }
   }
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -181,7 +186,7 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
       });
       if (!response.ok) {
         if (reportErrors) console.error("Market comparison request failed", { symbol, status: response.status, attempt });
-        return null;
+        return storedFallback;
       }
 
       const payload = (await response.json()) as MarketResponse;
@@ -216,7 +221,7 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
           sourceUrl: `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}/history`,
         }, series);
       }
-      return series;
+      return series ?? storedFallback;
     } catch (error) {
       if (error instanceof MarketDataCaptureError) throw error;
       const finalAttempt = attempt === 2;
@@ -227,10 +232,10 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
           attempt,
         });
       }
-      if (finalAttempt) return null;
+      if (finalAttempt) return storedFallback;
     }
   }
-  return null;
+  return storedFallback;
 }
   function quoteSessionsMatch(left: Series | null, right: Series | null) {
     if (!left || !right) return false;
