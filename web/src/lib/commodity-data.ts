@@ -35,7 +35,7 @@ const sources: Record<ScoreSource, SourceDefinition> = {
   "cftc-gold-cot": { source: "CFTC · COMEX Gold Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcGoldCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
   "cftc-silver-cot": { source: "CFTC · COMEX Silver Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcSilverCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
   "cftc-copper-cot": { source: "CFTC · COMEX Copper Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcCopperCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
-  gpr: { source: "Caldara and Iacoviello · Recent GPR (CC BY 4.0)", url: gprSourceUrl, seriesId: gprSeriesId, provider: "gpr", frequency: "monthly", measurement: "index", normalizedUnit: "index points", maxLagMonths: 2 },
+  gpr: { source: "Caldara and Iacoviello · Daily Recent GPR (CC BY 4.0)", url: gprSourceUrl, seriesId: gprSeriesId, provider: "gpr", frequency: "daily", measurement: "index", normalizedUnit: "index points", maxAgeDays: 7, aggregation: "daily-observation" },
   "silver-industrial-demand": { source: "The Silver Institute / Metals Focus - World Silver Survey 2026, Industrial (total)", url: `${silverSurveyUrl}#page=11`, seriesId: silverIndustrialSeriesId, provider: "silver-institute", frequency: "annual", measurement: "flow", normalizedUnit: silverIndustrialUnit, maxLagMonths: 16 },
   "silver-solar-demand": { source: "The Silver Institute / Metals Focus - World Silver Survey 2026, of which photovoltaics (included in industrial demand)", url: `${silverSurveyUrl}#page=11`, seriesId: silverSolarSeriesId, provider: "silver-institute", frequency: "annual", measurement: "flow", normalizedUnit: silverIndustrialUnit, maxLagMonths: 16 },
   "silver-mine-supply": { source: "The Silver Institute / Metals Focus - World Silver Survey 2026, global mine production", url: `${silverSurveyUrl}#page=11`, seriesId: silverMineSeriesId, provider: "silver-institute", frequency: "annual", measurement: "flow", normalizedUnit: silverIndustrialUnit, maxLagMonths: 16 },
@@ -77,7 +77,7 @@ export function hydrateCommodityObservations(config: CommodityConfiguration, fee
         .filter((point) => availableObservation(point, checkedAt)
           && (!point.provenance || point.provenance.valueType !== "forecast" && point.provenance.seriesId === source.seriesId
             && point.provenance.normalizedUnit === source.normalizedUnit && (point.provenance.publishedAt === null || point.provenance.publishedAt <= checkedAt))
-          && (!["monthly", "weekly", "annual"].includes(source.frequency)
+          && (!["daily", "monthly", "weekly", "annual"].includes(source.frequency)
             || point.reportingPeriod?.frequency === source.frequency && point.provenance?.measurement === source.measurement)
           && (!source.geography || point.provenance?.geography === source.geography)
           && (!source.aggregation || point.provenance?.aggregation === source.aggregation)

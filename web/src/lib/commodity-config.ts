@@ -66,7 +66,7 @@ export const commodityConfigurations = {
     commodity: "gold", name: { en: "Gold", tr: "Altın" }, contextProvider: "gold",
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 80,
-      requiredIndicators: ["real-rates", "gold-seasonality", "dxy", "central-bank-purchases", "etf-holdings"],
+      requiredIndicators: ["real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2"],
       approvedIndicators: ["gold-seasonality", "real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2", "geopolitical-risk", "cot-positioning"],
     },
     scoreSources: {

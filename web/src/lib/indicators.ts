@@ -15,7 +15,7 @@ import { wgcCentralBankCountryObservations, wgcEtfSeriesId, wgcObservationFeeds 
 import { silverIndustrialFeed, silverSolarFeed, silverMineFeed, silverEtpFeed } from "@/lib/silver-industrial-observations";
 import { cftcGoldCotApiUrl, cftcGoldCotSourceUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
 import { silverEtpSeriesId } from "@/lib/silver-industrial-parser";
-import { gprDownloadUrl, gprSeriesId, parseRecentGprRows } from "@/lib/gpr";
+import { gprDownloadUrl, gprSeriesId, parseDailyGprRows } from "@/lib/gpr";
 import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDependency } from "@/lib/derived-data";
 import { getEiaOilFeeds } from "@/lib/eia-oil";
 import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
@@ -496,7 +496,7 @@ async function getGprSeries(): Promise<Series | null> {
 
 async function loadGprSeries(): Promise<Series | null> {
   if (!getSourceRights("gpr", gprSeriesId).allowed) return null;
-  const seriesId = "gpr:recent";
+  const seriesId = "gpr:recent-daily";
   if (!refreshingMarketData()) {
     const stored = await readStoredMarketSeries<Series>(seriesId);
     if (stored) return stored.state;
@@ -530,7 +530,7 @@ async function loadGprSeries(): Promise<Series | null> {
       return null;
     }
     const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1, raw: true, defval: null });
-    const points = parseRecentGprRows(rows);
+    const points = parseDailyGprRows(rows);
     const latest = points.at(-1);
     if (!latest) {
       console.error("GPR workbook did not contain valid Recent GPR observations");
@@ -540,7 +540,7 @@ async function loadGprSeries(): Promise<Series | null> {
     gprSeriesCache = { expiresAt: Date.now() + 60 * 60 * 1000, series };
     await captureMarketSeriesInBackground(seriesId, {
       provider: "Caldara-Iacoviello",
-      frequency: "monthly",
+      frequency: "daily",
       unit: "index points",
       sourceUrl: gprDownloadUrl,
     }, series);

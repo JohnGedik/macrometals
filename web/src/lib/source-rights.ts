@@ -20,7 +20,7 @@ const cftcSeriesFlags: Record<string, string> = {
   "CFTC-72HH-3QPY-067651-MANAGED-MONEY-NET": "CFTC_COT_WTI_PUBLIC_USE_CONFIRMED",
 };
 const gprSeriesFlags: Record<string, string> = {
-  "CALDARA-IACOVIELLO-GPR-RECENT-MONTHLY": "GPR_CI_PUBLIC_USE_CONFIRMED",
+  "CALDARA-IACOVIELLO-GPR-RECENT-DAILY": "GPR_CI_PUBLIC_USE_CONFIRMED",
 };
 const silverInstituteSeriesFlags: Record<string, string> = {
   "SILVER-INDUSTRIAL-DEMAND": "SILVER_INDUSTRIAL_DEMAND_PUBLIC_USE_CONFIRMED",

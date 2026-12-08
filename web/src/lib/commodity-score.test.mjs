@@ -55,7 +55,7 @@ const { archiveSourceSnapshot, archivedSnapshotKnownAt } = await import("./snaps
 const { latestH6Release, compareH6Release } = await import("./release-evidence.ts");
 const { getSourceRights } = await import("./source-rights.ts");
 const { parseCftcGoldManagedMoney, parseCftcManagedMoney, cftcCotDefinitions, cftcGoldCotSeriesId } = await import("./cftc-cot.ts");
-const { parseRecentGprRows, gprSeriesId, gprDownloadUrl } = await import("./gpr.ts");
+const { parseDailyGprRows, gprSeriesId, gprDownloadUrl } = await import("./gpr.ts");
 const { parseSteoOil, parseEiaSpareCapacity, eiaOilDefinitions, steoOilUrl, spareCapacityUrl } = await import("./eia-oil-parser.ts");
 const { parseIcsgCopperTable, parseNbsChinaPmi, latestNbsPmiReleaseUrl, parseShfeCopperInventory, copperExchangeInventorySeriesId } = await import("./copper-data-parser.ts");
 const XLSX = await import("@e965/xlsx");
@@ -795,16 +795,20 @@ test("Silver enables all eight sourced factors and publishes with full or partia
   }
 });
 
-test("gold seasonality is a five-percent Tier 1 factor scored from the current month's return", async () => {
+test("gold tier assignments include monetary indicators while seasonality remains a scored Tier 2 factor", async () => {
   const config = commodityConfigurations.gold;
   const seasonality = config.indicators.find((indicator) => indicator.id === "gold-seasonality");
+  const breakeven = config.indicators.find((indicator) => indicator.id === "breakeven");
+  const m2 = config.indicators.find((indicator) => indicator.id === "m2");
   assert.equal(config.weights["real-rates"], 20);
   assert.equal(config.weights.dxy, 20);
   assert.equal(config.weights.breakeven, 5);
   assert.equal(config.weights["gold-seasonality"], 5);
-  assert.equal(seasonality.tier, 1);
+  assert.equal(seasonality.tier, 2);
+  assert.equal(breakeven.tier, 1);
+  assert.equal(m2.tier, 1);
   assert.equal(seasonality.scoreMode, "level");
-  assert.ok(config.scoringPolicy.requiredIndicators.includes("gold-seasonality"));
+  assert.deepEqual(config.scoringPolicy.requiredIndicators, ["real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2"]);
   assert.equal(Object.values(config.weights).reduce((total, weight) => total + weight, 0), 100);
 
   const researchConfig = { ...config, scoringPolicy: researchPolicy };
@@ -817,7 +821,7 @@ test("gold seasonality is a five-percent Tier 1 factor scored from the current m
   const dashboard = await getMacroIndicators({ ...researchConfig, contextProvider: undefined, scoreSources: undefined }, "en");
   const cards = dashboard.cards.filter((card) => card.id === "gold-seasonality");
   assert.equal(cards.length, 1);
-  assert.equal(cards[0].group, "tier1");
+  assert.equal(cards[0].group, "tier2");
   assert.equal(cards[0].chart.points.length, goldSeasonalityProfile.length);
   const monthStart = new Date();
   monthStart.setUTCDate(1);
@@ -856,7 +860,7 @@ test("public dashboards hide samples with undocumented origins while excluding t
     assert.ok(unverifiedSamples.every((card) => card.chart?.points.length === 0));
     assert.ok(unverifiedSamples.every((card) => card.dataHealth.rights?.some((rights) => rights.status === "provenance-unverified")));
     if (seasonality) {
-      assert.equal(seasonality.group, "tier1");
+      assert.equal(seasonality.group, "tier2");
       assert.notEqual(seasonality.factorScore, null);
       assert.equal(seasonality.scoreExclusion, null);
       assert.equal(seasonality.chart.points.length, goldSeasonalityProfile.length);
@@ -1024,42 +1028,38 @@ test("CFTC COT retrieval retries transient response failures", async () => {
   }
 });
 
-function excelMonthSerial(year, month) {
-  return (Date.UTC(year, month - 1, 1) - Date.UTC(1899, 11, 30)) / 86_400_000;
-}
-
 function gprWorksheetRows(latestValue = 150.5) {
   const latest = new Date();
-  latest.setUTCDate(1);
-  latest.setUTCMonth(latest.getUTCMonth() - 1);
+  latest.setUTCDate(latest.getUTCDate() - 1);
+  latest.setUTCHours(0, 0, 0, 0);
   const prior = new Date(latest);
   prior.setUTCFullYear(prior.getUTCFullYear() - 1);
-  const monthSerial = (date) => excelMonthSerial(date.getUTCFullYear(), date.getUTCMonth() + 1);
+  const day = (date) => date.toISOString().slice(0, 10).replaceAll("-", "");
   return [
-    ["month", "GPR", "GPRT", "var_name", "var_label"],
-    [1, null, null, "GPR", "Recent GPR (Index: 1985:2019=100)"],
-    [32, null, null, "GPRT", "Recent GPR Threats (Index: 1985:2019=100)"],
-    [monthSerial(prior), 140, 110, null, null],
-    [monthSerial(latest), latestValue, 120, null, null],
+    ["DAY", "N10D", "GPRD", "GPRD_ACT", "GPRD_THREAT", "date", "GPRD_MA30", "GPRD_MA7", "event", "var_name", "var_label"],
+    ["19850101", 1, null, null, null, 31048, null, null, "", "DAY", "DAY"],
+    ["19850102", 2, null, null, null, 31049, null, null, "", "GPRD", "Daily GPR (Index: 1985:2019=100)"],
+    [day(prior), 140, 140, 110, 100, null, 140, 140, "", null, null],
+    [day(latest), 160, latestValue, 120, 140, null, latestValue, latestValue, "", null, null],
   ];
 }
 
-test("GPR parser selects only the monthly Recent GPR index and retains its vintage", () => {
+test("GPR parser selects only the daily Recent GPR index and retains its vintage", () => {
   const retrievedAt = Date.now() / 1000;
-  const observations = parseRecentGprRows(gprWorksheetRows(), retrievedAt);
+  const observations = parseDailyGprRows(gprWorksheetRows(), retrievedAt);
   assert.deepEqual(observations.map((point) => point.value), [140, 150.5]);
-  assert.equal(observations.at(-1).reportingPeriod.frequency, "monthly");
-  assert.equal(observations.at(-1).reportingPeriod.label, observations.at(-1).reportingPeriod.start.slice(0, 7));
+  assert.equal(observations.at(-1).reportingPeriod.frequency, "daily");
+  assert.equal(observations.at(-1).reportingPeriod.label, observations.at(-1).reportingPeriod.start);
   assert.equal(observations.at(-1).provenance.seriesId, gprSeriesId);
   assert.equal(observations.at(-1).provenance.vintage, new Date(retrievedAt * 1000).toISOString().slice(0, 10));
   assert.equal(observations.at(-1).provenance.revisionStatus, "preliminary");
-  assert.equal(observations.at(-1).provenance.aggregation, "monthly-index");
+  assert.equal(observations.at(-1).provenance.aggregation, "daily-observation");
   const otherVariant = gprWorksheetRows();
-  otherVariant[1][4] = "Historical GPR Index";
-  assert.deepEqual(parseRecentGprRows(otherVariant, retrievedAt), []);
+  otherVariant[2][10] = "Historical GPR Index";
+  assert.deepEqual(parseDailyGprRows(otherVariant, retrievedAt), []);
 });
 
-test("Gold and Oil include the approved monthly GPR factor", async () => {
+test("Gold and Oil include the approved daily GPR factor", async () => {
   const originalFetch = globalThis.fetch;
   const previousFlag = process.env.GPR_CI_PUBLIC_USE_CONFIRMED;
   process.env.GPR_CI_PUBLIC_USE_CONFIRMED = "true";
@@ -1081,8 +1081,9 @@ test("Gold and Oil include the approved monthly GPR factor", async () => {
       const gpr = dashboard.cards.find((card) => card.id === "geopolitical-risk");
       assert.equal(gpr.value, "151");
       assert.equal(gpr.dataHealth.status, "fresh");
-      assert.equal(gpr.dataHealth.frequency, "monthly");
-      assert.equal(gpr.dataHealth.provenance.aggregation, "monthly-index");
+      assert.equal(gpr.dataHealth.frequency, "daily");
+      assert.equal(gpr.dataHealth.provenance.aggregation, "daily-observation");
+      assert.equal(gpr.ninetyDayChange, "—");
       assert.equal(gpr.scoreExclusion, null);
     }
     assert.equal(fetchCount, 1);
