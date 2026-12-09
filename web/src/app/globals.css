@@ -2508,6 +2508,22 @@ textarea:focus-visible {
   cursor: wait;
 }
 
+.newsletter-unsubscribe {
+  max-width: 720px;
+  padding-top: 80px;
+  padding-bottom: 80px;
+}
+
+.newsletter-unsubscribe > p:not(.eyebrow) {
+  max-width: 600px;
+  line-height: 1.7;
+}
+
+.newsletter-unsubscribe form {
+  display: inline-block;
+  margin: 12px 12px 0 0;
+}
+
 .form-message {
   grid-column: 1 / -1;
   min-height: 17px;

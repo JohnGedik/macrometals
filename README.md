@@ -29,6 +29,18 @@ names, usernames, avatars, points, perfect days, and streaks.
 
 Profile and comment ownership is enforced by row-level security. Avatar uploads are limited to the signed-in user's storage folder. Newsletter addresses can be inserted but are not readable through the public API.
 
+The daily newsletter runs at 12:00 UTC through `/api/cron/daily-newsletter`, protected by `CRON_SECRET`.
+It includes an optional `NEWSLETTER_EDITORIAL_NOTE`, the four macro dashboard scores and their leading drivers,
+and the latest three published analyses. Configure `RESEND_API_KEY` and a verified `NEWSLETTER_FROM_EMAIL`
+sender in Vercel; each recipient receives an individual message with a database-backed unsubscribe link.
+Apply `20261208190000_newsletter_delivery.sql` before enabling the job. To inspect subscribers, use the
+Supabase Table Editor or query `newsletter_subscribers`; public and authenticated API roles intentionally
+cannot read addresses.
+
+For a safe first send, keep `NEWSLETTER_DELIVERY_MODE=test` and set `NEWSLETTER_TEST_RECIPIENT`.
+In this mode the cron builds the real digest but sends only one message, tagged `[TEST]`, and does not
+read the subscriber table. Change the mode to `live` only after verifying the received email.
+
 The Next.js site uses `@supabase/ssr` for its cookie-based login flow. `@supabase/server` is available for custom API handlers that need verified JWTs and an RLS-scoped Supabase client; it does not replace `@supabase/ssr`. For those handlers, configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_JWKS_URL` in local `.env.local` and Vercel. `SUPABASE_SECRET_KEY` is optional and must remain server-only; it bypasses RLS and is not required for normal user authentication.
 
 ## Routes
