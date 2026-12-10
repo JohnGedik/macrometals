@@ -8,16 +8,17 @@ const copy = {
   tr: { title: "Canlı Haberler", empty: "Bu bölüm için şu anda canlı haber bulunmuyor." },
 } as const;
 
-export async function LiveNewsColumn({ surface, locale }: { surface: LiveNewsSurface; locale: Locale }) {
+export async function LiveNewsColumn({ surface, locale, limit }: { surface: LiveNewsSurface; locale: Locale; limit?: number }) {
   const items = await getLiveNews(surface);
+  const visibleItems = limit === undefined ? items : items.slice(0, limit);
   const t = copy[locale];
   return <aside className="live-news-column" aria-labelledby={`live-news-${surface}-title`}>
     <div className="live-news-heading">
       <span className="live-news-dot" aria-hidden="true" />
       <h2 id={`live-news-${surface}-title`}>{t.title}</h2>
     </div>
-    {items.length > 0 ? <div className="live-news-list">
-      {items.map((item) => <article className="live-news-item" key={item.id}>
+    {visibleItems.length > 0 ? <div className="live-news-list">
+      {visibleItems.map((item) => <article className="live-news-item" key={item.id}>
         <time dateTime={item.updatedAt}>{new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
           month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC",
         }).format(new Date(item.updatedAt))} UTC</time>

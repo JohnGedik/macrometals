@@ -65,10 +65,10 @@ export default async function HomePage() {
           </div>
           <div className="analysis-live-news-layout">
             <div className="article-grid analysis-article-grid">
-              {articles.slice(0, 4).map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+              {articles.slice(0, 6).map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
             </div>
             <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
-              <LiveNewsColumn surface="home" locale={locale} />
+              <LiveNewsColumn surface="home" locale={locale} limit={6} />
             </Suspense>
           </div>
         </section>
