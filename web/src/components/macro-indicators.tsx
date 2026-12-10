@@ -38,7 +38,9 @@ async function PersonalModel({ model, cards, config, locale, performance }: Omit
     </>;
   }
   const factors = config.indicators.map(({ id }) => ({
-    id, score: cards.find((card) => card.id === id)?.factorScore ?? null,
+    id,
+    score: cards.find((card) => card.id === id)?.factorScore ?? null,
+    weightMultiplier: cards.find((card) => card.id === id)?.weightMultiplier ?? 1,
   }));
   return <PersonalModelScore commodity={config.commodity} locale={locale} rules={config.scoreRules}
     factors={factors} models={dashboardModel.models} defaultId={dashboardModel.defaultId} performance={performance}
@@ -88,6 +90,11 @@ export function MacroScorePanel({ cards, config, locale, macroScore, dashboardMo
             </section>}
           </div>
           <p className="gold-macro-disclosure">{macroScore.disclosure}</p>
+          <p className="gold-macro-disclosure">
+            {locale === "tr"
+              ? `Etkin yaş ayarlı ağırlık: %${macroScore.effectiveCoverage.toFixed(1)} / %${macroScore.coverage.toFixed(1)} kullanılabilir ağırlık.`
+              : `Age-adjusted effective weight: ${macroScore.effectiveCoverage.toFixed(1)}% / ${macroScore.coverage.toFixed(1)}% usable weight.`}
+          </p>
         </section>
   </>;
 }
@@ -126,9 +133,17 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
         score: macroScore.score,
         indicatorScores: config.indicators.map((indicator) => {
           const card = cards.find((candidate) => candidate.id === indicator.id)!;
-          return { id: indicator.id, name: indicator.name[locale], score: card.factorScore ?? NaN, trend: card.trend };
+          return {
+            id: indicator.id,
+            name: indicator.name[locale],
+            score: card.factorScore ?? NaN,
+            trend: card.trend,
+          };
         }),
-        indicatorWeights: config.weights,
+        indicatorWeights: Object.fromEntries(config.indicators.map((indicator) => {
+          const card = cards.find((candidate) => candidate.id === indicator.id);
+          return [indicator.id, card?.effectiveWeight ?? config.weights[indicator.id]];
+        })),
         topPositiveDrivers: macroScore.positiveDrivers,
         topNegativeDrivers: macroScore.negativeDrivers,
         tone: config.summaryTone?.[locale],

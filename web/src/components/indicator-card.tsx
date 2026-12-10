@@ -96,6 +96,16 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
         </div>
       )}
       <IndicatorInterpretation text={card.explanation} />
+      {card.modelWeight !== undefined && card.weightMultiplier !== undefined && (
+        <p className="indicator-source">
+          {locale === "tr"
+            ? `Model ağırlığı: %${card.modelWeight}. Yaş ayarı: ×${card.weightMultiplier.toFixed(2)}. Etkin ağırlık: %${(card.effectiveWeight ?? card.modelWeight).toFixed(1)}.`
+            : `Model weight: ${card.modelWeight}%. Age multiplier: ×${card.weightMultiplier.toFixed(2)}. Effective weight: ${(card.effectiveWeight ?? card.modelWeight).toFixed(1)}%.`}
+          {card.modelWeight === 0 && (locale === "tr"
+            ? " Sistem puanında bağlam amaçlı gösterilir."
+            : " Shown for context and not scored by the system model.")}
+        </p>
+      )}
       {explainerSlug && <Link className="indicator-explainer-link" href={`/articles/${explainerSlug}`} prefetch={false}>
         {t.indicatorExplainerLink}<span aria-hidden="true">→</span>
       </Link>}

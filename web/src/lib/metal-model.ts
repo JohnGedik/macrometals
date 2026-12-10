@@ -46,14 +46,17 @@ export function rebalanceModelWeights(weights: ModelWeights, id: string, value: 
   return result;
 }
 
-export function previewMetalModel(weights: ModelWeights, factors: readonly { id: string; score: number | null }[]) {
+export function previewMetalModel(weights: ModelWeights, factors: readonly { id: string; score: number | null; weightMultiplier?: number }[]) {
   let coverage = 0;
-  let weighted = 0;
-  for (const { id, score } of factors) {
+  let effectiveWeight = 0;
+  let effectiveWeighted = 0;
+  for (const { id, score, weightMultiplier = 1 } of factors) {
     if (score === null || !Number.isFinite(score)) continue;
     const weight = weights[id] ?? 0;
     coverage += weight;
-    weighted += weight * score;
+    const adjusted = weight * weightMultiplier;
+    effectiveWeight += adjusted;
+    effectiveWeighted += adjusted * score;
   }
-  return { coverage, score: coverage ? Math.round(weighted / coverage) : null };
+  return { coverage, score: effectiveWeight ? Math.round(effectiveWeighted / effectiveWeight) : null };
 }

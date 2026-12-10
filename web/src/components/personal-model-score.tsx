@@ -13,7 +13,7 @@ type Props = {
   commodity: string;
   locale: Locale;
   rules: CommodityConfiguration["scoreRules"];
-  factors: { id: string; score: number | null }[];
+  factors: { id: string; score: number | null; weightMultiplier?: number }[];
   models: { id: string; name: string; weights: ModelWeights }[];
   defaultId: string;
   performance: ModelPerformanceDashboard["personal"];

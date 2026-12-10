@@ -10,7 +10,7 @@ type Props = {
   commodity: MetalModelCommodity;
   locale: Locale;
   baseWeights: ModelWeights;
-  factors: { id: string; name: string; score: number | null }[];
+  factors: { id: string; name: string; score: number | null; weightMultiplier?: number }[];
   initialModels: SavedMetalModel[];
   initialDefault: string | null;
 };

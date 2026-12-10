@@ -117,6 +117,10 @@ test("Metal Model preview rescales eligible weights and never scores excluded fa
   assert.deepEqual(previewMetalModel({ a: 20, b: 20, c: 60 }, factors), { score: 50, coverage: 40 });
   assert.deepEqual(previewMetalModel({ a: 30, b: 10, c: 60 }, factors), { score: 75, coverage: 40 });
   assert.deepEqual(previewMetalModel({ a: 0, b: 0, c: 100 }, factors), { score: null, coverage: 0 });
+  assert.deepEqual(previewMetalModel({ a: 50, b: 50, c: 0 }, [
+    { id: "a", score: 100, weightMultiplier: 0.5 },
+    { id: "b", score: 0 },
+  ]), { score: 33, coverage: 100 });
 });
 
 test("performance signals and directional correctness use the Version 1 rules", () => {
@@ -167,6 +171,12 @@ test("snapshot scoring preserves exact eligible indicator inputs and normalized 
     },
   ]);
   assert.deepEqual(calculateSnapshotScore(indicators, { positive: 60, negative: 30, excluded: 10 }, 50, true).score, null);
+  const decayed = calculateSnapshotScore([
+    { ...indicators[0], weightMultiplier: 0.5 },
+    indicators[1],
+  ], { positive: 60, negative: 40 }, 50, false);
+  assert.equal(decayed.score, 47);
+  assert.equal(decayed.contributions[0].indicator_weight, 30);
 });
 
 test("Dashboard Metal Model only loads the signed-in user's commodity default and uses its saved weights", async () => {
@@ -321,6 +331,64 @@ test("coverage and critical-factor gates withhold totals and driver contribution
   assert.equal(scoreCommodity(publicFixture()).publishable, true);
 });
 
+test("annual source weights decay before normalization while original coverage stays disclosed", () => {
+  const config = publicFixture([10, -10], [50, 50]);
+  config.scoringPolicy.minimumCoverage = 100;
+  config.indicators[0].observations = [
+    { time: Date.parse("2024-12-31T12:00:00Z") / 1000, value: 100,
+      reportingPeriod: { start: "2024-01-01", end: "2024-12-31", label: "2024", frequency: "annual" } },
+    { time: Date.parse("2025-12-31T12:00:00Z") / 1000, value: 110,
+      reportingPeriod: { start: "2025-01-01", end: "2025-12-31", label: "2025", frequency: "annual" } },
+  ];
+  config.indicators[0].dataHealth = {
+    ...config.indicators[0].dataHealth,
+    checkedAt: Date.parse("2026-12-09") / 1000,
+    reportingPeriod: config.indicators[0].observations.at(-1).reportingPeriod,
+  };
+  const result = scoreCommodity(config);
+  assert.equal(result.coverage, 100);
+  assert.equal(result.effectiveCoverage, 75);
+  assert.equal(result.indicators[0].weightMultiplier, 0.5);
+  assert.equal(result.indicators[0].effectiveWeight, 25);
+  assert.equal(result.score, 33);
+});
+
+test("bounded COT position score is neutral at zero and capped at signed extremes", () => {
+  const config = fixture([0], [100]);
+  config.indicators[0].scoreTransform = "bounded-position";
+  config.indicators[0].scoreTransformCap = 50;
+  config.scoreRules.factors["factor-0"].scale = 50;
+  const scoreAt = (current) => {
+    const copy = structuredClone(config);
+    copy.indicators[0].observations = [
+      { time: Date.parse("2025-12-02T12:00:00Z") / 1000, value: 0 },
+      { time: Date.parse("2026-12-01T12:00:00Z") / 1000, value: current },
+    ];
+    copy.indicators[0].dataHealth = {
+      kind: "sourced", status: "fresh", source: "CFTC", frequency: "weekly",
+      observedAt: copy.indicators[0].observations.at(-1).time,
+      checkedAt: Date.parse("2026-12-09") / 1000,
+    };
+    return scoreCommodity(copy).indicators[0].score;
+  };
+  assert.equal(scoreAt(-1000), 0);
+  assert.equal(scoreAt(-1), 49);
+  assert.equal(scoreAt(0), 50);
+  assert.equal(scoreAt(1), 51);
+  assert.equal(scoreAt(1000), 100);
+});
+
+test("Silver system weights remove solar double-counting and preserve COT weight", () => {
+  const weights = commodityConfigurations.silver.weights;
+  assert.equal(weights["solar-demand"], 0);
+  assert.equal(weights["industrial-demand"], 30);
+  assert.equal(weights["cot-positioning"], 10);
+  assert.equal(Object.values(weights).reduce((total, weight) => total + weight, 0), 100);
+  const indicator = commodityConfigurations.silver.indicators.find((item) => item.id === "cot-positioning");
+  assert.equal(indicator.scoreTransform, "bounded-position");
+  assert.equal(indicator.scoreTransformCap, 50);
+});
+
 test("registered public commodities approve only explicitly cleared factors", () => {
   for (const config of Object.values(commodityConfigurations)) {
     const result = scoreCommodity(config);
@@ -472,7 +540,7 @@ test("silver rights, freshness and provenance gates never fall back to seeded in
     const resolved = hydrateCommodityObservations(config, feed, checkedAt);
     assert.equal(demand(resolved).dataHealth.status, "fresh");
     const result = scoreCommodity(resolved);
-    assert.equal(result.coverage, 20);
+    assert.equal(result.coverage, 30);
     assert.equal(result.score, 34);
     const industrial = result.indicators.find((metric) => metric.id === "industrial-demand");
     assert.equal(industrial.current, 657.4);
@@ -518,7 +586,7 @@ test("Silver dashboard renders published industrial demand and a partial-coverag
     assert.equal(card.dataHealth.reportingPeriod.label, "2025");
     assert.equal(card.dataHealth.status, "fresh");
     assert.equal(card.scoreExclusion, null);
-    assert.equal(dashboard.summary.coverage, 20);
+    assert.equal(dashboard.summary.coverage, 30);
     assert.equal(dashboard.summary.score, 34);
   } finally {
     Date.now = originalNow;
@@ -559,14 +627,14 @@ test("solar demand uses its own rights gate and excludes missing, stale, forecas
     const denied = hydrateCommodityObservations(config, feeds, checkedAt);
     assert.deepEqual(solar(denied).observations, []);
     assert.equal(solar(denied).dataHealth.rights[0].status, "review-required");
-    assert.equal(scoreCommodity(denied).coverage, 20);
+    assert.equal(scoreCommodity(denied).coverage, 30);
     process.env.SILVER_SOLAR_DEMAND_PUBLIC_USE_CONFIRMED = "true";
     const resolved = hydrateCommodityObservations(config, feeds, checkedAt);
     assert.equal(solar(resolved).dataHealth.status, "fresh");
-    assert.equal(scoreCommodity(resolved).coverage, 35);
-    assert.equal(scoreCommodity(resolved).score, 35);
-    assert.equal(config.weights["industrial-demand"], 20);
-    assert.equal(config.weights["solar-demand"], 15);
+    assert.equal(scoreCommodity(resolved).coverage, 30);
+    assert.equal(scoreCommodity(resolved).score, 34);
+    assert.equal(config.weights["industrial-demand"], 30);
+    assert.equal(config.weights["solar-demand"], 0);
     const latest = silverSolarFeed.at(-1);
     for (const points of [
       [],
@@ -586,7 +654,7 @@ test("solar demand uses its own rights gate and excludes missing, stale, forecas
     }, checkedAt);
     assert.equal(scoreCommodity(gap).indicators.find((metric) => metric.id === "solar-demand").score, null);
     process.env.SILVER_INDUSTRIAL_DEMAND_PUBLIC_USE_CONFIRMED = "false";
-    assert.equal(scoreCommodity(hydrateCommodityObservations(config, feeds, checkedAt)).coverage, 15);
+    assert.equal(scoreCommodity(hydrateCommodityObservations(config, feeds, checkedAt)).coverage, 0);
   } finally {
     process.env.SILVER_SOLAR_DEMAND_PUBLIC_USE_CONFIRMED = "false";
     process.env.SILVER_INDUSTRIAL_DEMAND_PUBLIC_USE_CONFIRMED = "false";
@@ -614,8 +682,8 @@ test("Silver dashboard displays actual solar demand and a partial-coverage score
       assert.equal(card.dataHealth.status, "fresh");
       assert.ok(card.dataHealth.source.includes("included in industrial demand"));
       assert.equal(card.scoreExclusion, null);
-      assert.equal(dashboard.summary.coverage, 35);
-      assert.equal(dashboard.summary.score, 35);
+      assert.equal(dashboard.summary.coverage, 30);
+      assert.equal(dashboard.summary.score, 34);
       assert.equal(dashboard.summary.release.minimumCoverage, 0);
       assert.deepEqual(dashboard.summary.release.missingRequired, []);
     }

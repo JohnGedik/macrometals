@@ -49,7 +49,9 @@ export default async function MetalModelPage({ params }: Props) {
     } else {
       const { cards } = await getCachedCommodityModel(commodity, locale);
       const factors = config.indicators.map(({ id, name }) => ({
-        id, name: name[locale], score: cards.find((card) => card.id === id)?.factorScore ?? null,
+        id, name: name[locale],
+        score: cards.find((card) => card.id === id)?.factorScore ?? null,
+        weightMultiplier: cards.find((card) => card.id === id)?.weightMultiplier ?? 1,
       }));
       content = <MetalModelEditor commodity={commodity} locale={locale} baseWeights={config.weights}
         factors={factors} initialModels={models} initialDefault={defaultResult.data?.model_id ?? null} />;

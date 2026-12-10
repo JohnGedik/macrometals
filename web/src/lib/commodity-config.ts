@@ -44,7 +44,8 @@ function configure(
       id: metric.id, name: metric.name, explanation: metric.explanation,
       unit: units[metric.unit], prefix: metric.unit === "trillion" ? "$" : "",
       tier: metric.tier, digits: metric.digits, changeKind: metric.changeKind, values: metric.values,
-      scoreMode: metric.scoreMode, currentValue: metric.currentValue,
+      scoreMode: metric.scoreMode, scoreTransform: metric.scoreTransform,
+      scoreTransformCap: metric.scoreTransformCap, currentValue: metric.currentValue,
       ...(metric.id === "gold-seasonality" ? { dataHealth: {
         kind: "sourced" as const, status: "fresh" as const, source: "Monthly gold seasonality profile",
         frequency: "monthly" as const, observedAt: null, checkedAt: Date.now() / 1000,

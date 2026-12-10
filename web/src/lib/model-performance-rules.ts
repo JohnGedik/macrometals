@@ -1,7 +1,7 @@
 import type { ScoredIndicator } from "@/lib/commodity-score";
 import type { ModelWeights } from "@/lib/metal-model";
 
-export const scoringEngineVersion = "1.0.0";
+export const scoringEngineVersion = "2.0.0";
 
 export type PerformanceSignal =
   | "strong_bullish"
@@ -34,16 +34,18 @@ export function calculateSnapshotScore(
   publicationBlocked: boolean,
 ): { score: number | null; contributions: SnapshotIndicatorContribution[] } {
   const eligibleWeight = indicators.reduce((total, indicator) =>
-    total + (indicator.score !== null && weights[indicator.id] > 0 ? weights[indicator.id] : 0), 0);
+    total + (indicator.score !== null && weights[indicator.id] > 0
+      ? weights[indicator.id] * (indicator.weightMultiplier ?? 1) : 0), 0);
   const canScore = eligibleWeight > 0 && !publicationBlocked;
   const contributions = indicators.map((indicator) => {
     const weight = weights[indicator.id] ?? 0;
+    const effectiveWeight = weight * (indicator.weightMultiplier ?? 1);
     const normalized = canScore
-      ? indicator.score === null ? 0 : weight / eligibleWeight
+      ? indicator.score === null ? 0 : effectiveWeight / eligibleWeight
       : 0;
     return {
       indicator_name: indicator.id,
-      indicator_weight: weight,
+      indicator_weight: effectiveWeight,
       indicator_value: indicator.current,
       normalized_indicator_score: indicator.score,
       contribution_to_model_score: indicator.score === null
@@ -53,7 +55,8 @@ export function calculateSnapshotScore(
   });
   if (!canScore) return { score: null, contributions };
   const score = Math.round(indicators.reduce((total, indicator) =>
-    total + (indicator.score === null ? 0 : indicator.score * (weights[indicator.id] ?? 0) / eligibleWeight), 0));
+    total + (indicator.score === null ? 0 : indicator.score * (weights[indicator.id] ?? 0)
+      * (indicator.weightMultiplier ?? 1) / eligibleWeight), 0));
   return { score, contributions };
 }
 

@@ -52,6 +52,8 @@ export type CommodityIndicatorConfig = {
   changeKind: "percentage" | "points" | "index-points";
   values?: readonly number[];
   scoreMode?: "change" | "level";
+  scoreTransform?: "bounded-position";
+  scoreTransformCap?: number;
   currentValue?: number;
   observations?: readonly Observation[];
   dataHealth?: IndicatorDataHealth;
@@ -98,11 +100,24 @@ export type ScoredIndicator = {
   change: number | null;
   score: number | null;
   weight: number;
+  weightMultiplier: number;
+  effectiveWeight: number;
   weightedScore: number;
   contribution: number;
   status: ScoreStatus | "unavailable";
   exclusionReason: "sample" | "unapproved" | "unavailable" | null;
 };
+
+function annualWeightMultiplier(point: Observation | undefined, checkedAt: number) {
+  if (point?.reportingPeriod?.frequency !== "annual" || !Number.isFinite(checkedAt)) return 1;
+  const now = new Date(checkedAt * 1000);
+  const year = Number(point.reportingPeriod.start.slice(0, 4));
+  const months = (now.getUTCFullYear() - year) * 12 + now.getUTCMonth() - 11;
+  if (months <= 4) return 1;
+  if (months <= 8) return 0.75;
+  if (months <= 12) return 0.5;
+  return 0.25;
+}
 
 export function scoreCommodity(config: CommodityConfiguration) {
   const { baseline, sensitivity, bullish, bearish, factors } = config.scoreRules;
@@ -131,6 +146,7 @@ export function scoreCommodity(config: CommodityConfiguration) {
     if (!rule || !Number.isFinite(rule.scale) || rule.scale <= 0
       || !Number.isFinite(rule.trendThreshold) || rule.trendThreshold < 0
       || (rule.direction !== -1 && rule.direction !== 1)
+      || indicator.scoreTransform === "bounded-position" && (!Number.isFinite(indicator.scoreTransformCap) || indicator.scoreTransformCap! <= 0)
       || (indicator.observations === undefined && (indicator.scoreMode === "level"
         ? !Number.isFinite(indicator.currentValue ?? indicator.values?.at(-1))
         : !indicator.values || indicator.values.length !== config.years.length || !indicator.values.every(Number.isFinite)))) {
@@ -145,26 +161,32 @@ export function scoreCommodity(config: CommodityConfiguration) {
     const previous = indicator.scoreMode === "level" ? null : observations === undefined ? indicator.values?.at(-2) ?? null : reference?.value ?? null;
     const change = indicator.scoreMode === "level" ? null : current === null || previous === null ? null : indicator.changeKind !== "percentage" ? current - previous
       : previous === 0 ? (observations === undefined ? 0 : null) : (current - previous) / Math.abs(previous) * 100;
-    const scoreInput = indicator.scoreMode === "level" ? current : change;
+    const transformedInput = indicator.scoreTransform === "bounded-position" && current !== null
+      ? Math.max(-indicator.scoreTransformCap!, Math.min(indicator.scoreTransformCap!, current))
+      : null;
+    const scoreInput = transformedInput ?? (indicator.scoreMode === "level" ? current : change);
     const exclusionReason = policy.mode === "sourced-only" && indicator.dataHealth?.kind !== "sourced" ? "sample"
       : policy.mode === "sourced-only" && !policy.approvedIndicators.includes(indicator.id) ? "unapproved"
       : scoreInput === null || (indicator.dataHealth?.kind === "sourced" && indicator.dataHealth.status !== "fresh") ? "unavailable" : null;
     const score = exclusionReason !== null ? null : Math.max(0, Math.min(100, baseline + scoreInput! * rule.direction / rule.scale * sensitivity));
     const weight = config.weights[indicator.id];
+    const weightMultiplier = annualWeightMultiplier(latest, indicator.dataHealth?.checkedAt ?? Date.now() / 1000);
+    const effectiveWeight = weight * weightMultiplier;
     return {
-      id: indicator.id, current, previous, change, score, weight,
-      weightedScore: score === null ? 0 : score * weight / 100,
-      contribution: score === null ? 0 : (score - baseline) * weight / 100,
+      id: indicator.id, current, previous, change, score, weight, weightMultiplier, effectiveWeight,
+      weightedScore: score === null ? 0 : score * effectiveWeight / 100,
+      contribution: score === null ? 0 : (score - baseline) * effectiveWeight / 100,
       status: score === null ? "unavailable" : classifyScoreStatus(score, { bullish, bearish }),
       exclusionReason,
     };
   });
   const coverage = rawIndicators.reduce((total, indicator) => total + (indicator.score === null ? 0 : indicator.weight), 0);
+  const effectiveCoverage = rawIndicators.reduce((total, indicator) => total + (indicator.score === null ? 0 : indicator.effectiveWeight), 0);
   const missingRequired = policy.requiredIndicators.filter((id) => !rawIndicators.some((indicator) => indicator.id === id && indicator.score !== null && indicator.weight > 0));
   const publishable = coverage > 0 && coverage + 1e-8 >= policy.minimumCoverage && missingRequired.length === 0;
   const indicators = rawIndicators.map((indicator) => ({ ...indicator,
-    weightedScore: publishable ? indicator.weightedScore * 100 / coverage : 0,
-    contribution: publishable ? indicator.contribution * 100 / coverage : 0,
+    weightedScore: publishable && effectiveCoverage > 0 ? indicator.weightedScore * 100 / effectiveCoverage : 0,
+    contribution: publishable && effectiveCoverage > 0 ? indicator.contribution * 100 / effectiveCoverage : 0,
   }));
   const score = publishable ? Math.round(indicators.reduce((total, indicator) => total + indicator.weightedScore, 0)) : null;
   const drivers = (positive: boolean) => indicators
@@ -172,5 +194,5 @@ export function scoreCommodity(config: CommodityConfiguration) {
     .sort((first, second) => (positive ? second.contribution - first.contribution : first.contribution - second.contribution)
       || first.id.localeCompare(second.id))
     .slice(0, 3);
-  return { score, coverage, policy, missingRequired, publishable, status: score === null ? "unavailable" as const : classifyScoreStatus(score, { bullish, bearish }), indicators, positiveDrivers: drivers(true), negativeDrivers: drivers(false) };
+  return { score, coverage, effectiveCoverage, policy, missingRequired, publishable, status: score === null ? "unavailable" as const : classifyScoreStatus(score, { bullish, bearish }), indicators, positiveDrivers: drivers(true), negativeDrivers: drivers(false) };
 }

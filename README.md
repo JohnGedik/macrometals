@@ -161,7 +161,11 @@ The same importer now also loads the survey's "of which photovoltaics" sub-row i
 
 Enable the approved deployment with server-only `SILVER_SOLAR_DEMAND_PUBLIC_USE_CONFIRMED=true`; this gate is independent of industrial-demand permission. Refresh both series using `npm run import:silver`, then rebuild. PV uses its own `SILVER-SOLAR-DEMAND` provenance and the same annual freshness/comparison rules. Attribution is "The Silver Institute / Metals Focus", with a link to the source report.
 
-PV is a subset of industrial demand, not an additional non-overlapping physical total. The model preserves its existing correlated-factor weights (industrial 20%, solar 15%) and discloses the overlap in the indicator explanations and PV source label.
+PV is a subset of industrial demand, not an additional non-overlapping physical total. To avoid double-counting, the version 2 system model weights industrial demand at 30% and solar demand at 0%. Solar remains visible as context and remains available to customized models.
+
+### Scoring engine, version 2
+
+Annual observations retain 100% effective weight through month 4 after period end, 75% through month 8, 50% through month 12, and 25% through the final allowed reporting-lag month. Aggregate scores normalize across effective age-adjusted weight while coverage continues to disclose the original configured weight. COT factors score the signed net position capped at plus or minus 50 thousand contracts, avoiding unstable percentage changes near zero. Existing personal-model weights are preserved.
 
 ### China precious-metals premiums
 

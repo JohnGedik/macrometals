@@ -59,6 +59,9 @@ export type IndicatorCardData = {
   score?: number;
   factorScore?: number | null;
   scoreExclusion?: "sample" | "unapproved" | "unavailable" | null;
+  modelWeight?: number;
+  effectiveWeight?: number;
+  weightMultiplier?: number;
   commodityName?: string;
   priceCorrelation?: number;
   priceRelationshipEvidence?: PriceRelationshipEvidence;
@@ -80,6 +83,7 @@ export type IndicatorCardData = {
 export type MacroScoreSummary = {
   score: number | null;
   coverage: number;
+  effectiveCoverage: number;
   dataMix: { sourcedWeight: number; sampleWeight: number; excludedWeight: number };
   release: { mode: "sourced-only" | "research"; minimumCoverage: number; missingRequired: string[]; approvedCount: number; referenceSampleWeight: number };
   status: Impact;
@@ -717,13 +721,16 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
           },
         } : {}),
       }), factorScore: result.indicators[index].score, scoreExclusion: result.indicators[index].exclusionReason, dataHealth: metric.dataHealth,
+      modelWeight: result.indicators[index].weight,
+      effectiveWeight: result.indicators[index].effectiveWeight,
+      weightMultiplier: result.indicators[index].weightMultiplier,
       ninetyDayChange: metric.dataHealth?.kind === "sourced" && metric.dataHealth.frequency === "daily" ? formatChange(change90) : undefined };
   });
   const { score, status } = result;
   const classification = score === null ? t.unavailable : score <= 25 ? t.severity.low : score <= 50 ? t.severity.moderate : score <= 75 ? t.severity.elevated : t.severity.high;
   const driverLabel = (driver: (typeof result.indicators)[number]) => ({
     id: driver.id, name: config.indicators.find((indicator) => indicator.id === driver.id)!.name[locale],
-    contribution: driver.contribution, weight: driver.weight, score: driver.score!,
+    contribution: driver.contribution, weight: driver.effectiveWeight, score: driver.score!,
   });
   const sourcedWeight = result.indicators.reduce((total, item, index) => total + (item.score !== null && config.indicators[index].dataHealth?.kind === "sourced" ? item.weight : 0), 0);
   const sampleWeight = result.coverage - sourcedWeight;
@@ -732,6 +739,7 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
     summary: {
       score,
       coverage: result.coverage,
+      effectiveCoverage: result.effectiveCoverage,
       dataMix: { sourcedWeight, sampleWeight, excludedWeight: 100 - result.coverage },
       release: {
         mode: result.policy.mode, minimumCoverage: result.policy.minimumCoverage,

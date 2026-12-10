@@ -21,6 +21,8 @@ export type GoldMetricSeed = {
   weight: number;
   values?: readonly number[];
   scoreMode?: "change" | "level";
+  scoreTransform?: "bounded-position";
+  scoreTransformCap?: number;
   currentValue?: number;
 };
 
@@ -44,6 +46,6 @@ export const goldMacroSeed = {
     { id: "breakeven", nameKey: "breakeven", tier: 1, unit: "percent", digits: 2, changeKind: "points", favorableDirection: 1, changeScale: 0.25, weight: 5, values: [1.58, 1.99, 2.0, 1.63, 1.69, 2.0, 2.76, 2.16, 2.27, 2.29, 2.34] },
     { id: "m2", nameKey: "m2", tier: 1, unit: "trillion", digits: 1, changeKind: "percentage", favorableDirection: 1, changeScale: 5, weight: 10, values: [12.3, 13.3, 13.7, 14.4, 15.4, 19.1, 21.6, 21.2, 20.8, 21.5, 22.2] },
     { id: "geopolitical-risk", nameKey: "geopoliticalRisk", tier: 2, unit: "index", digits: 0, changeKind: "percentage", favorableDirection: 1, changeScale: 30, weight: 5, values: [80, 85, 72, 91, 79, 105, 95, 175, 125, 110, 155] },
-    { id: "cot-positioning", nameKey: "cotPositioning", tier: 2, unit: "thousand-contracts", digits: 0, changeKind: "percentage", favorableDirection: 1, changeScale: 20, weight: 5, values: [150, 80, 90, 120, 140, 110, 220, 250, 180, 210, 165] },
+    { id: "cot-positioning", nameKey: "cotPositioning", tier: 2, unit: "thousand-contracts", digits: 0, changeKind: "percentage", favorableDirection: 1, changeScale: 50, scoreTransform: "bounded-position", scoreTransformCap: 50, weight: 5, values: [150, 80, 90, 120, 140, 110, 220, 250, 180, 210, 165] },
   ] satisfies readonly GoldMetricSeed[],
 };
