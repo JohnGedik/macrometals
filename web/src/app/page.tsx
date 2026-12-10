@@ -41,12 +41,22 @@ export default async function HomePage() {
   return (
     <>
       <div className="market-note"><span>{t.strapline}</span></div>
+      <section className="home-intro content-width" aria-labelledby="home-title">
+        <div>
+          <p className="eyebrow">{t.introEyebrow}</p>
+          <h1 id="home-title">{t.introTitle}</h1>
+        </div>
+        <div className="home-intro-summary">
+          <p>{t.introSummary}</p>
+          <div className="home-intro-actions">
+            <Link className="button-primary" href="#market-overview">{t.viewSignals} <ArrowDownRight size={16} /></Link>
+            <Link className="home-intro-secondary" href="#market-context">{t.compareMarkets} <ArrowUpRight size={15} /></Link>
+          </div>
+        </div>
+      </section>
       <div className="home-dashboard-sections">
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketOverview} />}>
           <HomeMarketOverview locale={locale} />
-        </Suspense>
-        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketComparison} />}>
-          <HomeMarketComparison locale={locale} />
         </Suspense>
         <section className="latest-section content-width">
           <div className="section-heading">
@@ -55,18 +65,41 @@ export default async function HomePage() {
           </div>
           <div className="analysis-live-news-layout">
             <div className="article-grid analysis-article-grid">
-              {articles.map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+              {articles.slice(0, 4).map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
             </div>
             <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
               <LiveNewsColumn surface="home" locale={locale} />
             </Suspense>
           </div>
         </section>
-        <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
-          <HomeGeopolitics locale={locale} />
-        </Suspense>
+        <div className="home-secondary-sections content-width" id="market-context">
+          <details className="home-secondary-panel" open>
+            <summary>
+              <span><span className="eyebrow">{t.macroSnapshot}</span><strong>{t.marketContextTitle}</strong></span>
+              <span className="home-secondary-action">{t.compareMarkets}</span>
+            </summary>
+            <Suspense fallback={<MacroDataLoading className="home-dashboard-loading" message={t.loadingMarketComparison} />}>
+              <HomeMarketComparison locale={locale} />
+            </Suspense>
+          </details>
+          <details className="home-secondary-panel">
+            <summary>
+              <span><span className="eyebrow">{t.globalRisk}</span><strong>{t.globalRiskTitle}</strong></span>
+              <span className="home-secondary-action">{t.exploreRisk}</span>
+            </summary>
+            <Suspense fallback={<MacroDataLoading className="home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
+              <HomeGeopolitics locale={locale} />
+            </Suspense>
+          </details>
+        </div>
       </div>
-      <CommodityQuiz locale={locale} leaders={quizLeaderboard.leaders} signedIn={quizLeaderboard.signedIn} />
+      <details className="home-quiz-disclosure content-width">
+        <summary>
+          <span><span className="eyebrow">{t.dailyQuizEyebrow}</span><strong>{t.dailyQuizTitle}</strong></span>
+          <span className="home-secondary-action">{t.openQuiz}</span>
+        </summary>
+        <CommodityQuiz locale={locale} leaders={quizLeaderboard.leaders} signedIn={quizLeaderboard.signedIn} />
+      </details>
 
       <section className="topic-rail" aria-label={t.followSignal}>
         <span className="eyebrow">{t.followSignal}</span>

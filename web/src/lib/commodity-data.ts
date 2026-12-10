@@ -21,6 +21,7 @@ type SourceDefinition = {
   normalizedUnit: string;
   maxAgeDays?: number;
   maxLagMonths?: number;
+  releaseCheckMaxAgeDays?: number;
   geography?: string;
   aggregation?: NonNullable<Observation["provenance"]>["aggregation"];
 };
@@ -29,7 +30,7 @@ const sources: Record<ScoreSource, SourceDefinition> = {
   "real-yields": { source: "FRED / U.S. Treasury · DFII10", url: "https://fred.stlouisfed.org/series/DFII10", seriesId: "DFII10", provider: "fred", frequency: "daily", measurement: "rate", normalizedUnit: "percent", maxAgeDays: 14 },
   "breakeven-5y": { source: "FRED · T5YIE", url: "https://fred.stlouisfed.org/series/T5YIE", seriesId: "T5YIE", provider: "fred", frequency: "daily", measurement: "rate", normalizedUnit: "percent", maxAgeDays: 14 },
   "breakeven-10y": { source: "FRED / Federal Reserve Bank of St. Louis · T10YIE", url: "https://fred.stlouisfed.org/series/T10YIE", seriesId: "T10YIE", provider: "fred", frequency: "daily", measurement: "rate", normalizedUnit: "percent", maxAgeDays: 14 },
-  m2: { source: "FRED / Federal Reserve H.6 · M2SL", url: "https://fred.stlouisfed.org/series/M2SL", seriesId: "M2SL", provider: "fred", frequency: "monthly", measurement: "stock", normalizedUnit: "USD trillions", maxLagMonths: 2 },
+  m2: { source: "FRED / Federal Reserve H.6 · M2SL", url: "https://fred.stlouisfed.org/series/M2SL", seriesId: "M2SL", provider: "fred", frequency: "monthly", measurement: "stock", normalizedUnit: "USD trillions", maxLagMonths: 2, releaseCheckMaxAgeDays: 7 },
   "wgc-central-bank": { source: "World Gold Council · reported official reserve changes", url: "https://www.gold.org/goldhub/data/gold-reserves-by-country", seriesId: wgcCentralBankSeriesId, provider: "wgc", frequency: "monthly", measurement: "flow", normalizedUnit: "tonnes", maxLagMonths: 3 },
   "wgc-etf-holdings": { source: "World Gold Council · global gold ETF holdings", url: "https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows", seriesId: wgcEtfSeriesId, provider: "wgc", frequency: "monthly", measurement: "stock", normalizedUnit: "tonnes", maxLagMonths: 2 },
   "cftc-gold-cot": { source: "CFTC · COMEX Gold Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcGoldCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
@@ -90,7 +91,8 @@ export function hydrateCommodityObservations(config: CommodityConfiguration, fee
         : source.frequency === "annual" ? annualPeriodIsRecent(latest, checkedAt, source.maxLagMonths!)
         : checkedAt - latest.time <= source.maxAgeDays! * 86400);
       const release = sourceId === "m2" ? evidence[sourceId]?.release ?? { status: "unknown" as const, sourceUrl: "https://www.federalreserve.gov/releases/h6/default.htm", checkedAt } : undefined;
-      const releaseRecent = release && Number.isFinite(release.checkedAt) && release.checkedAt <= checkedAt && checkedAt - release.checkedAt <= 86400;
+      const releaseRecent = release && Number.isFinite(release.checkedAt) && release.checkedAt <= checkedAt
+        && checkedAt - release.checkedAt <= (source.releaseCheckMaxAgeDays ?? 1) * 86400;
       const releaseUnknown = release && (!releaseRecent || release.status === "unknown");
       const releaseMismatch = release && (release.status !== "matched" || release.referencePeriod !== latest?.reportingPeriod?.label);
       const status = !rights.allowed || observedAt === null || releaseUnknown ? "unavailable" : recent && !releaseMismatch ? "fresh" : "stale";

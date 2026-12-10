@@ -399,6 +399,50 @@ textarea:focus-visible {
   letter-spacing: 0.035em;
 }
 
+.home-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr);
+  align-items: end;
+  gap: 64px;
+  padding: 56px 0 52px;
+}
+
+.home-intro h1 {
+  max-width: 700px;
+  margin: 12px 0 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(40px, 5vw, 66px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -.025em;
+}
+
+.home-intro-summary > p {
+  max-width: 470px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.home-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 25px;
+}
+
+.home-intro-secondary,
+.home-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .lead-story {
   position: relative;
   display: flex;
@@ -743,7 +787,7 @@ textarea:focus-visible {
 .home-dashboard-sections {
   display: grid;
   gap: 22px;
-  padding: 34px 0 16px;
+  padding: 0 0 16px;
 }
 .home-market-moves,
 .home-market-comparison,
@@ -808,6 +852,92 @@ textarea:focus-visible {
 .home-macro-score-status { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; color: var(--muted); font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .home-macro-score-track { height: 4px; margin-top: 13px; }
 .home-macro-score-track span { background: var(--score-tone); }
+.home-score-context {
+  display: grid;
+  gap: 4px;
+  margin-top: 11px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.home-score-context span + span {
+  min-height: 28px;
+  color: var(--muted);
+}
+.home-score-disclaimer {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.home-score-disclaimer a {
+  margin-left: 4px;
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-secondary-sections {
+  display: grid;
+  gap: 12px;
+}
+.home-secondary-panel,
+.home-quiz-disclosure {
+  border: 1px solid var(--line);
+  background: var(--paper-light);
+}
+.home-secondary-panel > summary,
+.home-quiz-disclosure > summary {
+  display: flex;
+  min-height: 82px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 24px;
+  cursor: pointer;
+  list-style: none;
+}
+.home-secondary-panel > summary::-webkit-details-marker,
+.home-quiz-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.home-secondary-panel > summary > span:first-child,
+.home-quiz-disclosure > summary > span:first-child {
+  display: grid;
+  gap: 5px;
+}
+.home-secondary-panel > summary strong,
+.home-quiz-disclosure > summary strong {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+}
+.home-secondary-panel > summary .home-secondary-action::after,
+.home-quiz-disclosure > summary .home-secondary-action::after {
+  content: "+";
+  font-size: 18px;
+  font-weight: 400;
+}
+.home-secondary-panel[open] > summary .home-secondary-action::after,
+.home-quiz-disclosure[open] > summary .home-secondary-action::after {
+  content: "−";
+}
+.home-secondary-panel > .home-market-comparison,
+.home-secondary-panel > .home-geopolitics {
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  box-shadow: none;
+}
+.home-quiz-disclosure {
+  margin-top: 6px;
+  margin-bottom: 42px;
+}
+.home-quiz-disclosure > .commodity-quiz {
+  width: 100%;
+  margin-bottom: 0;
+}
 .home-market-comparison {
   --section-accent: #58748b;
   --section-surface: #f0f3f4;
@@ -4301,6 +4431,15 @@ textarea:focus-visible {
     width: calc(100% - 40px);
   }
 
+  .home-intro {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 38px 0 36px;
+  }
+  .home-intro h1 { font-size: clamp(39px, 10vw, 54px); }
+  .home-intro-summary > p { font-size: 14px; }
+  .home-intro-actions { margin-top: 20px; }
+
   .latest-section,
   .related-section {
     padding-top: 50px;
@@ -4345,7 +4484,7 @@ textarea:focus-visible {
   .geopolitics-indicators { padding-top: 46px; }
   .geopolitics-indicators .indicator-grid { grid-template-columns: 1fr; }
   .geopolitics-indicators .indicator-card:first-child { grid-column: auto; }
-  .home-dashboard-sections { gap: 16px; padding-top: 22px; }
+  .home-dashboard-sections { gap: 16px; padding-top: 0; }
   .home-market-moves,
   .home-market-comparison,
   .home-geopolitics,
@@ -4359,6 +4498,16 @@ textarea:focus-visible {
   .home-market-comparison-panel { padding: 10px 8px; }
   .home-market-comparison-plot { height: 250px; }
   .home-market-comparison-legend { gap: 9px 14px; font-size: 10px; }
+  .home-secondary-panel > summary,
+  .home-quiz-disclosure > summary {
+    min-height: 74px;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .home-secondary-panel > summary strong,
+  .home-quiz-disclosure > summary strong { font-size: 20px; }
+  .home-secondary-action { max-width: 110px; justify-content: flex-end; text-align: right; }
+  .home-quiz-disclosure { margin-bottom: 30px; }
   .commodity-quiz {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;

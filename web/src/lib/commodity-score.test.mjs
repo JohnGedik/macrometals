@@ -1465,7 +1465,14 @@ test("monthly hydration uses a reporting lag policy and preserves scoring restri
     assert.equal(changed.indicators.find((indicator) => indicator.id === "m2").dataHealth.status, "stale");
   }
   const expired = hydrateCommodityObservations(commodityConfigurations.gold, { m2 }, checkedAt + 86401, evidence);
-  assert.equal(expired.indicators.find((indicator) => indicator.id === "m2").dataHealth.status, "unavailable");
+  assert.equal(expired.indicators.find((indicator) => indicator.id === "m2").dataHealth.status, "fresh");
+  const releaseCheckExpired = hydrateCommodityObservations(
+    commodityConfigurations.gold,
+    { m2 },
+    checkedAt + 7 * 86400 + 1,
+    evidence,
+  );
+  assert.equal(releaseCheckExpired.indicators.find((indicator) => indicator.id === "m2").dataHealth.status, "unavailable");
 });
 
 test("forecast, future release and inconsistent unit metadata are rejected", () => {

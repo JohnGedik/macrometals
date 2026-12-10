@@ -15,7 +15,9 @@ export async function HomeMarketOverview({ locale }: { locale: Locale }) {
       getCommodityMarketMove(config),
       getCachedCommodityModel(commodity, locale),
     ]);
-    return { commodity, config, move, summary: model.summary, calculatedAt: model.calculatedAt };
+    const leadingDriver = [...model.summary.positiveDrivers, ...model.summary.negativeDrivers]
+      .sort((first, second) => Math.abs(second.contribution) - Math.abs(first.contribution))[0];
+    return { commodity, config, move, summary: model.summary, calculatedAt: model.calculatedAt, leadingDriver };
   }));
   const t = messages[locale].home;
   const localeCode = locale === "tr" ? "tr-TR" : "en-US";
@@ -30,13 +32,13 @@ export async function HomeMarketOverview({ locale }: { locale: Locale }) {
   });
 
   return (
-    <section className="home-market-moves content-width" aria-labelledby="home-market-overview-title">
+    <section className="home-market-moves content-width" id="market-overview" aria-labelledby="home-market-overview-title">
       <div className="section-heading">
         <div><p className="eyebrow">{t.macroSnapshot}</p><h2 id="home-market-overview-title">{t.marketOverviewTitle}</h2></div>
-        <p className="home-market-moves-note">{t.marketMovesNote} {messages[locale].macro.scoreNotForecast}</p>
+        <p className="home-market-moves-note">{t.marketMovesNote}</p>
       </div>
       <div className="home-market-moves-grid">
-        {cards.map(({ commodity, config, move, summary, calculatedAt }) => (
+        {cards.map(({ commodity, config, move, summary, calculatedAt, leadingDriver }) => (
           <Link className={`home-market-move impact-${summary.status}`} href={`/${commodity}`} key={commodity} prefetch={false}>
             <div className="home-market-move-heading"><h3>{config.name[locale]}</h3><ArrowUpRight size={17} aria-hidden="true" /></div>
             <div className="home-market-move-price">
@@ -52,12 +54,21 @@ export async function HomeMarketOverview({ locale }: { locale: Locale }) {
               <div className="home-macro-score-value"><strong>{summary.score ?? "—"}</strong>{summary.score !== null && <span>/100</span>}</div>
               <div className="home-macro-score-status"><span>{summary.statusLabel}</span><span>{summary.classification}</span></div>
               <div className="stress-track home-macro-score-track" aria-hidden="true"><span style={{ width: `${summary.score ?? 0}%` }} /></div>
+              <div className="home-score-context">
+                <span>{summary.score === null
+                  ? t.scoreWithheld
+                  : t.scoreCoverage.replace("{coverage}", String(Math.round(summary.effectiveCoverage)))}</span>
+                {summary.score !== null && leadingDriver && (
+                  <span>{t.scoreDriver.replace("{driver}", leadingDriver.name)}</span>
+                )}
+              </div>
               <p className="home-market-move-time">{t.scoresUpdated.replace("{time}", date.format(new Date(calculatedAt)))}</p>
             </div>
             <span className="home-market-move-link">{t.marketMovesDashboard} <span aria-hidden="true">→</span></span>
           </Link>
         ))}
       </div>
+      <p className="home-score-disclaimer">{messages[locale].macro.scoreNotForecast} <Link href="/about">{t.scoreMethodology}</Link></p>
     </section>
   );
 }
