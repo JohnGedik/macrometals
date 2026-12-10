@@ -2926,6 +2926,8 @@ textarea:focus-visible {
   margin: 0 0 24px;
   padding-left: 24px;
 }
+.article-prose ul { list-style: disc; }
+.article-prose ol { list-style: decimal; }
 .article-prose table {
   display: block;
   width: 100%;
