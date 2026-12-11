@@ -1,9 +1,10 @@
-import type { MacroScoreSummary, IndicatorCardData } from "@/lib/indicators";
+import type { CommodityHeaderData, MacroScoreSummary, IndicatorCardData } from "@/lib/indicators";
+import type { getCachedCommodityModel } from "@/lib/commodity-model-cache";
 import { messages, type Locale } from "@/lib/i18n";
 import { IndicatorCard } from "@/components/indicator-card";
 import { MacroDrivers } from "@/components/macro-drivers";
 import type { CommodityConfiguration } from "@/lib/commodity-score";
-import { commodityChangesInput } from "@/lib/commodity-changes";
+import { calculateCommodityChanges, commodityChangesInput, rankCommodityChanges } from "@/lib/commodity-changes";
 import { WhatsChangedCard } from "@/components/whats-changed-card";
 import { MacroSummaryCard, MacroSummaryLayout } from "@/components/macro-summary-card";
 import { DriverInsightsTabs } from "@/components/driver-insights-tabs";
@@ -107,6 +108,85 @@ export function IndicatorGroup({ title, cards, locale, comparisonCards = cards }
     <IndicatorCard key={card.id} card={card} locale={locale} comparisonCards={comparisonCards} />)}</div></section>;
 }
 
+export async function CommodityExecutiveSummary({ model, header, locale }: {
+    model: Promise<Awaited<ReturnType<typeof getCachedCommodityModel>>>;
+    header: Promise<CommodityHeaderData>;
+    locale: Locale;
+}) {
+    const [result, market] = await Promise.all([model, header]);
+    const { config, cards, summary: macroScore } = result;
+    const t = messages[locale].macro;
+    const title = locale === "tr"
+      ? `Yönetici Özeti - ${config.name[locale]}`
+      : `Executive Summary - ${config.name[locale]}`;
+    if (macroScore.score === null) {
+      return <MacroSummaryLayout commodity={config.commodity} locale={locale}>
+        <section className="macro-summary-card macro-summary-withheld" aria-labelledby={`${config.commodity}-macro-summary-title`}>
+          <h3 id={`${config.commodity}-macro-summary-title`}>{title}</h3>
+          <p className="macro-summary-text">{t.summaryWithheld}</p>
+        </section>
+      </MacroSummaryLayout>;
+    }
+    const unit = market.unit ? ` USD/${market.unit}` : "";
+    const number = (value: number) => value.toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: 2 });
+    const price = market.price === null ? null : `${number(market.price)}${unit}`;
+    const daily = market.dailyChange === null ? null : `${market.dailyChange >= 0 ? "+" : ""}${market.dailyChange.toFixed(2)}%`;
+    const yearly = market.oneYearReturn === null ? null : `${market.oneYearReturn >= 0 ? "+" : ""}${market.oneYearReturn.toFixed(2)}%`;
+    const lead = locale === "tr"
+      ? `${config.name[locale]} şu anda ${price ?? "fiyatı mevcut değil"} seviyesinde; günlük değişim ${daily ?? "—"}, bir yıllık getiri ${yearly ?? "—"}.`
+      : `${config.name[locale]} is currently ${price ?? "priced at an unavailable level"}, with a ${daily ?? "—"} daily move and a ${yearly ?? "—"} one-year return.`;
+    const driverList = (drivers: typeof macroScore.positiveDrivers, direction: "supporting" | "weighing against") =>
+      drivers.length ? `${drivers.slice(0, 3).map((driver) =>
+        `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${driver.contribution.toFixed(2)} pts`).join(", ")} are ${direction} the score.` : "";
+    const ratingStatus = macroScore.status === "bullish" ? "Bullish" : macroScore.status === "bearish" ? "Bearish" : "Neutral";
+    const ratingDetail = `${config.name.en}’s system macro score is ${macroScore.score}/100 (${ratingStatus}), with ${macroScore.coverage.toFixed(0)}% data coverage. ${
+      macroScore.score >= 60 ? "The model sees a constructive setup" : macroScore.score <= 40 ? "The model sees a pressured setup" : "The model sees a balanced setup"
+    } based on the currently available weighted indicators.`;
+    const changesInput = commodityChangesInput(config);
+    const changes = calculateCommodityChanges(changesInput);
+    const weekly = rankCommodityChanges(changesInput, changes, "weekly");
+    const formatWeekly = (items: typeof weekly.positive) => items.slice(0, 2).map((item) => {
+      const indicator = changesInput.indicators.find((candidate) => candidate.id === item.id)!;
+      const suffix = indicator.changeKind === "percentage" ? "%" : indicator.changeKind === "points" ? " pp" : " index pts";
+      return `${indicator.name.en} ${item.change >= 0 ? "+" : ""}${item.change.toFixed(1)}${suffix}`;
+    });
+    const favorable = formatWeekly(weekly.positive);
+    const unfavorable = formatWeekly(weekly.negative);
+    const weeklyDetail = favorable.length || unfavorable.length
+      ? `Weekly changes: ${favorable.length ? `supportive movement came from ${favorable.join(" and ")}` : "no material favorable movement was available"}; ${unfavorable.length ? `headwinds came from ${unfavorable.join(" and ")}` : "no material unfavorable movement was available"}.`
+      : "Weekly comparison data is not currently available for enough approved indicators to identify a reliable move.";
+    return <MacroSummaryCard
+      title={title}
+      lead={lead}
+      summaryLocale="en"
+      details={[
+        ratingDetail,
+        `${driverList(macroScore.positiveDrivers, "supporting")} ${driverList(macroScore.negativeDrivers, "weighing against")}`.trim(),
+        weeklyDetail,
+      ].filter(Boolean)}
+      input={{
+        commodity: config.commodity,
+        commodityName: config.name[locale],
+        score: macroScore.score,
+        indicatorScores: config.indicators.map((indicator) => {
+          const card = cards.find((candidate) => candidate.id === indicator.id)!;
+          return { id: indicator.id, name: indicator.name[locale], score: card.factorScore ?? NaN, trend: card.trend };
+        }),
+        indicatorWeights: Object.fromEntries(config.indicators.map((indicator) => {
+          const card = cards.find((candidate) => candidate.id === indicator.id);
+          return [indicator.id, card?.effectiveWeight ?? config.weights[indicator.id]];
+        })),
+        topPositiveDrivers: macroScore.positiveDrivers,
+        topNegativeDrivers: macroScore.negativeDrivers,
+        tone: config.summaryTone?.[locale],
+        rules: config.scoreRules,
+      }}
+      locale={locale}
+      isSample={macroScore.dataMix.sampleWeight > 0}
+      dataNote={macroScore.release.mode === "sourced-only" ? t.sourcedOnlySummaryNote : config.scoreSources ? t.mixedSummaryNote : undefined}
+    />;
+}
+
 export function MacroIndicators({ cards, config, locale, macroScore, contextCards, contextSource, commodityPrice }: MacroProps & {
   contextCards: IndicatorCardData[]; contextSource: string; commodityPrice: IndicatorCardData;
 }) {
@@ -127,33 +207,6 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
     : contextCards;
   const comparisonCards = [...cards, ...contextCards, commodityPrice];
   return <>
-      {macroScore && macroScore.score !== null && <MacroSummaryCard input={{
-        commodity: config.commodity,
-        commodityName: config.name[locale],
-        score: macroScore.score,
-        indicatorScores: config.indicators.map((indicator) => {
-          const card = cards.find((candidate) => candidate.id === indicator.id)!;
-          return {
-            id: indicator.id,
-            name: indicator.name[locale],
-            score: card.factorScore ?? NaN,
-            trend: card.trend,
-          };
-        }),
-        indicatorWeights: Object.fromEntries(config.indicators.map((indicator) => {
-          const card = cards.find((candidate) => candidate.id === indicator.id);
-          return [indicator.id, card?.effectiveWeight ?? config.weights[indicator.id]];
-        })),
-        topPositiveDrivers: macroScore.positiveDrivers,
-        topNegativeDrivers: macroScore.negativeDrivers,
-        tone: config.summaryTone?.[locale],
-        rules: config.scoreRules,
-      }} locale={locale} isSample={macroScore.dataMix.sampleWeight > 0} dataNote={macroScore.release.mode === "sourced-only" ? t.sourcedOnlySummaryNote : config.scoreSources ? t.mixedSummaryNote : undefined} />}
-      {macroScore && macroScore.score === null && <MacroSummaryLayout commodity={config.commodity} locale={locale}>
-        <section className="macro-summary-card macro-summary-withheld" aria-labelledby={`${config.commodity}-macro-summary-title`}>
-          <h3 id={`${config.commodity}-macro-summary-title`}>{t.macroSummary}</h3><p className="macro-summary-text">{t.summaryWithheld}</p>
-        </section>
-      </MacroSummaryLayout>}
       {macroScore && <DriverInsightsTabs commodity={config.commodity} locale={locale}
         scoreDrivers={<MacroDrivers summary={macroScore} cards={cards} config={config} locale={locale} />}
         recentChanges={<WhatsChangedCard {...commodityChangesInput(config)} locale={locale} />} />}

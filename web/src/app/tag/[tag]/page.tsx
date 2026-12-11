@@ -8,7 +8,7 @@ import { getTagLabel, messages, type Locale } from "@/lib/i18n";
 import { getCommodityHeaderData, loadCommodityContext } from "@/lib/indicators";
 import { getCachedCommodityModel } from "@/lib/commodity-model-cache";
 import { getCommodityConfiguration } from "@/lib/commodity-config";
-import { MacroIndicators, MacroScorePanel } from "@/components/macro-indicators";
+import { CommodityExecutiveSummary, MacroIndicators, MacroScorePanel } from "@/components/macro-indicators";
 import { CommodityHeader } from "@/components/commodity-header";
 import { MacroDataLoading } from "@/components/macro-data-loading";
 import { isMetalModelCommodity } from "@/lib/metal-model";
@@ -23,6 +23,8 @@ import { isLiveNewsSurface, type LiveNewsSurface } from "@/lib/live-news";
 import { ReleaseCalendar } from "@/components/release-calendar";
 import { easternToday, getReleaseSchedule, releaseSchedules } from "@/lib/release-calendar";
 import Link from "next/link";
+import { AnalystPriceEstimates } from "@/components/analyst-price-estimates";
+import { isAnalystCommodity } from "@/lib/analyst-estimates";
 
 type RouteProps = { params: Promise<{ tag: string }> };
 type IndicatorLoad = {
@@ -186,6 +188,9 @@ export default async function TagPage({ params }: RouteProps) {
   return (
     <section className="listing-page content-width commodity-page">
       <JsonLd value={breadcrumbJsonLd} />
+      <Suspense fallback={<p role="status">{macro.loadingScore}</p>}>
+        <CommodityExecutiveSummary model={model} header={header} locale={locale} />
+      </Suspense>
       <Suspense fallback={<p role="status">{macro.loadingMarket}</p>}>
         <CommodityMarketHeader data={header} name={config.name[locale]} title={config.dashboardTitle[locale]} locale={locale} />
       </Suspense>
@@ -197,9 +202,17 @@ export default async function TagPage({ params }: RouteProps) {
           <CommodityIndicators model={model} context={context} header={header} locale={locale} />
         </Suspense>
       </section>
-      <Suspense fallback={<p role="status">{messages[locale].releaseCalendar.loading}</p>}>
-        <CommodityReleaseCalendar model={model} commodity={config.commodity} locale={locale} />
-      </Suspense>
+      <div className="commodity-release-analysis">
+        <Suspense fallback={<p role="status">{messages[locale].releaseCalendar.loading}</p>}>
+          <CommodityReleaseCalendar model={model} commodity={config.commodity} locale={locale} />
+        </Suspense>
+        {isAnalystCommodity(config.commodity) && <Suspense fallback={<section className="macro-summary-card analyst-estimates-card" aria-live="polite">
+          <h3>{messages[locale].macro.analystEstimatesTitle}</h3>
+          <p className="macro-summary-text">{messages[locale].macro.loadingAnalystEstimates}</p>
+        </section>}>
+          <AnalystPriceEstimates commodity={config.commodity} locale={locale} />
+        </Suspense>}
+      </div>
       {["gold", "silver", "copper"].includes(config.commodity) && <aside className="commodity-miners-link">
         <div>
           <p className="eyebrow">{locale === "tr" ? "Şirket bakışı" : "Company view"}</p>
