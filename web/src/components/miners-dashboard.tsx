@@ -1,24 +1,11 @@
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import type { MinerSectorModel } from "@/lib/miner-model";
-import { MacroSummaryCard } from "@/components/macro-summary-card";
-import type { MacroSummaryInput } from "@/lib/macro-summary";
 import {
   aiscSignals, minerCommodities, minerConfigurations, minerScoreWeights, type MinerCommodity,
 } from "@/lib/miners-data";
 
 type ScoreWeights = typeof minerScoreWeights;
-type MinerMacroContext = {
-  score: number | null;
-  statusLabel: string;
-  classification: string;
-  effectiveCoverage: number;
-  positiveDrivers: readonly { id: string; name: string; contribution: number }[];
-  negativeDrivers: readonly { id: string; name: string; contribution: number }[];
-  summaryInput: MacroSummaryInput;
-  isSample: boolean;
-  dataNote?: string;
-};
 
 export function MinersPageIntro({ locale }: { locale: Locale }) {
   return <header className="miners-page-intro">
@@ -55,34 +42,13 @@ export function MinersScoreModel({ locale, weights = minerScoreWeights, overview
   </section>;
 }
 
-export function MinersDashboard({ commodity, locale, model, macro }: {
-  commodity: MinerCommodity; locale: Locale; model: MinerSectorModel; macro: MinerMacroContext;
+export function MinersDashboard({ commodity, locale, model }: {
+  commodity: MinerCommodity; locale: Locale; model: MinerSectorModel;
 }) {
   const config = minerConfigurations[commodity];
   const currentIndex = minerCommodities.indexOf(commodity);
   const previous = minerCommodities[(currentIndex + minerCommodities.length - 1) % minerCommodities.length];
   const next = minerCommodities[(currentIndex + 1) % minerCommodities.length];
-  const strongestSupport = macro.positiveDrivers[0];
-  const strongestHeadwind = macro.negativeDrivers[0];
-  const macroTone = macro.score === null ? "unavailable"
-    : macro.score >= 60 ? "supportive"
-    : macro.score <= 40 ? "challenging"
-    : "balanced";
-  const costTone = model.score === null ? "unavailable"
-    : model.score >= 60 ? "supportive"
-    : model.score <= 40 ? "challenging"
-    : "balanced";
-  const combinedRead = macroTone === "unavailable" || costTone === "unavailable"
-    ? (locale === "tr"
-      ? "Makro veya maliyet kapsamı eksik olduğu için birleşik bir yön sonuca bağlanmıyor."
-      : "A combined directional read is withheld because macro or cost coverage is incomplete.")
-    : macroTone === costTone
-      ? (locale === "tr"
-        ? `Makro koşullar ve doğrulanmış madenci maliyetleri aynı ${macroTone === "supportive" ? "destekleyici" : macroTone === "challenging" ? "zorlayıcı" : "dengeli"} yönde görüş sağlıyor.`
-        : `Macro conditions and verified miner economics point in the same ${macroTone} direction.`)
-      : (locale === "tr"
-        ? "Metal makrosu ile şirket maliyetlerinin yönü ayrışıyor; sektör görünümü tek başına metal fiyatından çıkarılmamalı."
-        : "The metal macro backdrop and company-cost economics are diverging; the sector cannot be read from metal prices alone.");
   return <>
     <header className="miners-sector-header">
       <div>
@@ -166,58 +132,6 @@ export function MinersDashboard({ commodity, locale, model, macro }: {
           })}</tbody>
         </table>
       </div>
-    </section>
-
-    <section className="miners-macro-analysis" aria-labelledby="miners-macro-analysis-heading">
-      <h2 className="sr-only" id="miners-macro-analysis-heading">{locale === "tr"
-        ? "Makro Göstergelere Dayalı Analizimiz"
-        : "Our Analysis Based on Macro Indicators"}</h2>
-      {macro.score !== null && <MacroSummaryCard input={macro.summaryInput} locale={locale}
-        isSample={macro.isSample} dataNote={macro.dataNote} />}
-      <div className="miners-macro-grid">
-        <article className="miners-macro-score">
-          <span>{config.name[locale]} {locale === "tr" ? "makro puanı" : "macro score"}</span>
-          <strong>{macro.score ?? "—"}{macro.score !== null && <small>/100</small>}</strong>
-          <b>{macro.score === null
-            ? (locale === "tr" ? "Puan mevcut değil" : "Score unavailable")
-            : `${macro.statusLabel} · ${macro.classification}`}</b>
-          <p>{locale === "tr"
-            ? `%${Math.round(macro.effectiveCoverage)} etkin veri kapsamı.`
-            : `${Math.round(macro.effectiveCoverage)}% effective data coverage.`}</p>
-        </article>
-        <article className="miners-macro-driver miners-macro-driver-positive">
-          <span>{locale === "tr" ? "En güçlü destek" : "Strongest support"}</span>
-          <h3>{strongestSupport?.name ?? (locale === "tr" ? "Destekleyen sürücü yok" : "No supporting driver")}</h3>
-          <p>{strongestSupport
-            ? (locale === "tr"
-              ? `Makro modele ${strongestSupport.contribution.toFixed(1)} puan katkı sağlıyor.`
-              : `Contributes ${strongestSupport.contribution.toFixed(1)} points to the macro model.`)
-            : (locale === "tr" ? "Uygun ve güncel gösterge katkısı bulunmuyor." : "No eligible fresh indicator contribution is available.")}</p>
-        </article>
-        <article className="miners-macro-driver miners-macro-driver-negative">
-          <span>{locale === "tr" ? "En güçlü karşıt unsur" : "Strongest headwind"}</span>
-          <h3>{strongestHeadwind?.name ?? (locale === "tr" ? "Karşıt sürücü yok" : "No adverse driver")}</h3>
-          <p>{strongestHeadwind
-            ? (locale === "tr"
-              ? `Makro modelden ${Math.abs(strongestHeadwind.contribution).toFixed(1)} puan çıkarıyor.`
-              : `Subtracts ${Math.abs(strongestHeadwind.contribution).toFixed(1)} points from the macro model.`)
-            : (locale === "tr" ? "Uygun ve güncel karşıt gösterge bulunmuyor." : "No eligible fresh adverse indicator is available.")}</p>
-        </article>
-      </div>
-      <div className="miners-macro-synthesis">
-        <div>
-          <span>{locale === "tr" ? "Birleşik okuma" : "Combined reading"}</span>
-          <p>{combinedRead}</p>
-        </div>
-        <div>
-          <span>{locale === "tr" ? "Madenci maliyet durumu" : "Miner cost condition"}</span>
-          <strong>{model.score ?? "—"}{model.score !== null && "/100"}</strong>
-        </div>
-      </div>
-      <p className="miners-macro-note">{locale === "tr"
-        ? "Bu bölüm metal fiyatını destekleyen veya zayıflatan faktörleri madenci maliyet puanının yanında değerlendirir; iki model tek bir getiri tahminine dönüştürülmez."
-        : "This section evaluates factors supporting or pressuring the metal alongside miner cost economics; the two models are not converted into a return forecast."}</p>
-      <Link className="text-link miners-macro-link" href={`/${commodity}`}>{locale === "tr" ? "Tüm göstergeleri incele" : "Inspect all indicators"} ↗</Link>
     </section>
 
     <section className="miners-cost-focus" aria-labelledby="miners-cost-heading">
