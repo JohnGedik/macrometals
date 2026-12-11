@@ -4175,6 +4175,24 @@ textarea:focus-visible {
 .miners-disclaimer { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
 .miners-pagination { display: flex; justify-content: space-between; gap: 24px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
 .miners-pagination a { color: var(--ink); font-size: 12px; font-weight: 700; text-decoration: none; }
+.miners-etf-strip { margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); background: #f7f3ea; }
+.miners-etf-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
+.miners-etf-heading .eyebrow { margin: 0 0 4px; }
+.miners-etf-heading h2 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 25px; font-weight: 400; }
+.miners-etf-heading > span { max-width: 460px; color: var(--muted); font-size: 10px; line-height: 1.5; text-align: right; }
+.miners-etf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.miners-etf-grid article { padding: 15px; border: 1px solid var(--line); background: var(--paper-light); }
+.miners-etf-symbol { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.miners-etf-symbol > div { min-width: 0; }
+.miners-etf-symbol strong { font-family: var(--font-display), Georgia, serif; font-size: 24px; font-weight: 400; }
+.miners-etf-symbol div > span { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
+.miners-etf-symbol > b { flex-shrink: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.miners-etf-grid dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.miners-etf-grid dt { color: var(--muted); font-size: 8px; text-transform: uppercase; letter-spacing: .05em; }
+.miners-etf-grid dd { margin: 4px 0 0; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.miners-etf-grid .metric-positive { color: #39745e; }
+.miners-etf-grid .metric-negative { color: #bd5a43; }
+.miners-etf-grid article > p, .miners-etf-source { margin: 10px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
 .miners-company-section { margin-top: 32px; }
 .miners-company-section .section-heading > span { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; }
 .miners-company-table-wrap { overflow-x: auto; border: 1px solid var(--line); }
@@ -4809,6 +4827,8 @@ textarea:focus-visible {
   .miners-coverage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .miners-filing-state ul { grid-template-columns: 1fr; }
   .commodity-miners-link { align-items: flex-start; flex-direction: column; }
+  .miners-etf-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .miners-etf-heading > span { text-align: left; }
 }
 
 @media (max-width: 420px) {

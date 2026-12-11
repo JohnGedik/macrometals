@@ -7,6 +7,7 @@ import { isMinerCommodity, minerCommodities, minerConfigurations } from "@/lib/m
 import { JsonLd } from "@/components/json-ld";
 import { absoluteUrl } from "@/lib/seo";
 import { getMinerSectorModel } from "@/lib/miner-model";
+import { getCachedMinerEtfMarketData } from "@/lib/miner-etf-market";
 
 type RouteProps = { params: Promise<{ commodity: string }> };
 
@@ -31,6 +32,7 @@ export default async function MinerCommodityPage({ params }: RouteProps) {
   if (!isMinerCommodity(commodity)) notFound();
   const locale = await getLocale();
   const config = minerConfigurations[commodity];
+  const etfs = await getCachedMinerEtfMarketData(commodity);
   const pageUrl = absoluteUrl(`/miners/${commodity}`);
   const breadcrumb = {
     "@context": "https://schema.org",
@@ -45,6 +47,6 @@ export default async function MinerCommodityPage({ params }: RouteProps) {
   return <section className="listing-page content-width miners-page">
     <JsonLd value={breadcrumb} />
     <Link className="back-link" href="/miners">{locale === "tr" ? "Tüm madenci sektörleri" : "All miner sectors"}</Link>
-    <MinersDashboard commodity={commodity} locale={locale} model={getMinerSectorModel(commodity)} />
+    <MinersDashboard commodity={commodity} locale={locale} model={getMinerSectorModel(commodity)} etfs={etfs} />
   </section>;
 }

@@ -150,7 +150,7 @@ function previousCloseForQuote(series: Series) {
   return null;
 }
 
-function quoteDailyChange(series: Series) {
+export function quoteDailyChange(series: Series) {
   const previousClose = previousCloseForQuote(series);
   return previousClose !== null && previousClose !== 0 ? ((series.current - previousClose) / previousClose) * 100 : null;
 }
@@ -322,6 +322,16 @@ export async function getCommodityMarketMove(config: CommodityConfiguration) {
     dailyChange: dailyChange !== null && Number.isFinite(dailyChange) ? dailyChange : null,
     observedAt: observedAt !== null && Number.isFinite(new Date(observedAt * 1000).getTime()) ? observedAt : null,
   };
+}
+
+export type MinerEtfMarketData = {
+  symbol: string;
+  shortName: string;
+  price: number | null;
+  dailyChange: number | null;
+  oneYearReturn: number | null;
+  relativeReturn: number | null;
+  observedAt: number | null;
 }
 
 async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Promise<Series | null> {

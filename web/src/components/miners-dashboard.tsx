@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import type { MinerSectorModel } from "@/lib/miner-model";
+import type { MinerEtfMarketData } from "@/lib/indicators";
 import {
   aiscSignals, minerCommodities, minerConfigurations, minerScoreWeights, type MinerCommodity,
 } from "@/lib/miners-data";
@@ -42,8 +43,8 @@ export function MinersScoreModel({ locale, weights = minerScoreWeights, overview
   </section>;
 }
 
-export function MinersDashboard({ commodity, locale, model }: {
-  commodity: MinerCommodity; locale: Locale; model: MinerSectorModel;
+export function MinersDashboard({ commodity, locale, model, etfs }: {
+  commodity: MinerCommodity; locale: Locale; model: MinerSectorModel; etfs: readonly MinerEtfMarketData[];
 }) {
   const config = minerConfigurations[commodity];
   const currentIndex = minerCommodities.indexOf(commodity);
@@ -66,6 +67,43 @@ export function MinersDashboard({ commodity, locale, model }: {
         {minerConfigurations[candidate].title[locale]}
       </Link>)}
     </nav>
+
+    <section className="miners-etf-strip" aria-labelledby="miners-etf-heading">
+      <div className="miners-etf-heading">
+        <div>
+          <p className="eyebrow">{locale === "tr" ? "İşlem gören sektör takip araçları" : "Listed sector vehicles"}</p>
+          <h2 id="miners-etf-heading">{locale === "tr" ? "Madenci ETF'leri" : "Miner ETFs"}</h2>
+        </div>
+        <span>{locale === "tr" ? "Getiri, dayanak vadeli işlemlere göre pp farkıyla gösterilir." : "Relative return is shown in percentage points versus the underlying futures benchmark."}</span>
+      </div>
+      <div className="miners-etf-grid">
+        {etfs.map((etf) => {
+          const daily = etf.dailyChange === null ? "—" : `${etf.dailyChange >= 0 ? "+" : ""}${etf.dailyChange.toFixed(2)}%`;
+          const yearly = etf.oneYearReturn === null ? "—" : `${etf.oneYearReturn >= 0 ? "+" : ""}${etf.oneYearReturn.toFixed(1)}%`;
+          const relative = etf.relativeReturn === null ? "—" : `${etf.relativeReturn >= 0 ? "+" : ""}${etf.relativeReturn.toFixed(1)} pp`;
+          const observed = etf.observedAt === null ? null : new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
+            month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          }).format(new Date(etf.observedAt * 1000));
+          return <article key={etf.symbol}>
+            <div className="miners-etf-symbol">
+              <div><strong>{etf.symbol}</strong><span>{etf.shortName}</span></div>
+              <b>{etf.price === null ? "—" : `$${etf.price.toFixed(2)}`}</b>
+            </div>
+            <dl>
+              <div><dt>{locale === "tr" ? "Günlük" : "Daily"}</dt><dd className={etf.dailyChange !== null && etf.dailyChange >= 0 ? "metric-positive" : etf.dailyChange !== null ? "metric-negative" : undefined}>{daily}</dd></div>
+              <div><dt>{locale === "tr" ? "1 yıl" : "1 year"}</dt><dd className={etf.oneYearReturn !== null && etf.oneYearReturn >= 0 ? "metric-positive" : etf.oneYearReturn !== null ? "metric-negative" : undefined}>{yearly}</dd></div>
+              <div><dt>{locale === "tr" ? "Metale göre" : "Vs. metal"}</dt><dd className={etf.relativeReturn !== null && etf.relativeReturn >= 0 ? "metric-positive" : etf.relativeReturn !== null ? "metric-negative" : undefined}>{relative}</dd></div>
+            </dl>
+            <p>{observed
+              ? (locale === "tr" ? `Son gözlem: ${observed}` : `Observed ${observed}`)
+              : (locale === "tr" ? "Piyasa verisi mevcut değil" : "Market data unavailable")}</p>
+          </article>;
+        })}
+      </div>
+      <p className="miners-etf-source">{locale === "tr"
+        ? "Kaynak izni mevcutsa Yahoo Finance fiyat serileri. ETF fiyatı dayanak metalin spot fiyatı değildir."
+        : "Yahoo Finance price series when source permission is enabled. ETF prices are not underlying spot metal prices."}</p>
+    </section>
 
     <section className="miners-score-card" aria-labelledby="miners-score-heading">
       <div>
