@@ -181,30 +181,19 @@ textarea:focus-visible {
   min-height: 24px;
   align-items: center;
   justify-content: center;
-  padding: 2px 4px;
+  padding: 2px 7px;
   border: 0;
   background: transparent;
   color: #b9c3ba;
-  font-size: 16px;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1;
   text-align: center;
-}
-
-.language-flag {
-  display: block;
-  width: 24px;
-  height: 16px;
-  border: 1px solid rgb(0 0 0 / 12%);
-  filter: saturate(.85);
 }
 
 .language-switch a.active {
   background: #d7bd64;
   color: #1c2924;
-}
-
-.language-switch a.active .language-flag {
-  filter: none;
 }
 
 .language-switch a:not(.active):hover {
@@ -4220,11 +4209,19 @@ textarea:focus-visible {
 .miners-etf-grid .metric-positive { color: #39745e; }
 .miners-etf-grid .metric-negative { color: #bd5a43; }
 .miners-etf-grid article > p, .miners-etf-source { margin: 10px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.miners-etf-valuation { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+.miners-etf-valuation > strong { color: var(--ink-soft); font-size: 9px; }
+.miners-etf-grid .miners-etf-valuation dl { margin-top: 8px; padding-top: 0; border-top: 0; }
 .miners-etf-chart { min-width: 0; margin-top: 14px; padding: 16px; border: 1px solid var(--line); background: var(--paper-light); }
 .miners-etf-chart-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; }
 .miners-etf-chart-heading .eyebrow { margin: 0 0 3px; }
 .miners-etf-chart-heading h3 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 25px; font-weight: 400; }
 .miners-etf-chart-heading > span { color: var(--muted); font-size: 10px; text-align: right; }
+.miners-etf-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 9px; font-weight: 700; }
+.miners-etf-chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.miners-etf-chart-legend i { width: 12px; height: 2px; }
+.miners-etf-chart-legend-etf { background: var(--green); }
+.miners-etf-chart-legend-metal { background: var(--yellow); }
 .miners-etf-chart-frame { position: relative; width: 100%; height: 230px; margin-top: 12px; padding-top: 34px; }
 .miners-company-section { margin-top: 32px; }
 .miners-company-section .section-heading > span { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; }

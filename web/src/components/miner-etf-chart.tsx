@@ -21,12 +21,22 @@ function rangeStart(range: PriceRange, end: number) {
   return date.getTime() / 1000;
 }
 
+function utcDay(time: number) {
+  return new Date(time * 1000).toISOString().slice(0, 10);
+}
+
 export function MinerEtfChart({ etf, locale }: { etf: MinerEtfMarketData; locale: Locale }) {
   const [range, setRange] = useState<PriceRange>("1y");
   const localeCode = locale === "tr" ? "tr-TR" : "en-US";
   const history = etf.history;
   const end = history.at(-1)?.time ?? 0;
   const points = history.filter((point) => point.time >= rangeStart(range, end));
+  const metalValues = new Map(etf.metal.history.map((point) => [utcDay(point.time), point.value]));
+  const metalName = etf.metal.name[locale];
+  const pointsWithMetal = points.map((point) => ({
+    ...point,
+    metalValue: metalValues.get(utcDay(point.time)),
+  }));
   const dateFormat = new Intl.DateTimeFormat(localeCode, {
     month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
   });
@@ -45,13 +55,17 @@ export function MinerEtfChart({ etf, locale }: { etf: MinerEtfMarketData; locale
       </div>
       <span>{etf.shortName}</span>
     </div>
+    <div className="miners-etf-chart-legend" aria-hidden="true">
+      <span><i className="miners-etf-chart-legend-etf" />{etf.symbol}</span>
+      <span><i className="miners-etf-chart-legend-metal" />{metalName}</span>
+    </div>
     <div className="miners-etf-chart-frame" role="img" aria-label={`${etf.symbol} ${locale === "tr" ? "fiyat grafiği" : "price chart"}`}>
       <div className="commodity-header-ranges" role="group" aria-label={locale === "tr" ? "Grafik aralığı" : "Chart range"}>
         {ranges.map((value) => <button type="button" key={value} aria-pressed={range === value}
           onClick={() => setRange(value)}>{labels[value]}</button>)}
       </div>
       {points.length ? <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={points} margin={{ top: 10, right: 12, bottom: 3, left: 3 }}>
+        <LineChart data={pointsWithMetal} margin={{ top: 10, right: 12, bottom: 3, left: 3 }}>
           <CartesianGrid stroke="#333333" strokeOpacity={0.18} horizontal vertical />
           <XAxis
             dataKey="time" type="number" domain={["dataMin", "dataMax"]} ticks={compactTicks}
@@ -64,9 +78,15 @@ export function MinerEtfChart({ etf, locale }: { etf: MinerEtfMarketData; locale
             height={20} interval={0} minTickGap={14}
           />
           <YAxis
+            yAxisId="etf"
             dataKey="value" domain={["auto", "auto"]} tickFormatter={formatPrice}
             tick={{ fill: "#888888", fontSize: 9 }} tickLine={false} axisLine={{ stroke: "#888888" }}
             width={58} tickCount={4}
+          />
+          <YAxis
+            yAxisId="metal" orientation="right" dataKey="metalValue" domain={["auto", "auto"]}
+            tickFormatter={formatPrice} tick={{ fill: "#888888", fontSize: 9 }}
+            tickLine={false} axisLine={{ stroke: "#888888" }} width={58} tickCount={4}
           />
           <Tooltip
             cursor={{ stroke: "var(--muted)", strokeDasharray: "4 4" }}
@@ -74,13 +94,18 @@ export function MinerEtfChart({ etf, locale }: { etf: MinerEtfMarketData; locale
               if (!active || !payload?.length) return null;
               return <div className="commodity-chart-tooltip">
                 <span>{dateFormat.format(new Date(Number(label) * 1000))}</span>
-                <strong>{formatPrice(Number(payload[0].value))}</strong>
+                {payload.map((entry) => <strong key={String(entry.dataKey)}>
+                  {entry.dataKey === "value" ? etf.symbol : metalName}: {formatPrice(Number(entry.value))}
+                </strong>)}
               </div>;
             }}
           />
-          <Line type="monotone" dataKey="value" stroke="var(--green)" strokeWidth={2.2}
+          <Line yAxisId="etf" type="monotone" dataKey="value" name={etf.symbol} stroke="var(--green)" strokeWidth={2.2}
             dot={false} activeDot={{ r: 4, fill: "var(--green)", stroke: "var(--paper-light)", strokeWidth: 2 }}
             isAnimationActive={false} />
+          <Line yAxisId="metal" type="monotone" dataKey="metalValue" name={metalName} stroke="var(--yellow)"
+            strokeWidth={1.8} dot={false} activeDot={{ r: 3, fill: "var(--yellow)" }}
+            connectNulls isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer> : <p className="commodity-unavailable">
         {locale === "tr" ? "Fiyat geçmişi mevcut değil" : "Price history unavailable"}

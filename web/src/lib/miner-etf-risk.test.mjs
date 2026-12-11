@@ -20,6 +20,9 @@ test("miner ETF risk uses aligned one-year observations", () => {
   assert.ok(risk.correlation !== null && risk.correlation > 0.7);
   assert.ok(risk.annualizedVolatility !== null && risk.annualizedVolatility > 0);
   assert.ok(risk.maxDrawdown !== null && risk.maxDrawdown < 0);
+  assert.equal(risk.priceRatio, etfValues.at(-1) / metalValues.at(-1));
+  assert.ok(risk.averagePriceRatio !== null && risk.averagePriceRatio > 0);
+  assert.ok(risk.priceRatioDiscount !== null);
 });
 
 test("miner ETF risk remains unavailable with an insufficient aligned sample", () => {
@@ -29,5 +32,6 @@ test("miner ETF risk remains unavailable with an insufficient aligned sample", (
   );
   assert.deepEqual(risk, {
     beta: null, correlation: null, annualizedVolatility: null, maxDrawdown: null,
+    priceRatio: null, averagePriceRatio: null, priceRatioDiscount: null,
   });
 });

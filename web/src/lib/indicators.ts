@@ -328,6 +328,10 @@ export type MinerEtfMarketData = {
   symbol: string;
   shortName: string;
   history: Observation[];
+  metal: {
+    name: { en: string; tr: string };
+    history: Observation[];
+  };
   price: number | null;
   dailyChange: number | null;
   oneYearReturn: number | null;
@@ -336,6 +340,9 @@ export type MinerEtfMarketData = {
   correlation: number | null;
   annualizedVolatility: number | null;
   maxDrawdown: number | null;
+  priceRatio: number | null;
+  averagePriceRatio: number | null;
+  priceRatioDiscount: number | null;
   observedAt: number | null;
 }
 

@@ -24,6 +24,12 @@ const minerMetalSymbols = {
   copper: "HG=F",
 } satisfies Record<MinerCommodity, string>;
 
+const minerMetalNames = {
+  gold: { en: "Gold Futures", tr: "Altın Vadeli İşlemleri" },
+  silver: { en: "Silver Futures", tr: "Gümüş Vadeli İşlemleri" },
+  copper: { en: "Copper Futures", tr: "Bakır Vadeli İşlemleri" },
+} satisfies Record<MinerCommodity, { en: string; tr: string }>;
+
 const getCachedMarketSeries = unstable_cache(
   async (symbol: string, rightsAllowed: boolean) => {
     if (!rightsAllowed) return null;
@@ -60,6 +66,10 @@ export async function getCachedMinerEtfMarketData(commodity: MinerCommodity): Pr
       symbol: etfDefinitions[index].symbol,
       shortName: etfDefinitions[index].shortName,
       history: series?.points ?? [],
+      metal: {
+        name: minerMetalNames[commodity],
+        history: metal?.points ?? [],
+      },
       price: series?.current ?? null,
       dailyChange: series ? quoteDailyChange(series) : null,
       oneYearReturn: etfReturn,

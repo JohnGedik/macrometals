@@ -129,6 +129,16 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
               <div><dt>{locale === "tr" ? "Yıllık oynaklık" : "Annual vol."}</dt><dd>{etf.annualizedVolatility === null ? "—" : `${etf.annualizedVolatility.toFixed(1)}%`}</dd></div>
               <div><dt>{locale === "tr" ? "Maks. düşüş" : "Max drawdown"}</dt><dd>{etf.maxDrawdown === null ? "—" : `${etf.maxDrawdown.toFixed(1)}%`}</dd></div>
             </dl>
+            {commodity === "gold" && <div className="miners-etf-valuation">
+              <strong>{locale === "tr" ? "Altına Göre Değerleme" : "Valuation vs Gold"}</strong>
+              <dl>
+                <div><dt>{locale === "tr" ? `Güncel ${etf.symbol}/Altın Oranı` : `Current ${etf.symbol}/Gold Ratio`}</dt><dd>{etf.priceRatio?.toFixed(4) ?? "—"}</dd></div>
+                <div><dt>{locale === "tr" ? "10Y Ortalama" : "10Y Average"}</dt><dd>{etf.averagePriceRatio?.toFixed(4) ?? "—"}</dd></div>
+                <div><dt>{locale === "tr" ? "İndirim/Prim" : "Discount/Premium"}</dt><dd className={etf.priceRatioDiscount !== null && etf.priceRatioDiscount < 0 ? "metric-positive" : undefined}>
+                  {etf.priceRatioDiscount === null ? "—" : `${etf.priceRatioDiscount > 0 ? "+" : ""}${etf.priceRatioDiscount.toFixed(0)}%`}
+                </dd></div>
+              </dl>
+            </div>}
             <p>{observed
               ? (locale === "tr" ? `Son gözlem: ${observed}` : `Observed ${observed}`)
               : (locale === "tr" ? "Piyasa verisi mevcut değil" : "Market data unavailable")}</p>
