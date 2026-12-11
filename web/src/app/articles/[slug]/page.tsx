@@ -97,6 +97,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
   const supabase = await createSupabaseServerClient();
   const status = await searchParams;
   let currentUserId: string | null = null;
+  let currentVote: -1 | 0 | 1 = 0;
   let saved = false;
   let saveError = false;
   let comments: Array<{
@@ -112,14 +113,20 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
     const { data: { user } } = await supabase.auth.getUser();
     currentUserId = user?.id ?? null;
     if (user) {
-      const { data: savedArticle, error } = await supabase.from("saved_articles")
-        .select("article_id").eq("user_id", user.id).eq("article_id", article.id).maybeSingle();
+      const [savedResult, voteResult] = await Promise.all([
+        supabase.from("saved_articles")
+          .select("article_id").eq("user_id", user.id).eq("article_id", article.id).maybeSingle(),
+        supabase.rpc("get_article_vote_summaries", { article_ids: [article.id] }),
+      ]);
+      const { data: savedArticle, error } = savedResult;
       if (error) {
         console.error("Could not load saved article state", error.code);
         saveError = true;
       } else {
         saved = !!savedArticle;
       }
+      const vote = Number(voteResult.data?.[0]?.user_vote ?? 0);
+      currentVote = vote === -1 || vote === 1 ? vote : 0;
     }
     const { data } = await supabase
       .from("comments")
@@ -159,7 +166,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
             {saveError ? <p role="alert">{communityCopy[locale].failed}</p> : <SaveArticleControl id={article.id} path={`/articles/${article.slug}`} saved={saved} signedIn={!!currentUserId} locale={locale} />}
             <ReportControl type="article" id={article.id} path={`/articles/${article.slug}`} signedIn={!!currentUserId} locale={locale} />
           </div>
-          <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={article.userVote ?? 0} signedIn={currentUserId !== null} locale={locale} />
+          <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={currentVote} signedIn={currentUserId !== null} locale={locale} />
           <div className="article-prose"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
           {commodity && <aside className="article-dashboard-link">
             <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>

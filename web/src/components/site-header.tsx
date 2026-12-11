@@ -9,13 +9,15 @@ import { communityCopy } from "@/lib/community-copy";
 import { messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { isSiteAdmin } from "@/lib/admin";
+import { cookies } from "next/headers";
 
 export async function SiteHeader() {
   const locale = await getLocale();
   const t = messages[locale].header;
   const community = communityCopy[locale];
   const supabase = await createSupabaseServerClient();
-  const { data: { user } = { user: null } } = supabase
+  const hasAuthCookie = (await cookies()).getAll().some(({ name }) => name.startsWith("sb-"));
+  const { data: { user } = { user: null } } = supabase && hasAuthCookie
     ? await supabase.auth.getUser()
     : { data: { user: null } };
   const admin = isSiteAdmin(user);

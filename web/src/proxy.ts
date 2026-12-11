@@ -40,6 +40,9 @@ export async function proxy(request: NextRequest) {
     return response;
   };
 
+  const hasAuthCookie = request.cookies.getAll().some(({ name }) => name.startsWith("sb-"));
+  if (!hasAuthCookie) return nextResponse();
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??

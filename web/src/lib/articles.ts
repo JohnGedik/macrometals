@@ -2,7 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import matter from "gray-matter";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getTagLabel, type Locale } from "@/lib/i18n";
+import { unstable_cache } from "next/cache";
 
 export type Author = {
   id?: string;
@@ -110,25 +112,21 @@ async function getMarkdownArticles(locale: Locale): Promise<Article[]> {
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }
 
-export async function getArticles(locale: Locale = "en"): Promise<Article[]> {
+async function loadArticles(locale: Locale): Promise<Article[]> {
   const [editorial, community] = await Promise.all([getMarkdownArticles(locale), getCommunityArticles(locale)]);
   const bySlug = new Map(community.map((article) => [article.slug, article]));
   for (const article of editorial) bySlug.set(article.slug, article);
   const articles = [...bySlug.values()];
-  const supabase = await createSupabaseServerClient();
-  if (supabase && articles.length) {
-    const { data: summaries } = await supabase.rpc("get_article_vote_summaries", { article_ids: articles.map((article) => article.id) });
-    const voteByArticle = new Map(((summaries ?? []) as VoteSummary[]).map((summary) => [summary.article_id, summary]));
-    for (const article of articles) {
-      const summary = voteByArticle.get(article.id);
-      if (!summary) continue;
-      article.upvotes = Number(summary.upvotes);
-      article.downvotes = Number(summary.downvotes);
-      article.score = article.upvotes - article.downvotes;
-      article.userVote = Number(summary.user_vote) as -1 | 0 | 1;
-    }
-  }
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
+}
+
+const getCachedArticles = unstable_cache(loadArticles, ["public-articles"], {
+  revalidate: 300,
+  tags: ["articles"],
+});
+
+export async function getArticles(locale: Locale = "en"): Promise<Article[]> {
+  return getCachedArticles(locale);
 }
 
 type CommunityRow = {
@@ -160,7 +158,7 @@ type ArticleTranslationRow = {
 };
 
 async function getCommunityArticles(locale: Locale = "en", slug?: string): Promise<Article[]> {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient();
   if (!supabase) return [];
 
   let query = supabase
