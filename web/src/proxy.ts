@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { localeFromAcceptLanguage } from "@/lib/locale-preference";
+import { fetchWithTimeout } from "@/lib/supabase/fetch";
 
 export async function proxy(request: NextRequest) {
   const localeMatch = request.nextUrl.pathname.match(/^\/(en|tr)(?=\/|$)/);
@@ -48,6 +49,8 @@ export async function proxy(request: NextRequest) {
 
   let response = nextResponse();
   const supabase = createServerClient(url, key, {
+    db: { timeout: 2_500, retry: false },
+    global: { fetch: fetchWithTimeout },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet) => {

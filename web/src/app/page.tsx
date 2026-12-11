@@ -35,9 +35,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const locale = await getLocale();
   const t = messages[locale].home;
-  const articles = await getArticles(locale);
   const supabase = await createSupabaseServerClient();
-  const quizLeaderboard = await loadCommodityQuizLeaderboard(supabase);
+  const [articles, quizLeaderboard] = await Promise.all([
+    getArticles(locale),
+    loadCommodityQuizLeaderboard(supabase),
+  ]);
 
   return (
     <>
