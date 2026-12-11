@@ -20,7 +20,7 @@ test("miner ETF risk uses aligned one-year observations", () => {
   assert.ok(risk.correlation !== null && risk.correlation > 0.7);
   assert.ok(risk.annualizedVolatility !== null && risk.annualizedVolatility > 0);
   assert.ok(risk.maxDrawdown !== null && risk.maxDrawdown < 0);
-  assert.equal(risk.priceRatio, etfValues.at(-1) / metalValues.at(-1));
+  assert.equal(risk.priceRatio, metalValues.at(-1) / etfValues.at(-1));
   assert.ok(risk.averagePriceRatio !== null && risk.averagePriceRatio > 0);
   assert.ok(risk.priceRatioDiscount !== null);
 });

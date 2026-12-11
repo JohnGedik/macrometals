@@ -4169,12 +4169,6 @@ textarea:focus-visible {
 .miners-coverage > div { padding: 12px; background: #24372f; }
 .miners-coverage dt { color: #aebcb2; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
 .miners-coverage dd { margin: 5px 0 0; color: var(--paper-light); font-size: 12px; font-weight: 700; }
-.miners-cost-focus { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 24px; margin-top: 28px; padding: 22px 0; border-block: 1px solid var(--line); }
-.miners-cost-focus h2 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 30px; font-weight: 400; }
-.miners-cost-focus p:last-child { max-width: 700px; margin: 9px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
-.miners-cost-formula { display: flex; flex-direction: column; justify-content: center; padding: 16px; border-left: 3px solid var(--copper); background: #f0e9de; }
-.miners-cost-formula span { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .07em; }
-.miners-cost-formula strong { margin-top: 6px; font-family: var(--font-display), Georgia, serif; font-size: 18px; font-weight: 500; }
 .miners-signal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--line); background: var(--line); }
 .miners-signal-grid article { min-height: 175px; padding: 18px; background: var(--paper-light); }
 .miners-signal-grid article > span { color: var(--copper); font-family: var(--font-display), Georgia, serif; font-size: 25px; }
@@ -4187,14 +4181,10 @@ textarea:focus-visible {
 .miners-pagination { display: flex; justify-content: space-between; gap: 24px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
 .miners-pagination a { color: var(--ink); font-size: 12px; font-weight: 700; text-decoration: none; }
 .miners-etf-strip { margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); background: #f7f3ea; }
-.miners-etf-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
-.miners-etf-heading .eyebrow { margin: 0 0 4px; }
-.miners-etf-heading h2 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 25px; font-weight: 400; }
 .miners-help { position: relative; display: inline-flex; margin-left: 6px; vertical-align: middle; }
 .miners-help button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--paper-light); color: var(--muted); cursor: help; }
 .miners-help-tooltip { position: absolute; z-index: 35; top: calc(100% + 7px); left: 0; width: min(320px, calc(100vw - 48px)); padding: 10px 11px; border: 1px solid #617468; background: var(--forest); color: var(--paper-light); font-family: var(--font-body), sans-serif; font-size: 11px; font-weight: 400; line-height: 1.5; text-align: left; text-transform: none; letter-spacing: normal; visibility: hidden; opacity: 0; pointer-events: none; box-shadow: 0 3px 12px rgb(28 41 36 / 16%); }
 .miners-help:hover .miners-help-tooltip, .miners-help:focus-within .miners-help-tooltip { visibility: visible; opacity: 1; }
-.miners-etf-heading > span { max-width: 460px; color: var(--muted); font-size: 10px; line-height: 1.5; text-align: right; }
 .miners-etf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
 .miners-etf-grid article { padding: 15px; border: 1px solid var(--line); background: var(--paper-light); }
 .miners-etf-symbol { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -4209,6 +4199,14 @@ textarea:focus-visible {
 .miners-etf-grid .metric-positive { color: #39745e; }
 .miners-etf-grid .metric-negative { color: #bd5a43; }
 .miners-etf-grid article > p, .miners-etf-source { margin: 10px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.miners-etf-executive-summary { margin-bottom: 14px; padding: 14px 16px; border-left: 3px solid var(--forest); background: var(--paper-light); }
+.miners-etf-executive-summary .eyebrow { margin: 0 0 5px; }
+.miners-etf-executive-summary h3 { margin: 0; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 16px; font-weight: 400; line-height: 1.4; }
+.miners-etf-executive-summary ul { display: grid; gap: 7px; margin: 10px 0 0; padding-left: 18px; list-style: disc outside; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
+.miners-executive-driver { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.miners-executive-driver .eyebrow { margin-bottom: 4px; }
+.miners-executive-driver h4 { margin: 0; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 17px; font-weight: 400; }
+.miners-executive-driver > p:not(.eyebrow) { margin: 5px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
 .miners-etf-valuation { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
 .miners-etf-valuation > strong { color: var(--ink-soft); font-size: 9px; }
 .miners-etf-grid .miners-etf-valuation dl { margin-top: 8px; padding-top: 0; border-top: 0; }
@@ -4869,8 +4867,7 @@ textarea:focus-visible {
     height: 64px;
   }
   .miners-page-intro,
-  .miners-sector-header,
-  .miners-cost-focus { grid-template-columns: 1fr; }
+  .miners-sector-header { grid-template-columns: 1fr; }
   .miners-sector-nav,
   .miners-weight-grid,
   .miners-signal-grid { grid-template-columns: 1fr; }
@@ -4880,8 +4877,6 @@ textarea:focus-visible {
   .miners-coverage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .miners-filing-state ul { grid-template-columns: 1fr; }
   .commodity-miners-link { align-items: flex-start; flex-direction: column; }
-  .miners-etf-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .miners-etf-heading > span { text-align: left; }
   .miners-analysis-grid { grid-template-columns: 1fr; }
   .miners-sector-header .miners-etf-chart { padding: 12px; }
   .miners-sector-header .miners-etf-chart-heading { align-items: flex-start; flex-direction: column; gap: 4px; }

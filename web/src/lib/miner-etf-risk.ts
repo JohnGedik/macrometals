@@ -41,13 +41,13 @@ export function calculateMinerEtfRisk(etf: MarketRiskSeries, metal: MarketRiskSe
     .filter((point) => new Date(point.time * 1000).toISOString().slice(0, 10) <= latestDay && point.value > 0)
     .map((point) => {
       const metalValue = metalHistoryByDay.get(new Date(point.time * 1000).toISOString().slice(0, 10));
-      return metalValue === undefined ? null : point.value / metalValue;
+      return metalValue === undefined ? null : metalValue / point.value;
     })
     .filter((value): value is number => value !== null && Number.isFinite(value));
   const priceRatio = ratios.at(-1) ?? null;
   const averagePriceRatio = ratios.reduce((sum, value) => sum + value, 0) / ratios.length;
   const priceRatioDiscount = priceRatio !== null && averagePriceRatio !== 0
-    ? (priceRatio / averagePriceRatio - 1) * 100
+    ? (averagePriceRatio / priceRatio - 1) * 100
     : null;
   const etfReturns = aligned.slice(1).map((point, index) => point.etf / aligned[index].etf - 1);
   const metalReturns = aligned.slice(1).map((point, index) => point.metal / aligned[index].metal - 1);

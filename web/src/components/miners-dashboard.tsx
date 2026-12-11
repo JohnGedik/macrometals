@@ -10,6 +10,83 @@ import {
 
 type ScoreWeights = typeof minerScoreWeights;
 
+function relationshipLabel(value: number | null, locale: Locale) {
+  if (value === null) return null;
+  if (value >= 0.7) return locale === "tr" ? "güçlü pozitif" : "strong positive";
+  if (value >= 0.4) return locale === "tr" ? "orta düzeyde pozitif" : "moderate positive";
+  if (value >= 0) return locale === "tr" ? "zayıf pozitif" : "weak positive";
+  return locale === "tr" ? "negatif" : "negative";
+}
+
+function executiveEtfSummary(
+  etf: MinerEtfMarketData,
+  locale: Locale,
+  metalName: { en: string; tr: string },
+) {
+  const relationship = relationshipLabel(etf.correlation, locale);
+  const sensitivity = etf.beta === null
+    ? null
+    : locale === "tr"
+      ? `${metalName.tr.toLocaleLowerCase("tr")} %1 hareket ettiğinde tarihsel olarak yaklaşık %${Math.abs(etf.beta).toFixed(2)} ${etf.beta < 0 ? "ters yönde" : "aynı yönde"} hareket etme eğiliminde (${etf.beta.toFixed(2)}x beta)`
+      : `historically moving about ${Math.abs(etf.beta).toFixed(2)}% ${etf.beta < 0 ? "opposite" : "with"} a 1% ${metalName.en.toLowerCase()} move (${etf.beta.toFixed(2)}x beta)`;
+  const valuation = etf.priceRatio !== null
+    && etf.averagePriceRatio !== null
+    && etf.priceRatioDiscount !== null
+    ? locale === "tr"
+      ? `${metalName.tr}/${etf.symbol} oranı ${etf.priceRatio.toFixed(2)}, 10 yıllık ${etf.averagePriceRatio.toFixed(2)} ortalamasına kıyasla ${Math.abs(etf.priceRatioDiscount).toFixed(0)}% ${etf.priceRatioDiscount < 0 ? "göreli iskontoyu" : "göreli primi"} gösteriyor`
+      : `${metalName.en}/${etf.symbol} is ${etf.priceRatio.toFixed(2)} versus a ${etf.averagePriceRatio.toFixed(2)} 10-year average, implying a ${Math.abs(etf.priceRatioDiscount).toFixed(0)}% relative ${etf.priceRatioDiscount < 0 ? "discount" : "premium"}`
+    : null;
+  const momentum = etf.relativeReturn === null
+    ? null
+    : locale === "tr"
+      ? `son bir yılda ${metalName.tr.toLocaleLowerCase("tr")} ${Math.abs(etf.relativeReturn).toFixed(1)} yüzde puan ${etf.relativeReturn >= 0 ? "geride bıraktı" : "gerisinde kaldı"}`
+      : `it has ${etf.relativeReturn >= 0 ? "outperformed" : "underperformed"} ${metalName.en.toLowerCase()} by ${Math.abs(etf.relativeReturn).toFixed(1)} percentage points over the past year`;
+  const risk = etf.annualizedVolatility === null || etf.maxDrawdown === null
+    ? null
+    : locale === "tr"
+      ? `%${etf.annualizedVolatility.toFixed(1)} yıllık oynaklık ve %${Math.abs(etf.maxDrawdown).toFixed(1)} azami düşüş riski taşıyor`
+      : `it carries ${etf.annualizedVolatility.toFixed(1)}% annualized volatility and a ${Math.abs(etf.maxDrawdown).toFixed(1)}% trailing-year drawdown`;
+  const linkage = relationship && (locale === "tr"
+    ? `${etf.symbol}: ${metalName.tr} ile ${relationship} korelasyon (${etf.correlation?.toFixed(2)})`
+    : `${etf.symbol}: ${relationship.charAt(0).toUpperCase()}${relationship.slice(1)} linkage to ${metalName.en.toLowerCase()} (${etf.correlation?.toFixed(2)} correlation)`);
+  return `${[linkage, sensitivity, momentum, valuation, risk].filter(Boolean).join("; ")}.`;
+}
+
+function executiveMetalConclusion(
+  etfs: readonly MinerEtfMarketData[],
+  locale: Locale,
+  metalName: { en: string; tr: string },
+) {
+  const first = etfs[0];
+  const second = etfs[1];
+  if (!first) return null;
+  if (!second || first.beta === null || second.beta === null) {
+    if (first.priceRatioDiscount === null || first.beta === null) return null;
+    return locale === "tr"
+      ? `${first.symbol}, ${metalName.tr.toLocaleLowerCase("tr")} karşısında ${first.beta.toFixed(2)}x beta ile hareket ediyor ve 10 yıllık göreli değerlemesinin %${Math.abs(first.priceRatioDiscount).toFixed(0)} ${first.priceRatioDiscount < 0 ? "altında" : "üstünde"} işlem görüyor.`
+      : `${first.symbol} carries ${first.beta.toFixed(2)}x beta to ${metalName.en.toLowerCase()} and trades ${Math.abs(first.priceRatioDiscount).toFixed(0)}% ${first.priceRatioDiscount < 0 ? "below" : "above"} its 10-year relative valuation level.`;
+  }
+  const higherBeta = Math.abs(second.beta) > Math.abs(first.beta) ? second : first;
+  const lowerBeta = higherBeta.symbol === first.symbol ? second : first;
+  const momentumLeader = first.relativeReturn !== null && second.relativeReturn !== null
+    ? (first.relativeReturn >= second.relativeReturn ? first : second)
+    : null;
+  if (first.priceRatioDiscount === null || second.priceRatioDiscount === null) {
+    return locale === "tr"
+      ? `${higherBeta.symbol}, ${metalName.tr.toLocaleLowerCase("tr")} hareketlerine ${lowerBeta.symbol}'e göre daha yüksek tarihsel kaldıraç sunuyor; daha yüksek oynaklık beklenmelidir.`
+      : `${higherBeta.symbol} offers more historical leverage to ${metalName.en.toLowerCase()} moves than ${lowerBeta.symbol}, with correspondingly higher volatility risk.`;
+  }
+  const moreFavorableValuation = second.priceRatioDiscount < first.priceRatioDiscount ? second : first;
+  if (higherBeta.symbol === moreFavorableValuation.symbol) {
+    return locale === "tr"
+      ? `${higherBeta.symbol}, ${metalName.tr.toLocaleLowerCase("tr")} daha fazla kaldıraç ve daha elverişli göreli değerleme sunuyor; bu, daha yüksek potansiyel ödülü daha yüksek oynaklıkla birleştiriyor.${momentumLeader ? ` Son bir yılda daha güçlü akım ${momentumLeader.symbol} tarafında.` : ""}`
+      : `${higherBeta.symbol} combines greater leverage to ${metalName.en.toLowerCase()} with the more favorable relative valuation of the pair, improving potential upside while increasing volatility risk.${momentumLeader ? ` ${momentumLeader.symbol} currently has the stronger one-year momentum.` : ""}`;
+  }
+  return locale === "tr"
+    ? `${higherBeta.symbol} daha yüksek ${metalName.tr.toLocaleLowerCase("tr")} kaldıracı sunarken, ${moreFavorableValuation.symbol} daha elverişli tarihsel değerleme sağlıyor.${momentumLeader ? ` Son bir yılda göreli momentum ${momentumLeader.symbol} tarafında.` : ""}`
+    : `${higherBeta.symbol} offers more leverage to ${metalName.en.toLowerCase()}, while ${moreFavorableValuation.symbol} has the more favorable historical valuation relative to ${metalName.en.toLowerCase()}.${momentumLeader ? ` ${momentumLeader.symbol} has the stronger one-year relative momentum.` : ""}`;
+}
+
 function MinerHelpTip({ id, label, text }: { id: string; label: string; text: string }) {
   return <span className="miners-help">
     <button type="button" aria-label={label} aria-describedby={id}><Info size={13} aria-hidden="true" /></button>
@@ -69,7 +146,46 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
   const previous = minerCommodities[(currentIndex + minerCommodities.length - 1) % minerCommodities.length];
   const next = minerCommodities[(currentIndex + 1) % minerCommodities.length];
   const primaryEtf = etfs.find((etf) => etf.symbol === { gold: "GDX", silver: "SIL", copper: "COPX" }[commodity]) ?? etfs[0];
+  const metalName = {
+    gold: { en: "Gold", tr: "Altın" },
+    silver: { en: "Silver", tr: "Gümüş" },
+    copper: { en: "Copper", tr: "Bakır" },
+  }[commodity];
+  const metalValuationLabel = {
+    gold: "Altına Göre Değerleme",
+    silver: "Gümüşe Göre Değerleme",
+    copper: "Bakıra Göre Değerleme",
+  }[commodity];
+  const leadingCostMiner = [...model.miners]
+    .filter((miner) => miner.fresh && miner.costScore !== null)
+    .sort((left, right) => (right.costScore ?? 0) - (left.costScore ?? 0))[0];
+  const downsideScenario = model.stressScenarios.find((scenario) => scenario.priceChange === -20);
+  const metalConclusion = executiveMetalConclusion(etfs, locale, metalName);
   return <>
+    <nav className="miners-sector-tabs" aria-label={locale === "tr" ? "Madenci sayfası seç" : "Select miner page"}>
+      {minerCommodities.map((candidate) => <Link key={candidate} href={`/miners/${candidate}`} aria-current={candidate === commodity ? "page" : undefined}>
+        {minerConfigurations[candidate].title[locale]}
+      </Link>)}
+    </nav>
+
+    <section className="miners-etf-strip" aria-label={locale === "tr" ? "ETF yönetici özeti" : "ETF executive summary"}>
+      <section className="miners-etf-executive-summary" aria-label={locale === "tr" ? "Yönetici özeti" : "Executive summary"}>
+        <p className="eyebrow">{locale === "tr" ? "Yönetici özeti" : "Executive summary"}</p>
+        {metalConclusion && <h3>{metalConclusion}</h3>}
+        <ul>
+          {etfs.map((etf) => <li key={etf.symbol}>{executiveEtfSummary(etf, locale, metalName)}</li>)}
+        </ul>
+        <div className="miners-executive-driver">
+          <p className="eyebrow">{locale === "tr" ? "Birincil sürücü" : "Primary driver"}</p>
+          <h4>{config.costBasis[locale]}</h4>
+          <p>{config.costNote[locale]}</p>
+          <p>{locale === "tr"
+            ? `Güncel raporlarda ortalama maliyet marjı ${model.averageCostMargin === null ? "mevcut değil" : `%${(model.averageCostMargin * 100).toFixed(1)}`}.${leadingCostMiner ? ` ${leadingCostMiner.company}, ${leadingCostMiner.costScore} puanla maliyet dayanıklılığında öne çıkıyor.` : ""}${downsideScenario?.medianMargin != null ? ` Fiyatlar %20 düşse bile medyan rapor marjı %${(downsideScenario.medianMargin * 100).toFixed(1)} seviyesinde kalıyor.` : ""}`
+            : `Current reports imply an average cost margin of ${model.averageCostMargin === null ? "unavailable" : `${(model.averageCostMargin * 100).toFixed(1)}%`}.${leadingCostMiner ? ` ${leadingCostMiner.company} leads cost resilience with a score of ${leadingCostMiner.costScore}.` : ""}${downsideScenario?.medianMargin != null ? ` A 20% metal-price decline would leave the median reported margin at ${(downsideScenario.medianMargin * 100).toFixed(1)}%.` : ""}`}</p>
+        </div>
+      </section>
+    </section>
+
     <header className="miners-sector-header">
       <div>
         <p className="eyebrow">{config.name[locale]} · {locale === "tr" ? "Madenci puan kartı" : "Miner scorecard"}</p>
@@ -82,29 +198,7 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
       {primaryEtf && <MinerEtfChart etf={primaryEtf} locale={locale} />}
     </header>
 
-    <nav className="miners-sector-tabs" aria-label={locale === "tr" ? "Madenci sayfası seç" : "Select miner page"}>
-      {minerCommodities.map((candidate) => <Link key={candidate} href={`/miners/${candidate}`} aria-current={candidate === commodity ? "page" : undefined}>
-        {minerConfigurations[candidate].title[locale]}
-      </Link>)}
-    </nav>
-
-    <section className="miners-etf-strip" aria-labelledby="miners-etf-heading">
-      <div className="miners-etf-heading">
-        <div>
-          <p className="eyebrow">{locale === "tr" ? "İşlem gören sektör takip araçları" : "Listed sector vehicles"}</p>
-          <h2 id="miners-etf-heading">
-            {locale === "tr" ? "Madenci ETF'leri" : "Miner ETFs"}
-            <MinerHelpTip
-              id={`${commodity}-etf-help`}
-              label={locale === "tr" ? "ETF ölçütleri hakkında yardım" : "ETF metrics help"}
-              text={locale === "tr"
-                ? "Getiriler fiyat serisindendir. Beta ve korelasyon ETF ile dayanak metal vadeli işleminin günlük getirilerini; oynaklık yıllıklandırılmış günlük hareketleri; maksimum düşüş ise son bir yıldaki zirveden kaybı ölçer."
-                : "Returns come from price series. Beta and correlation compare daily ETF and underlying metal-futures returns; volatility annualizes daily moves; maximum drawdown measures the worst peak-to-trough loss in the trailing year."}
-            />
-          </h2>
-        </div>
-        <span>{locale === "tr" ? "Getiri, dayanak vadeli işlemlere göre pp farkıyla gösterilir." : "Relative return is shown in percentage points versus the underlying futures benchmark."}</span>
-      </div>
+    <section className="miners-etf-strip" aria-label={locale === "tr" ? "ETF metrikleri" : "ETF metrics"}>
       <div className="miners-etf-grid">
         {etfs.map((etf) => {
           const daily = etf.dailyChange === null ? "—" : `${etf.dailyChange >= 0 ? "+" : ""}${etf.dailyChange.toFixed(2)}%`;
@@ -129,16 +223,16 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
               <div><dt>{locale === "tr" ? "Yıllık oynaklık" : "Annual vol."}</dt><dd>{etf.annualizedVolatility === null ? "—" : `${etf.annualizedVolatility.toFixed(1)}%`}</dd></div>
               <div><dt>{locale === "tr" ? "Maks. düşüş" : "Max drawdown"}</dt><dd>{etf.maxDrawdown === null ? "—" : `${etf.maxDrawdown.toFixed(1)}%`}</dd></div>
             </dl>
-            {commodity === "gold" && <div className="miners-etf-valuation">
-              <strong>{locale === "tr" ? "Altına Göre Değerleme" : "Valuation vs Gold"}</strong>
+            <div className="miners-etf-valuation">
+              <strong>{locale === "tr" ? metalValuationLabel : `Valuation vs ${metalName.en}`}</strong>
               <dl>
-                <div><dt>{locale === "tr" ? `Güncel ${etf.symbol}/Altın Oranı` : `Current ${etf.symbol}/Gold Ratio`}</dt><dd>{etf.priceRatio?.toFixed(4) ?? "—"}</dd></div>
-                <div><dt>{locale === "tr" ? "10Y Ortalama" : "10Y Average"}</dt><dd>{etf.averagePriceRatio?.toFixed(4) ?? "—"}</dd></div>
+                <div><dt>{locale === "tr" ? `Güncel ${metalName.tr}/${etf.symbol} Oranı` : `Current ${metalName.en}/${etf.symbol} Ratio`}</dt><dd>{etf.priceRatio?.toFixed(2) ?? "—"}</dd></div>
+                <div><dt>{locale === "tr" ? "10Y Ortalama" : "10Y Average"}</dt><dd>{etf.averagePriceRatio?.toFixed(2) ?? "—"}</dd></div>
                 <div><dt>{locale === "tr" ? "İndirim/Prim" : "Discount/Premium"}</dt><dd className={etf.priceRatioDiscount !== null && etf.priceRatioDiscount < 0 ? "metric-positive" : undefined}>
                   {etf.priceRatioDiscount === null ? "—" : `${etf.priceRatioDiscount > 0 ? "+" : ""}${etf.priceRatioDiscount.toFixed(0)}%`}
                 </dd></div>
               </dl>
-            </div>}
+            </div>
             <p>{observed
               ? (locale === "tr" ? `Son gözlem: ${observed}` : `Observed ${observed}`)
               : (locale === "tr" ? "Piyasa verisi mevcut değil" : "Market data unavailable")}</p>
@@ -340,36 +434,6 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
             </tr>;
           })}</tbody>
         </table>
-      </div>
-    </section>
-
-    <section className="miners-cost-focus" aria-labelledby="miners-cost-heading">
-      <div>
-        <p className="eyebrow">{locale === "tr" ? "Merkezi sürücü" : "Primary driver"}</p>
-        <h2 id="miners-cost-heading">
-          {config.costBasis[locale]}
-          <MinerHelpTip
-            id={`${commodity}-cost-help`}
-            label={locale === "tr" ? "Maliyet tabanı yardımı" : "Cost basis help"}
-            text={locale === "tr"
-              ? "Maliyet şirketin raporladığı birim ve muhasebe politikasını korur. AISC, C1, nakit maliyet ve eşdeğer bazlar aynı şey değildir; bu nedenle orijinal birim ve yan ürün kredileri kaynak notuyla birlikte kalır."
-              : "Cost preserves the issuer's reported basis and accounting policy. AISC, C1, cash cost, and equivalent-ounce figures are not interchangeable, so original units and by-product-credit treatment remain in the source notes."}
-          />
-        </h2>
-        <p>{config.costNote[locale]}</p>
-      </div>
-      <div className="miners-cost-formula">
-        <span>
-          {locale === "tr" ? "Gerçekleşen fiyat marjı" : "Realized-price margin"}
-          <MinerHelpTip
-            id={`${commodity}-margin-help`}
-            label={locale === "tr" ? "Gerçekleşen fiyat marjı yardımı" : "Realized-price margin help"}
-            text={locale === "tr"
-              ? "Gerçekleşen satış fiyatı ile aynı birimdeki raporlanan maliyet arasındaki yüzde farktır. Yüksek değer daha fazla maliyet tamponu gösterir; bununla birlikte kur, korunma, üretim karışımı ve dönem dışı kalemler etkili olabilir."
-              : "The percentage difference between the realized sale price and reported cost in the same unit. A higher value indicates more cost cushion, but FX, hedges, product mix, and non-recurring items can affect the comparison."}
-          />
-        </span>
-        <strong>{locale === "tr" ? "(bildirilen fiyat − maliyet) / bildirilen fiyat" : "(reported price − cost) / reported price"}</strong>
       </div>
     </section>
 
