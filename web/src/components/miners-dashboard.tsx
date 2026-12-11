@@ -142,38 +142,46 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
 
     <section className="miners-score-card" aria-labelledby="miners-score-heading">
       <div>
-        <p className="eyebrow">{locale === "tr" ? "Doğrulanmış maliyet puanı" : "Verified cost score"}</p>
+        <p className="eyebrow">{locale === "tr" ? "Doğrulanmış genel puan" : "Verified overall score"}</p>
         <h2 id="miners-score-heading">
-          {model.score !== null
-            ? (locale === "tr" ? "Maliyet ve marj dayanıklılığı" : "Cost and margin resilience")
+          {model.overallScore !== null
+            ? (locale === "tr" ? "Maliyet gücü ve değerleme dengesi" : "Cost strength and valuation balance")
+            : model.score !== null
+              ? (locale === "tr" ? "Maliyet puanı mevcut; değerleme kapsamı bekleniyor" : "Cost score available; valuation coverage pending")
             : (locale === "tr" ? "Miner puanı için dosya kapsamı hazırlanıyor" : "Miner score filing coverage in progress")}
           <MinerHelpTip
             id={`${commodity}-score-help`}
             label={locale === "tr" ? "Maliyet puanı yardımı" : "Cost score help"}
             text={locale === "tr"
-              ? "Puan gerçekleşen fiyat marjı, aynı maliyet tabanındaki akran maliyet konumu, maliyet eğilimi ve maliyet rehberi değişimini birleştirir. Eksik bileşenler yeniden ağırlıklandırılır ve yorum bir getiri tahmini değildir."
-              : "The score combines realized-price margin, peer cost position within the same cost basis, cost trend, and cost-guidance change. Missing components are reweighted; it is an analytical assessment, not a return forecast."}
+              ? "Genel puan %80 maliyet ve marj puanı ile %20 değerleme puanını birleştirir. Değerleme; ileri veya geçmiş F/K, FD/FAVÖK ve fiyat/serbest nakit akışı akran yüzdelik dilimlerini kullanır. Eksik bileşenler yeniden ağırlıklandırılır."
+              : "The overall score combines an 80% cost-and-margin score with a 20% valuation score. Valuation uses forward or trailing P/E, EV/EBITDA, and P/FCF peer percentiles. Missing components are reweighted."}
           />
         </h2>
-        <p>{model.score !== null
-          ? (locale === "tr" ? "Puan, doğrulanmış şirket raporlarından hesaplanan maliyet ve marj dayanıklılığını yansıtır." : "The score reflects cost and margin resilience calculated from verified company reports.")
+        <p>{model.overallScore !== null
+          ? (locale === "tr" ? "Puan, doğrulanmış şirket temel verileri ile güncel piyasa değerlemesini birleştirir." : "The score combines verified company fundamentals with current market valuation.")
+          : model.score !== null
+            ? (locale === "tr" ? "Yeterli güncel değerleme verisi henüz alınmadı; maliyet puanı yine ayrı gösteriliyor." : "Sufficient current valuation data is not yet available; the cost score remains shown separately.")
           : (locale === "tr" ? "Puan, seçilen şirket evreninin en az %60’ını kapsayan güncel şirket verisi gelene kadar gösterilmeyecektir." : "The score stays withheld until fresh reviewed data covers at least 60% of the selected company universe.")}</p>
         <p className="miners-score-scope">{locale === "tr"
-          ? "Bu, hedeflenen modelin %45 ağırlıklı maliyet ve marj ayağıdır; diğer %55 henüz birleşik puana dahil edilmez."
-          : "This is the 45%-weighted cost and margin pillar; the remaining 55% is not yet included in a composite score."}</p>
+          ? "Mevcut genel puan yalnızca hazır olan maliyet-marj ve değerleme ayaklarını kullanır; diğer model ayakları ayrıca eklenene kadar dahil değildir."
+          : "The current overall score uses only the available cost-margin and valuation pillars; other model pillars remain excluded until implemented separately."}</p>
       </div>
       <div className="miners-score-total">
-        <strong>{model.score ?? "—"}</strong>
+        <strong>{model.overallScore ?? "—"}</strong>
         <span>/100</span>
-        <small>{model.score === null
+        <small>{model.overallScore === null
           ? (locale === "tr" ? "Yeterli kapsam yok" : "Insufficient coverage")
-          : (locale === "tr" ? "Maliyet ve marj puanı" : "Cost and margin score")}</small>
+          : (locale === "tr" ? "Genel puan" : "Overall score")}</small>
       </div>
       <dl className="miners-coverage">
         <div><dt>{locale === "tr" ? "Doğrulanmış şirket kapsamı" : "Verified company coverage"}</dt><dd>{Math.round(model.coverage)}%</dd></div>
+        <div><dt>{locale === "tr" ? "Maliyet ve marj puanı" : "Cost and margin score"}</dt><dd>{model.score ?? "—"}</dd></div>
+        <div><dt>{locale === "tr" ? "Değerleme kapsamı" : "Valuation coverage"}</dt><dd>{Math.round(model.valuationCoverage)}%</dd></div>
+        <div><dt>{locale === "tr" ? "Değerleme puanı" : "Valuation score"}</dt><dd>{model.valuationScore ?? "—"}</dd></div>
         <div><dt>{locale === "tr" ? "Ana maliyet tabanı" : "Primary cost basis"}</dt><dd>{config.costBasis[locale]}</dd></div>
         <div><dt>{locale === "tr" ? "Normalize edilmiş birim" : "Normalized unit"}</dt><dd>{config.costUnit[locale]}</dd></div>
         <div><dt>{locale === "tr" ? "Güncel / seçili" : "Fresh / selected"}</dt><dd>{model.freshCompanies}/{model.companies.length}</dd></div>
+        <div><dt>{locale === "tr" ? "Genel ağırlık" : "Overall weights"}</dt><dd>{locale === "tr" ? "%80 maliyet · %20 değerleme" : "80% cost · 20% valuation"}</dd></div>
       </dl>
     </section>
 
@@ -197,16 +205,100 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
       <div className="miners-company-table-wrap">
         <table className="miners-company-table">
           <thead><tr>
-            <th>{locale === "tr" ? "Şirket" : "Company"}</th>
-            <th>{locale === "tr" ? "Dönem" : "Period"}</th>
-            <th>{locale === "tr" ? "Üretim" : "Production"}</th>
-            <th>{locale === "tr" ? "Maliyet" : "Cost"}</th>
-            <th>{locale === "tr" ? "Birim nakit marjı" : "Cash margin/unit"}</th>
-            <th>{locale === "tr" ? "Maliyet değişimi" : "Cost change"}</th>
-            <th>{locale === "tr" ? "Maliyet rehberi" : "Cost guidance"}</th>
-            <th>{locale === "tr" ? "Fiyat marjı" : "Price margin"}</th>
-            <th>{locale === "tr" ? "Puan" : "Score"}</th>
-            <th>{locale === "tr" ? "Durum" : "Status"}</th>
+            <th>
+              {locale === "tr" ? "Şirket" : "Company"}
+              <MinerHelpTip id={`${commodity}-column-company`} label={locale === "tr" ? "Şirket sütunu yardımı" : "Company column help"} text={locale === "tr"
+                ? "Şirket adı ve borsa sembolü. Raporu bulunan şirket adına tıklanarak kullanılan orijinal kaynak dosyası açılır."
+                : "Company name and exchange ticker. When a reviewed report is available, the company name links to the original source filing."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Dönem" : "Period"}
+              <MinerHelpTip id={`${commodity}-column-period`} label={locale === "tr" ? "Dönem sütunu yardımı" : "Period column help"} text={locale === "tr"
+                ? "Şirketin maliyet, üretim ve marj rakamlarının ait olduğu raporlama döneminin son günü. Dosyalama tarihiyle aynı değildir."
+                : "End date of the reporting period for the cost, production, and margin figures. This is not the filing or review date."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Üretim" : "Production"}
+              <MinerHelpTip id={`${commodity}-column-production`} label={locale === "tr" ? "Üretim sütunu yardımı" : "Production column help"} text={locale === "tr"
+                ? "Şirketin aynı raporda açıkladığı dönem üretimi. Birim, şirket ve metal bazında onaylı kısaltmayla gösterilir; farklı üretim birimleri doğrudan karşılaştırılmaz."
+                : "Period production disclosed in the same report. Units retain the issuer's reporting convention; unlike production units are not compared directly."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Maliyet" : "Cost"}
+              <MinerHelpTip id={`${commodity}-column-cost`} label={locale === "tr" ? "Maliyet sütunu yardımı" : "Cost column help"} text={locale === "tr"
+                ? "Şirketin raporladığı birim maliyet: altın ve gümüşte AISC/eşdeğer, bakırda açıklanan C1, C3 veya nakit maliyet tabanı. Yan ürün kredileri ve muhasebe yöntemi orijinal tanımda tutulur."
+                : "Issuer-reported unit cost: AISC or equivalent for gold and silver, and the disclosed C1, C3, or cash-cost basis for copper. By-product credits and accounting policy follow the original definition."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Birim nakit marjı" : "Cash margin/unit"}
+              <MinerHelpTip id={`${commodity}-column-cash-margin`} label={locale === "tr" ? "Birim nakit marjı yardımı" : "Cash margin per unit help"} text={locale === "tr"
+                ? "Aynı birimde gerçekleşen satış fiyatı eksi bildirilen maliyettir. Örneğin 4.317 − 1.454 = 2.863 USD/ons. Vergi, finansman, sermaye harcaması ve kur farkını kapsamaz."
+                : "Realized sale price minus reported cost in the same unit. For example, 4,317 − 1,454 = 2,863 USD/oz. It excludes tax, financing, capital spending, and currency effects."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Maliyet değişimi" : "Cost change"}
+              <MinerHelpTip id={`${commodity}-column-cost-change`} label={locale === "tr" ? "Maliyet değişimi yardımı" : "Cost change help"} text={locale === "tr"
+                ? "(Güncel maliyet − karşılaştırılabilir önceki maliyet) ÷ önceki maliyet. Negatif değer maliyet düşüşü, pozitif değer maliyet artışıdır. Karşılaştırılabilir önceki dönem yoksa gösterilmez."
+                : "(Current cost − comparable prior cost) ÷ prior cost. A negative value means costs fell and a positive value means costs rose. It is omitted without a comparable prior period."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Maliyet rehberi" : "Cost guidance"}
+              <MinerHelpTip id={`${commodity}-column-guidance`} label={locale === "tr" ? "Maliyet rehberi yardımı" : "Cost guidance help"} text={locale === "tr"
+                ? "Şirketin güncel düşük-yüksek maliyet beklentisi. Parantez içindeki yüzde, güncel rehber orta noktasının önceki orta noktaya göre değişimidir; düşük veya daraltılmış rehber olumlu kabul edilir."
+                : "The company's current low-high cost outlook. The percentage in parentheses is the change from the prior guidance midpoint; lower or reduced guidance is treated as favorable."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Fiyat marjı" : "Price margin"}
+              <MinerHelpTip id={`${commodity}-column-price-margin`} label={locale === "tr" ? "Fiyat marjı yardımı" : "Price margin help"} text={locale === "tr"
+                ? "(Gerçekleşen fiyat − bildirilen maliyet) ÷ gerçekleşen fiyat. Yüksek oran daha geniş maliyet tamponu gösterir ve maliyet puanının marj ayağı için 20%-80% arasında 0-100'e dönüştürülür."
+                : "(Realized price − reported cost) ÷ realized price. A higher percentage indicates more cost cushion and is converted from 20%-80% to a 0-100 contribution in the cost score."} />
+            </th>
+            <th>
+              {locale === "tr" ? "F/K" : "P/E"}
+              <MinerHelpTip id={`${commodity}-column-pe`} label={locale === "tr" ? "Fiyat kazanç oranı yardımı" : "Price-to-earnings help"} text={locale === "tr"
+                ? "Hisse fiyatı ÷ hisse başına tahmini veya gerçekleşen kâr. Pozitif ileri F/K varsa kullanılır; yoksa pozitif geçmiş F/K kullanılır. Daha düşük değer, aynı madenci sektöründeki akranlara göre daha ucuz görülür. Negatif kâr nedeniyle oluşan negatif F/K puanlanmaz; döngüsel kâr ve tek seferlik kalemler oranı bozabilir."
+                : "Share price ÷ forecast or reported earnings per share. Positive forward P/E is preferred; positive trailing P/E is the fallback. Lower is considered cheaper versus miners in the same sector. Negative P/E caused by losses is excluded, and cyclical earnings or one-off items can distort this ratio."} />
+            </th>
+            <th>
+              EV/EBITDA
+              <MinerHelpTip id={`${commodity}-column-ev-ebitda`} label={locale === "tr" ? "FD FAVÖK oranı yardımı" : "EV to EBITDA help"} text={locale === "tr"
+                ? "Şirket değeri (piyasa değeri + borç − nakit) ÷ faiz, vergi, amortisman ve itfa öncesi faaliyet kârı. Sermaye yapısından F/K'dan daha az etkilenir; aynı sektörde daha düşük değer daha ucuz akranı gösterir. Negatif veya eksik FD/FAVÖK hariç tutulur. Madencilikte yüksek yatırım, kur ve emtia-döngüsü kârları karşılaştırmayı etkileyebilir."
+                : "Enterprise value (market cap + debt − cash) ÷ earnings before interest, taxes, depreciation, and amortization. It is less sensitive to capital structure than P/E; lower values imply a cheaper sector peer. Missing or negative EV/EBITDA is excluded. Heavy capital spending, FX, and cyclical commodity earnings can affect comparability."} />
+            </th>
+            <th>
+              {locale === "tr" ? "F/SNA" : "P/FCF"}
+              <MinerHelpTip id={`${commodity}-column-price-fcf`} label={locale === "tr" ? "Fiyat serbest nakit akışı oranı yardımı" : "Price to free cash flow help"} text={locale === "tr"
+                ? "Piyasa değeri ÷ serbest nakit akışı. Düşük oran, piyasadaki değere karşılık daha fazla nakit üretimi anlamına gelir. Yalnızca pozitif son dönem TTM/SNA kullanılır. Nakit harcamaları, işletme sermayesi ve büyük proje yatırımları yıllar arasında geçici değişebildiği için oran tek başına karar ölçütü değildir."
+                : "Market capitalization ÷ free cash flow. A lower ratio means the market price buys more cash generation. Only positive trailing-period free cash flow is used. Working-capital swings and major growth projects can temporarily distort annual free cash flow, so this is not a standalone decision metric."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Maliyet puanı" : "Cost score"}
+              <MinerHelpTip id={`${commodity}-column-cost-score`} label={locale === "tr" ? "Maliyet puanı yardımı" : "Cost score help"} text={locale === "tr"
+                ? "Dört bileşenli 0-100 maliyet puanı: fiyat marjı %40, aynı maliyet tabanındaki akran maliyet konumu %30, maliyet eğilimi %20 ve maliyet rehberi değişimi %10. Eksik bileşenler kalan ağırlıklara göre yeniden ölçeklenir; değerleme içermez."
+                : "A 0-100 operating score: price margin 40%, peer cost position within the same cost basis 30%, cost trend 20%, and cost-guidance revision 10%. Missing components are reweighted across available inputs; valuation is excluded."} />
+            </th>
+            <th>
+              {locale === "tr" ? "Değerleme puanı" : "Valuation score"}
+              <MinerHelpTip id={`${commodity}-column-valuation-score`} label={locale === "tr" ? "Değerleme puanı yardımı" : "Valuation score help"} text={locale === "tr"
+                ? "Aynı emtia sektöründeki pozitif çarpanların yüzdelik sıralamasıyla hesaplanan 0-100 puandır: F/K %40, FD/FAVÖK %30 ve F/SNA %30. Daha düşük çarpan daha yüksek puan verir. Negatif veya eksik çarpan hariç tutulur ve kalanlar yeniden ağırlıklandırılır. Tek şirketlik karşılaştırmada yüzdelik puanı üretilmez."
+                : "A 0-100 peer percentile score using positive multiples within the same commodity sector: P/E 40%, EV/EBITDA 30%, and P/FCF 30%. A lower multiple earns a higher score. Negative or missing multiples are excluded and remaining components are reweighted. No percentile score is generated for a single-company peer group."} />
+            </th>
+            <th className="miners-score-column">
+              {locale === "tr" ? "Genel puan" : "Overall score"}
+              <MinerHelpTip
+                id={`${commodity}-company-score-help`}
+                label={locale === "tr" ? "Genel şirket puanı yardımı" : "Overall company score help"}
+                text={locale === "tr"
+                  ? "Genel puan %80 maliyet ve %20 değerleme puanıdır. Değerleme, negatif veya eksik çarpanları hariç tutar ve kalan F/K, FD/FAVÖK ve F/SNA bileşenlerini yeniden ağırlıklandırır."
+                  : "The overall score is 80% cost and 20% valuation. Valuation excludes missing or negative multiples and reweights the available P/E, EV/EBITDA, and P/FCF components."}
+              />
+            </th>
+            <th>
+              {locale === "tr" ? "Durum" : "Status"}
+              <MinerHelpTip id={`${commodity}-column-status`} label={locale === "tr" ? "Durum sütunu yardımı" : "Status column help"} text={locale === "tr"
+                ? "Raporun dönem tarihine göre güncellik durumudur. Güncel: son 210 gün; eski: bu sürenin dışında; rapor bekleniyor: seçili şirket için uygun doğrulanmış maliyet raporu yok. Değerleme durumu ayrıca değerleme kapsamı kartında gösterilir."
+                : "Filing freshness based on the reporting-period date. Fresh means within 210 days; stale means older than that; report pending means no compatible reviewed cost filing exists for the selected company. Valuation availability is shown separately in the coverage card."} />
+            </th>
           </tr></thead>
           <tbody>{model.companies.map((company) => {
             const miner = model.miners.find((item) => item.ticker === company.ticker);
@@ -225,7 +317,12 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
                 ? `${miner.guidanceLow.toLocaleString(locale)}–${miner.guidanceHigh.toLocaleString(locale)} ${miner.costUnit}${miner.guidanceVariance !== null ? ` (${miner.guidanceVariance >= 0 ? "+" : ""}${miner.guidanceVariance.toFixed(1)}%)` : ""}`
                 : "—"}</td>
               <td>{miner ? `${(miner.costMargin * 100).toFixed(1)}%` : "—"}</td>
+              <td title={miner?.valuationData?.peBasis ?? undefined}>{miner?.valuationData?.peRatio?.toFixed(1) ?? "—"}</td>
+              <td>{miner?.valuationData?.enterpriseToEbitda?.toFixed(1) ?? "—"}</td>
+              <td>{miner?.valuationData?.priceToFreeCashFlow?.toFixed(1) ?? "—"}</td>
               <td>{miner?.costScore ?? "—"}</td>
+              <td>{miner?.valuationScore ?? "—"}</td>
+              <td className="miners-score-column"><strong>{miner?.overallScore ?? "—"}</strong></td>
               <td>{miner?.fresh
                 ? <span className="miners-status miners-status-fresh">{locale === "tr" ? "Güncel" : "Fresh"}</span>
                 : <span className="miners-status">{miner
@@ -235,6 +332,9 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
           })}</tbody>
         </table>
       </div>
+      <p className="miners-valuation-note">{locale === "tr"
+        ? "F/K, ileri değer mevcutsa onu, aksi halde pozitif geçmiş F/K'yı kullanır. F/SNA, piyasa değerinin serbest nakit akışına bölünmesidir. Kaynak izni etkinse Yahoo Finance değerleme verileri kullanılır; negatif, eksik veya eski çarpanlar puanlanmaz."
+        : "P/E uses positive forward earnings when available, otherwise positive trailing P/E. P/FCF is market capitalization divided by free cash flow. When source permission is enabled, valuation metrics come from Yahoo Finance; negative, missing, or stale multiples are excluded."}</p>
     </section>
 
     <section className="miners-cost-focus" aria-labelledby="miners-cost-heading">

@@ -4236,6 +4236,10 @@ textarea:focus-visible {
 .miners-company-table td:first-child strong { display: block; color: var(--ink); }
 .miners-company-table td:first-child strong a { color: inherit; }
 .miners-company-table td:first-child > span { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+.miners-company-table th.miners-score-column { border-color: #c7a33e; background: var(--yellow); color: var(--forest); font-weight: 800; text-align: center; }
+.miners-company-table td.miners-score-column { min-width: 68px; border-right: 1px solid #ddcc95; border-left: 1px solid #ddcc95; background: #fff7d9; color: var(--forest); text-align: center; }
+.miners-company-table td.miners-score-column strong { color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 18px; font-weight: 600; }
+.miners-valuation-note { margin: 9px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; }
 .miners-status { display: inline-flex; padding: 4px 7px; border: 1px solid var(--line); color: var(--muted); font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 .miners-status-fresh { border-color: #7e9c89; background: #edf3ee; color: #39745e; }
 .miners-analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 32px; padding: 24px 0; border-block: 1px solid var(--line); }

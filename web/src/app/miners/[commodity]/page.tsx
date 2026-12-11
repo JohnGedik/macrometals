@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/json-ld";
 import { absoluteUrl, localizedAlternates, localePath } from "@/lib/seo";
 import { getMinerSectorModel } from "@/lib/miner-model";
 import { getCachedMinerEtfMarketData } from "@/lib/miner-etf-market";
+import { getCachedMinerValuationData } from "@/lib/miner-valuation-market";
 
 type RouteProps = { params: Promise<{ commodity: string }> };
 
@@ -31,7 +32,10 @@ export default async function MinerCommodityPage({ params }: RouteProps) {
   if (!isMinerCommodity(commodity)) notFound();
   const locale = await getLocale();
   const config = minerConfigurations[commodity];
-  const etfs = await getCachedMinerEtfMarketData(commodity);
+  const [etfs, valuations] = await Promise.all([
+    getCachedMinerEtfMarketData(commodity),
+    getCachedMinerValuationData(commodity),
+  ]);
   const localizedPagePath = localePath(`/miners/${commodity}`, locale);
   const pageUrl = absoluteUrl(localizedPagePath);
   const breadcrumb = {
@@ -46,6 +50,6 @@ export default async function MinerCommodityPage({ params }: RouteProps) {
 
   return <section className="listing-page content-width miners-page">
     <JsonLd value={breadcrumb} />
-    <MinersDashboard commodity={commodity} locale={locale} model={getMinerSectorModel(commodity)} etfs={etfs} />
+    <MinersDashboard commodity={commodity} locale={locale} model={getMinerSectorModel(commodity, new Date(), valuations)} etfs={etfs} />
   </section>;
 }

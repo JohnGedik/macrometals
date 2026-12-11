@@ -100,8 +100,8 @@ export const minerScoreWeights = [
     weight: 10,
     title: { en: "Valuation", tr: "Değerleme" },
     description: {
-      en: "EV/EBITDA, price/free-cash-flow, and price-to-net-asset-value where comparable.",
-      tr: "Karşılaştırılabilir olduğunda FD/FAVÖK, fiyat/serbest nakit akışı ve fiyat/net varlık değeri.",
+      en: "Forward or trailing P/E, EV/EBITDA, and price/free-cash-flow, compared within each miner peer group.",
+      tr: "Madenci akran grubu içinde ileri veya geçmiş F/K, FD/FAVÖK ve fiyat/serbest nakit akışı karşılaştırması.",
     },
   },
   {

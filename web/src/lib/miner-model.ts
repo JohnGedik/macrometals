@@ -24,6 +24,16 @@ export type MinerReport = {
   notes: string | null;
 };
 
+export type MinerValuationData = {
+  ticker: string;
+  peRatio: number | null;
+  peBasis: "forward" | "trailing" | null;
+  enterpriseToEbitda: number | null;
+  priceToFreeCashFlow: number | null;
+  observedAt: number;
+  sourceUrl: string;
+};
+
 type MinerCompany = { ticker: string; name: string };
 type MinerSectorData = { etfs: string[]; companies: MinerCompany[]; reports: MinerReport[] };
 type MinerSnapshotFile = {
@@ -42,6 +52,12 @@ export type ScoredMiner = MinerReport & {
   peerCostPercentile: number | null;
   marginPercentile: number | null;
   costScore: number | null;
+  valuationData: MinerValuationData | null;
+  pePercentile: number | null;
+  evToEbitdaPercentile: number | null;
+  priceToFcfPercentile: number | null;
+  valuationScore: number | null;
+  overallScore: number | null;
 };
 
 export type MinerStressScenario = {
@@ -68,6 +84,11 @@ export type MinerSectorModel = {
   coverage: number;
   publishable: boolean;
   score: number | null;
+  valuationCompanies: number;
+  valuationCoverage: number;
+  valuationPublishable: boolean;
+  valuationScore: number | null;
+  overallScore: number | null;
   averageCostMargin: number | null;
   averageCost: number | null;
   costUnit: string | null;
@@ -76,6 +97,7 @@ export type MinerSectorModel = {
 };
 
 const freshMaxAgeDays = 210;
+const valuationMaxAgeDays = 7;
 const publicationCoverage = 60;
 const validDate = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(`${value}T00:00:00Z`));
@@ -128,7 +150,11 @@ function parseSnapshotFile(): MinerSnapshotFile {
   return data;
 }
 
-export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()): MinerSectorModel {
+export function getMinerSectorModel(
+  commodity: MinerCommodity,
+  asOf = new Date(),
+  valuations: readonly MinerValuationData[] = [],
+): MinerSectorModel {
   const data = parseSnapshotFile();
   const sector = data.sectors[commodity];
   if (!sector) throw new Error(`Missing miner sector: ${commodity}`);
@@ -146,6 +172,16 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
       : report.costBasis === "aisc" || report.costBasis === "silver-aisc" || report.costBasis === "silver-equivalent-aisc"));
   const margins = comparable.map((report) => (report.realizedPrice - report.cost) / report.realizedPrice);
   const asOfMs = asOf.getTime();
+  const valuationByTicker = new Map(valuations
+    .filter((valuation) => valuation.observedAt * 1000 <= asOfMs
+      && asOfMs - valuation.observedAt * 1000 <= valuationMaxAgeDays * 86400000)
+    .map((valuation) => [valuation.ticker, valuation]));
+  const valuationPeers = (key: "peRatio" | "enterpriseToEbitda" | "priceToFreeCashFlow") => comparable
+    .map((report) => valuationByTicker.get(report.ticker)?.[key])
+    .filter((value): value is number => value !== null && value !== undefined && value > 0);
+  const pePeers = valuationPeers("peRatio");
+  const evToEbitdaPeers = valuationPeers("enterpriseToEbitda");
+  const priceToFcfPeers = valuationPeers("priceToFreeCashFlow");
   const miners: ScoredMiner[] = comparable.map((report) => {
     const ageDays = Math.floor((asOfMs - Date.parse(`${report.periodEnd}T00:00:00Z`)) / 86400000);
     const fresh = ageDays >= 0 && ageDays <= freshMaxAgeDays;
@@ -178,18 +214,53 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
       { value: guidanceScore, weight: 10 },
     ].filter((item): item is { value: number; weight: number } => item.value !== null);
     const weight = components.reduce((total, item) => total + item.weight, 0);
+    const costScore = weight
+      ? Math.round(components.reduce((total, item) => total + item.value * item.weight, 0) / weight)
+      : null;
+    const valuationData = valuationByTicker.get(report.ticker) ?? null;
+    const pePercentile = valuationData?.peRatio && valuationData.peRatio > 0 && pePeers.length > 1
+      ? percentileLowerIsBetter(valuationData.peRatio, pePeers)
+      : null;
+    const evToEbitdaPercentile = valuationData?.enterpriseToEbitda && valuationData.enterpriseToEbitda > 0 && evToEbitdaPeers.length > 1
+      ? percentileLowerIsBetter(valuationData.enterpriseToEbitda, evToEbitdaPeers)
+      : null;
+    const priceToFcfPercentile = valuationData?.priceToFreeCashFlow && valuationData.priceToFreeCashFlow > 0 && priceToFcfPeers.length > 1
+      ? percentileLowerIsBetter(valuationData.priceToFreeCashFlow, priceToFcfPeers)
+      : null;
+    const valuationComponents = [
+      { value: pePercentile, weight: 40 },
+      { value: evToEbitdaPercentile, weight: 30 },
+      { value: priceToFcfPercentile, weight: 30 },
+    ].filter((item): item is { value: number; weight: number } => item.value !== null);
+    const valuationWeight = valuationComponents.reduce((total, item) => total + item.weight, 0);
+    const valuationScore = valuationWeight
+      ? Math.round(valuationComponents.reduce((total, item) => total + item.value * item.weight, 0) / valuationWeight)
+      : null;
     return {
       ...report, ageDays, fresh, costMargin, cashMarginPerUnit, costTrend, guidanceVariance,
-      peerCostPercentile, marginPercentile,
-      costScore: weight ? Math.round(components.reduce((total, item) => total + item.value * item.weight, 0) / weight) : null,
+      peerCostPercentile, marginPercentile, costScore, valuationData, pePercentile,
+      evToEbitdaPercentile, priceToFcfPercentile, valuationScore,
+      overallScore: costScore !== null && valuationScore !== null
+        ? Math.round(costScore * 0.8 + valuationScore * 0.2)
+        : null,
     };
   });
   const freshMiners = miners.filter((miner) => miner.fresh && miner.costScore !== null);
+  const valuationMiners = freshMiners.filter((miner) => miner.valuationScore !== null);
   const coveredCompanies = new Set(latest.map((report) => report.ticker)).size;
   const coverage = sector.companies.length ? coveredCompanies / sector.companies.length * 100 : 0;
   const publishable = coverage >= publicationCoverage && freshMiners.length >= Math.ceil(sector.companies.length * 0.6);
   const score = publishable
     ? Math.round(freshMiners.reduce((total, miner) => total + miner.costScore!, 0) / freshMiners.length)
+    : null;
+  const valuationCoverage = sector.companies.length ? valuationMiners.length / sector.companies.length * 100 : 0;
+  const valuationPublishable = publishable
+    && valuationMiners.length >= Math.ceil(sector.companies.length * 0.6);
+  const valuationScore = valuationPublishable
+    ? Math.round(valuationMiners.reduce((total, miner) => total + miner.valuationScore!, 0) / valuationMiners.length)
+    : null;
+  const overallScore = score !== null && valuationScore !== null
+    ? Math.round(score * 0.8 + valuationScore * 0.2)
     : null;
   const freshMargins = freshMiners.map((miner) => miner.costMargin).sort((a, b) => a - b);
   const stressScenarios = [-20, -10, 10].map((priceChange) => {
@@ -206,6 +277,8 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
   return {
     commodity, reviewedAt: data.reviewedAt, etfs: sector.etfs, companies: sector.companies, miners,
     coveredCompanies, freshCompanies: freshMiners.length, coverage, publishable, score,
+    valuationCompanies: valuationMiners.length, valuationCoverage, valuationPublishable,
+    valuationScore, overallScore,
     averageCostMargin: freshMiners.length
       ? freshMiners.reduce((total, miner) => total + miner.costMargin, 0) / freshMiners.length
       : null,
