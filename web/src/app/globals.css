@@ -4201,12 +4201,11 @@ textarea:focus-visible {
 .miners-etf-grid article > p, .miners-etf-source { margin: 10px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
 .miners-etf-executive-summary { margin-bottom: 14px; padding: 14px 16px; border-left: 3px solid var(--forest); background: var(--paper-light); }
 .miners-etf-executive-summary .eyebrow { margin: 0 0 5px; }
-.miners-etf-executive-summary h3 { margin: 0; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 16px; font-weight: 400; line-height: 1.4; }
-.miners-etf-executive-summary ul { display: grid; gap: 7px; margin: 10px 0 0; padding-left: 18px; list-style: disc outside; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
-.miners-executive-driver { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.miners-executive-driver .eyebrow { margin-bottom: 4px; }
-.miners-executive-driver h4 { margin: 0; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 17px; font-weight: 400; }
-.miners-executive-driver > p:not(.eyebrow) { margin: 5px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
+.miners-etf-executive-summary h3 { margin: 0 0 10px; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 22px; font-weight: 400; line-height: 1.3; }
+.miners-executive-outlook { display: grid; gap: 10px; margin: 10px 0 0; padding-left: 20px; color: var(--ink-soft); font-size: 12px; line-height: 1.65; list-style: disc outside; }
+.miners-etf-executive-summary .miners-executive-lead { color: var(--ink); font-size: 13px; font-weight: 700; }
+.miners-executive-driver { margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+.miners-executive-driver span { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
 .miners-etf-valuation { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
 .miners-etf-valuation > strong { color: var(--ink-soft); font-size: 9px; }
 .miners-etf-grid .miners-etf-valuation dl { margin-top: 8px; padding-top: 0; border-top: 0; }
