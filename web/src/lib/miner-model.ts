@@ -36,10 +36,25 @@ export type ScoredMiner = MinerReport & {
   ageDays: number;
   fresh: boolean;
   costMargin: number;
+  cashMarginPerUnit: number;
   costTrend: number | null;
+  guidanceVariance: number | null;
   peerCostPercentile: number | null;
   marginPercentile: number | null;
   costScore: number | null;
+};
+
+export type MinerStressScenario = {
+  priceChange: number;
+  medianMargin: number | null;
+  negativeMarginCount: number;
+};
+
+export type MinerMarginDistribution = {
+  low: number | null;
+  median: number | null;
+  high: number | null;
+  sampleSize: number;
 };
 
 export type MinerSectorModel = {
@@ -56,6 +71,8 @@ export type MinerSectorModel = {
   averageCostMargin: number | null;
   averageCost: number | null;
   costUnit: string | null;
+  marginDistribution: MinerMarginDistribution;
+  stressScenarios: readonly MinerStressScenario[];
 };
 
 const freshMaxAgeDays = 210;
@@ -98,6 +115,13 @@ function clamp(value: number) {
   return Math.max(0, Math.min(100, value));
 }
 
+function median(values: readonly number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 function parseSnapshotFile(): MinerSnapshotFile {
   const data = snapshotData as unknown as MinerSnapshotFile;
   if (data.version !== 1 || !data.sectors) throw new Error("Invalid miner snapshot version");
@@ -126,22 +150,26 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
     const ageDays = Math.floor((asOfMs - Date.parse(`${report.periodEnd}T00:00:00Z`)) / 86400000);
     const fresh = ageDays >= 0 && ageDays <= freshMaxAgeDays;
     const costMargin = (report.realizedPrice - report.cost) / report.realizedPrice;
+    const cashMarginPerUnit = report.realizedPrice - report.cost;
     const costTrend = report.previousCost && report.previousCost > 0
       ? (report.cost - report.previousCost) / report.previousCost * 100
       : null;
-    const costPeers = comparable.filter((candidate) => candidate.costBasis === report.costBasis).map((candidate) => candidate.cost);
-    const peerCostPercentile = costPeers.length > 1 ? percentileLowerIsBetter(report.cost, costPeers) : null;
-    const marginScore = clamp((costMargin - 0.2) / 0.6 * 100);
-    const marginPercentile = percentileHigherIsBetter(costMargin, margins);
-    const trendScore = costTrend === null ? null : clamp(50 - costTrend * 2.5);
     const guidanceMidpoint = report.guidanceLow !== null && report.guidanceHigh !== null
       ? (report.guidanceLow + report.guidanceHigh) / 2
       : null;
     const previousGuidanceMidpoint = report.guidancePreviousLow !== null && report.guidancePreviousHigh !== null
       ? (report.guidancePreviousLow + report.guidancePreviousHigh) / 2
       : null;
-    const guidanceScore = guidanceMidpoint !== null && previousGuidanceMidpoint !== null && previousGuidanceMidpoint > 0
-      ? clamp(50 - (guidanceMidpoint - previousGuidanceMidpoint) / previousGuidanceMidpoint * 250)
+    const guidanceVariance = guidanceMidpoint !== null && previousGuidanceMidpoint !== null && previousGuidanceMidpoint > 0
+      ? (guidanceMidpoint - previousGuidanceMidpoint) / previousGuidanceMidpoint * 100
+      : null;
+    const costPeers = comparable.filter((candidate) => candidate.costBasis === report.costBasis).map((candidate) => candidate.cost);
+    const peerCostPercentile = costPeers.length > 1 ? percentileLowerIsBetter(report.cost, costPeers) : null;
+    const marginScore = clamp((costMargin - 0.2) / 0.6 * 100);
+    const marginPercentile = percentileHigherIsBetter(costMargin, margins);
+    const trendScore = costTrend === null ? null : clamp(50 - costTrend * 2.5);
+    const guidanceScore = guidanceVariance !== null
+      ? clamp(50 - guidanceVariance * 2.5)
       : null;
     const components = [
       { value: marginScore, weight: 40 },
@@ -151,7 +179,8 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
     ].filter((item): item is { value: number; weight: number } => item.value !== null);
     const weight = components.reduce((total, item) => total + item.weight, 0);
     return {
-      ...report, ageDays, fresh, costMargin, costTrend, peerCostPercentile, marginPercentile,
+      ...report, ageDays, fresh, costMargin, cashMarginPerUnit, costTrend, guidanceVariance,
+      peerCostPercentile, marginPercentile,
       costScore: weight ? Math.round(components.reduce((total, item) => total + item.value * item.weight, 0) / weight) : null,
     };
   });
@@ -162,6 +191,18 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
   const score = publishable
     ? Math.round(freshMiners.reduce((total, miner) => total + miner.costScore!, 0) / freshMiners.length)
     : null;
+  const freshMargins = freshMiners.map((miner) => miner.costMargin).sort((a, b) => a - b);
+  const stressScenarios = [-20, -10, 10].map((priceChange) => {
+    const stressedMargins = freshMiners.map((miner) => {
+      const stressedPrice = miner.realizedPrice * (1 + priceChange / 100);
+      return (stressedPrice - miner.cost) / stressedPrice;
+    });
+    return {
+      priceChange,
+      medianMargin: median(stressedMargins),
+      negativeMarginCount: stressedMargins.filter((margin) => margin < 0).length,
+    };
+  });
   return {
     commodity, reviewedAt: data.reviewedAt, etfs: sector.etfs, companies: sector.companies, miners,
     coveredCompanies, freshCompanies: freshMiners.length, coverage, publishable, score,
@@ -172,5 +213,12 @@ export function getMinerSectorModel(commodity: MinerCommodity, asOf = new Date()
       ? freshMiners.reduce((total, miner) => total + miner.cost, 0) / freshMiners.length
       : null,
     costUnit: freshMiners[0]?.costUnit ?? null,
+    marginDistribution: {
+      low: freshMargins[0] ?? null,
+      median: median(freshMargins),
+      high: freshMargins.at(-1) ?? null,
+      sampleSize: freshMargins.length,
+    },
+    stressScenarios,
   };
 }

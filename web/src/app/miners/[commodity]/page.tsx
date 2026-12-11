@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MinersDashboard } from "@/components/miners-dashboard";
 import { getLocale } from "@/lib/locale";
@@ -46,7 +45,6 @@ export default async function MinerCommodityPage({ params }: RouteProps) {
 
   return <section className="listing-page content-width miners-page">
     <JsonLd value={breadcrumb} />
-    <Link className="back-link" href="/miners">{locale === "tr" ? "Tüm madenci sektörleri" : "All miner sectors"}</Link>
     <MinersDashboard commodity={commodity} locale={locale} model={getMinerSectorModel(commodity)} etfs={etfs} />
   </section>;
 }

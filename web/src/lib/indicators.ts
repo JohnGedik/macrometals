@@ -327,10 +327,15 @@ export async function getCommodityMarketMove(config: CommodityConfiguration) {
 export type MinerEtfMarketData = {
   symbol: string;
   shortName: string;
+  history: Observation[];
   price: number | null;
   dailyChange: number | null;
   oneYearReturn: number | null;
   relativeReturn: number | null;
+  beta: number | null;
+  correlation: number | null;
+  annualizedVolatility: number | null;
+  maxDrawdown: number | null;
   observedAt: number | null;
 }
 

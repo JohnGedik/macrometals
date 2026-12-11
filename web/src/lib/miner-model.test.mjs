@@ -10,7 +10,12 @@ test("gold miner model publishes only after reviewed filing coverage is sufficie
   assert.equal(model.companies.length, 5);
   assert.equal(model.freshCompanies, 4);
   assert.ok(model.miners.every((miner) => miner.sourceUrl.startsWith("https://")));
-  assert.equal(model.miners.find((miner) => miner.ticker === "NEM").cost, 1454);
+  const newmont = model.miners.find((miner) => miner.ticker === "NEM");
+  assert.equal(newmont.cost, 1454);
+  assert.equal(newmont.cashMarginPerUnit, 2863);
+  assert.equal(model.marginDistribution.sampleSize, 4);
+  assert.equal(model.stressScenarios.length, 3);
+  assert.ok(model.stressScenarios.every((scenario) => scenario.medianMargin !== null));
 });
 
 test("silver model publishes a basis-aware partial score", () => {
@@ -27,4 +32,5 @@ test("copper model publishes with separately labeled cash-cost bases", () => {
   assert.equal(copper.publishable, true);
   assert.notEqual(copper.score, null);
   assert.ok(copper.miners.every((miner) => miner.peerCostPercentile === null));
+  assert.ok(copper.miners.every((miner) => miner.cashMarginPerUnit > 0));
 });

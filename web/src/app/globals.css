@@ -4125,7 +4125,7 @@ textarea:focus-visible {
 .miners-page-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 500px); align-items: end; gap: 12px 48px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
 .miners-page-intro .eyebrow { grid-column: 1 / -1; margin: 0; }
 .miners-page-intro h1, .miners-sector-header h1 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: clamp(42px, 7vw, 72px); font-weight: 400; line-height: 1; }
-.miners-page-intro > p:last-child, .miners-sector-header > div > p:last-child { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.7; }
+.miners-page-intro > p:last-child, .miners-sector-header > div > p:not(.eyebrow) { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.7; }
 .miners-sector-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0 42px; }
 .miners-sector-nav a { display: flex; min-height: 78px; align-items: center; justify-content: space-between; padding: 18px; border: 1px solid var(--line); background: var(--paper-light); color: var(--ink); font-family: var(--font-display), Georgia, serif; font-size: 20px; text-decoration: none; transition: border-color 160ms ease, transform 160ms ease; }
 .miners-sector-nav a:hover { border-color: var(--copper); transform: translateY(-2px); }
@@ -4140,9 +4140,11 @@ textarea:focus-visible {
 .miners-weight-card .stress-track span { background: var(--copper); }
 .miners-weight-card p, .miners-method-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
 .miners-method-note { margin-top: 14px; padding-left: 12px; border-left: 2px solid var(--copper); }
-.miners-sector-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 28px; padding: 22px 0 28px; }
+.miners-sector-header { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(420px, 1.2fr); align-items: center; gap: 36px; padding: 22px 0 28px; }
 .miners-sector-header .eyebrow { margin: 0 0 9px; }
-.miners-sector-header > div > p:last-child { max-width: 720px; margin-top: 14px; }
+.miners-sector-header > div > p:not(.eyebrow) { max-width: 560px; margin-top: 14px; }
+.miners-sector-header > div > .text-link { display: inline-flex; margin-top: 16px; }
+.miners-sector-header .miners-etf-chart { margin-top: 0; }
 .miners-sector-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 24px; }
 .miners-sector-tabs a { padding: 9px 13px; border: 1px solid var(--line); color: var(--ink-soft); font-size: 11px; font-weight: 700; text-decoration: none; }
 .miners-sector-tabs a[aria-current="page"] { border-color: var(--forest); background: var(--forest); color: var(--paper-light); }
@@ -4179,6 +4181,10 @@ textarea:focus-visible {
 .miners-etf-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
 .miners-etf-heading .eyebrow { margin: 0 0 4px; }
 .miners-etf-heading h2 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 25px; font-weight: 400; }
+.miners-help { position: relative; display: inline-flex; margin-left: 6px; vertical-align: middle; }
+.miners-help button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--paper-light); color: var(--muted); cursor: help; }
+.miners-help-tooltip { position: absolute; z-index: 35; top: calc(100% + 7px); left: 0; width: min(320px, calc(100vw - 48px)); padding: 10px 11px; border: 1px solid #617468; background: var(--forest); color: var(--paper-light); font-family: var(--font-body), sans-serif; font-size: 11px; font-weight: 400; line-height: 1.5; text-align: left; text-transform: none; letter-spacing: normal; visibility: hidden; opacity: 0; pointer-events: none; box-shadow: 0 3px 12px rgb(28 41 36 / 16%); }
+.miners-help:hover .miners-help-tooltip, .miners-help:focus-within .miners-help-tooltip { visibility: visible; opacity: 1; }
 .miners-etf-heading > span { max-width: 460px; color: var(--muted); font-size: 10px; line-height: 1.5; text-align: right; }
 .miners-etf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
 .miners-etf-grid article { padding: 15px; border: 1px solid var(--line); background: var(--paper-light); }
@@ -4188,11 +4194,18 @@ textarea:focus-visible {
 .miners-etf-symbol div > span { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
 .miners-etf-symbol > b { flex-shrink: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .miners-etf-grid dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.miners-etf-grid dl.miners-etf-risk { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; padding-top: 9px; }
 .miners-etf-grid dt { color: var(--muted); font-size: 8px; text-transform: uppercase; letter-spacing: .05em; }
 .miners-etf-grid dd { margin: 4px 0 0; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .miners-etf-grid .metric-positive { color: #39745e; }
 .miners-etf-grid .metric-negative { color: #bd5a43; }
 .miners-etf-grid article > p, .miners-etf-source { margin: 10px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.miners-etf-chart { min-width: 0; margin-top: 14px; padding: 16px; border: 1px solid var(--line); background: var(--paper-light); }
+.miners-etf-chart-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; }
+.miners-etf-chart-heading .eyebrow { margin: 0 0 3px; }
+.miners-etf-chart-heading h3 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 25px; font-weight: 400; }
+.miners-etf-chart-heading > span { color: var(--muted); font-size: 10px; text-align: right; }
+.miners-etf-chart-frame { position: relative; width: 100%; height: 230px; margin-top: 12px; padding-top: 34px; }
 .miners-company-section { margin-top: 32px; }
 .miners-company-section .section-heading > span { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; }
 .miners-company-table-wrap { overflow-x: auto; border: 1px solid var(--line); }
@@ -4205,6 +4218,25 @@ textarea:focus-visible {
 .miners-company-table td:first-child > span { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
 .miners-status { display: inline-flex; padding: 4px 7px; border: 1px solid var(--line); color: var(--muted); font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 .miners-status-fresh { border-color: #7e9c89; background: #edf3ee; color: #39745e; }
+.miners-analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 32px; padding: 24px 0; border-block: 1px solid var(--line); }
+.miners-analysis-grid h2 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 25px; font-weight: 400; }
+.miners-stress-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.miners-stress-grid article { padding: 13px; border: 1px solid var(--line); background: var(--paper-light); }
+.miners-stress-grid article > span { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+.miners-stress-grid strong { display: block; margin-top: 8px; font-family: var(--font-display), Georgia, serif; font-size: 27px; font-weight: 400; }
+.miners-stress-grid p { margin: 1px 0 7px; color: var(--ink-soft); font-size: 10px; }
+.miners-stress-grid small { color: var(--muted); font-size: 9px; line-height: 1.35; }
+.miners-analysis-note { margin: 10px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; }
+.miners-distribution-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 14px 0 0; border: 1px solid var(--line); background: var(--paper-light); }
+.miners-distribution-stats div { padding: 11px 13px; border-right: 1px solid var(--line); }
+.miners-distribution-stats div:last-child { border-right: 0; }
+.miners-distribution-stats dt { color: var(--muted); font-size: 8px; text-transform: uppercase; letter-spacing: .05em; }
+.miners-distribution-stats dd { margin: 4px 0 0; font-family: var(--font-display), Georgia, serif; font-size: 20px; }
+.miners-distribution-chart { display: grid; gap: 7px; margin-top: 12px; }
+.miners-distribution-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 48px; align-items: center; gap: 8px; color: var(--muted); font-size: 9px; }
+.miners-distribution-row > div { position: relative; height: 5px; background: #e2dbce; }
+.miners-distribution-row i { position: absolute; top: 50%; width: 9px; height: 9px; border: 2px solid var(--paper-light); border-radius: 50%; background: var(--forest); transform: translate(-50%, -50%); }
+.miners-distribution-row strong { color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
 .commodity-header {
   display: grid;
   grid-template-columns: minmax(270px, 0.85fr) minmax(0, 1.15fr);
@@ -4829,6 +4861,11 @@ textarea:focus-visible {
   .commodity-miners-link { align-items: flex-start; flex-direction: column; }
   .miners-etf-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
   .miners-etf-heading > span { text-align: left; }
+  .miners-analysis-grid { grid-template-columns: 1fr; }
+  .miners-sector-header .miners-etf-chart { padding: 12px; }
+  .miners-sector-header .miners-etf-chart-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .miners-sector-header .miners-etf-chart-heading > span { text-align: left; }
+  .miners-help-tooltip { right: 0; left: auto; }
 }
 
 @media (max-width: 420px) {

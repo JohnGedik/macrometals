@@ -13,7 +13,7 @@
     "test:articles": "node --experimental-strip-types --test src/lib/editorial-content.test.mjs",
     "test:newsletter": "node --experimental-strip-types --test src/lib/newsletter-email.test.mjs",
     "test:locale": "node --experimental-strip-types --test src/lib/locale-preference.test.mjs",
-    "test:commodities": "node --experimental-strip-types --test src/lib/commodity-score.test.mjs src/lib/commodity-model-cache.test.mjs src/lib/copper-data.test.mjs src/lib/jodi-refinery.test.mjs src/lib/market-comparison.test.mjs src/lib/wgc-gold-parser.test.mjs src/lib/miner-model.test.mjs",
+    "test:commodities": "node --experimental-strip-types --test src/lib/commodity-score.test.mjs src/lib/commodity-model-cache.test.mjs src/lib/copper-data.test.mjs src/lib/jodi-refinery.test.mjs src/lib/market-comparison.test.mjs src/lib/wgc-gold-parser.test.mjs src/lib/miner-model.test.mjs src/lib/miner-etf-risk.test.mjs",
     "import:china-premiums": "node scripts/import-china-premiums.mjs",
     "import:wgc": "node --experimental-strip-types scripts/import-wgc-gold-workbooks.mjs",
     "import:silver": "node --experimental-strip-types scripts/import-silver-industrial.mjs"

@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { getMarketComparisonSeries, quoteDailyChange, type MinerEtfMarketData } from "@/lib/indicators";
+import { calculateMinerEtfRisk } from "@/lib/miner-etf-risk";
 import type { MinerCommodity } from "@/lib/miners-data";
 import { getSourceRights } from "@/lib/source-rights";
 
@@ -53,14 +54,17 @@ export async function getCachedMinerEtfMarketData(commodity: MinerCommodity): Pr
   const metalReturn = oneYearReturn(metal);
   return etfs.map((series, index) => {
     const etfReturn = oneYearReturn(series);
+    const risk = calculateMinerEtfRisk(series, metal);
     const latestTime = series?.currentTime ?? series?.points.at(-1)?.time;
     return {
       symbol: etfDefinitions[index].symbol,
       shortName: etfDefinitions[index].shortName,
+      history: series?.points ?? [],
       price: series?.current ?? null,
       dailyChange: series ? quoteDailyChange(series) : null,
       oneYearReturn: etfReturn,
       relativeReturn: etfReturn !== null && metalReturn !== null ? etfReturn - metalReturn : null,
+      ...risk,
       observedAt: latestTime ?? null,
     };
   });
