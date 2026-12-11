@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, DM_Serif_Display } from "next/font/google";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { JsonLd } from "@/components/json-ld";
 import { getLocale } from "@/lib/locale";
-import { absoluteUrl, getSiteUrl, localePath } from "@/lib/seo";
+import { getSiteUrl } from "@/lib/seo";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
@@ -52,34 +49,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
-  const organization = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Organization",
-        "@id": absoluteUrl("/#organization"),
-        name: "Macro Metals Monitor",
-        url: absoluteUrl(localePath("/", locale)),
-        logo: absoluteUrl("/macro-metals-compass.svg"),
-      },
-      {
-        "@type": "WebSite",
-        "@id": absoluteUrl("/#website"),
-        url: absoluteUrl(localePath("/", locale)),
-        name: "Macro Metals Monitor",
-        publisher: { "@id": absoluteUrl("/#organization") },
-        inLanguage: locale,
-      },
-    ],
-  };
 
   return (
     <html lang={locale} className={`${sans.variable} ${display.variable}`}>
       <body>
-        <JsonLd value={organization} />
-        <SiteHeader />
-        <main>{children}</main>
-        <SiteFooter />
+        {children}
         <Analytics />
       </body>
     </html>

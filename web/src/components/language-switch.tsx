@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Locale } from "@/lib/i18n";
 
@@ -40,7 +39,7 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
 
   return (
     <nav className="language-switch" aria-label={label}>
-      <Link
+      <a
         className={locale === "en" ? "active" : ""}
         href={languageHref("en")}
         aria-label="English"
@@ -48,8 +47,8 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
         aria-current={locale === "en" ? "page" : undefined}
       >
         <UkFlag />
-      </Link>
-      <Link
+      </a>
+      <a
         className={locale === "tr" ? "active" : ""}
         href={languageHref("tr")}
         aria-label="Türkçe"
@@ -57,7 +56,7 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
         aria-current={locale === "tr" ? "page" : undefined}
       >
         <TrFlag />
-      </Link>
+      </a>
     </nav>
   );
 }

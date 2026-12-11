@@ -75,7 +75,7 @@ export async function readStoredMarketSeries<T>(seriesId: string): Promise<Store
       .from("market_data_series")
       .select("state,refreshed_at")
       .eq("series_id", seriesId)
-      .abortSignal(AbortSignal.timeout(4000))
+      .abortSignal(AbortSignal.timeout(1_000))
       .maybeSingle();
     if (error) throw new Error(`Stored market data is unavailable: ${error.code}`);
     if (!data || !data.state || typeof data.state !== "object") return null;
@@ -131,7 +131,7 @@ async function captureMarketSeriesNow<T extends { points: readonly Observation[]
       p_state: JSON.parse(serialized),
       p_checksum: checksum,
       p_observations: observations,
-    }).abortSignal(AbortSignal.timeout(60_000));
+    }).abortSignal(AbortSignal.timeout(5_000));
     if (error || typeof data !== "number") {
       throw new Error(`Market data capture failed: ${error?.message ?? "invalid response"}`, { cause: error });
     }
@@ -163,4 +163,5 @@ export function captureMarketSeriesInBackground<T extends { points: readonly Obs
   const capture = captureMarketSeries(seriesId, metadata, state, { bootstrap: true })
     .finally(() => bootstrapCaptures.delete(capture));
   bootstrapCaptures.add(capture);
+  return Promise.resolve();
 }
