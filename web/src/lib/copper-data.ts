@@ -213,7 +213,7 @@ export async function getChinaPmiFeed() {
     const stored = await readStoredMarketSeries<{ points: Observation[] }>("copper:china-pmi");
     if (stored) return stored.state.points;
   }
-  const points = await getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI");
+  const points = await getFeed(pmiCache, loadNbsPmi, "NBS manufacturing PMI", !refreshingMarketData());
   if (points) await captureMarketSeriesInBackground("copper:china-pmi", {
     provider: "National Bureau of Statistics of China",
     frequency: "monthly",
