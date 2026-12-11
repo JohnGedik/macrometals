@@ -35,11 +35,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const locale = await getLocale();
   const t = messages[locale].home;
-  const supabase = await createSupabaseServerClient();
-  const [articles, quizLeaderboard] = await Promise.all([
-    getArticles(locale),
-    loadCommodityQuizLeaderboard(supabase),
-  ]);
 
   return (
     <>
@@ -67,9 +62,9 @@ export default async function HomePage() {
             <Link className="text-link" href="/search">{t.exploreAll} <ArrowUpRight size={15} /></Link>
           </div>
           <div className="analysis-live-news-layout">
-            <div className="article-grid analysis-article-grid">
-              {articles.slice(0, 6).map((article, index) => <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
-            </div>
+            <Suspense fallback={<div className="article-grid analysis-article-grid"><MacroDataLoading message={locale === "tr" ? "Analizler yükleniyor." : "Loading analysis."} /></div>}>
+              <HomeArticles locale={locale} />
+            </Suspense>
             <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
               <LiveNewsColumn surface="home" locale={locale} limit={6} />
             </Suspense>
@@ -101,7 +96,9 @@ export default async function HomePage() {
           <span><span className="eyebrow">{t.dailyQuizEyebrow}</span><strong>{t.dailyQuizTitle}</strong></span>
           <span className="home-secondary-action">{t.openQuiz}</span>
         </summary>
-        <CommodityQuiz locale={locale} leaders={quizLeaderboard.leaders} signedIn={quizLeaderboard.signedIn} />
+        <Suspense fallback={<MacroDataLoading message={locale === "tr" ? "Liderlik tablosu yükleniyor." : "Loading leaderboard."} />}>
+          <HomeQuiz locale={locale} />
+        </Suspense>
       </details>
 
       <section className="topic-rail" aria-label={t.followSignal}>
@@ -120,4 +117,20 @@ export default async function HomePage() {
       </section>
     </>
   );
+}
+
+async function HomeArticles({ locale }: { locale: "en" | "tr" }) {
+  const articles = await getArticles(locale);
+  return (
+    <div className="article-grid analysis-article-grid">
+      {articles.slice(0, 6).map((article, index) =>
+        <ArticleCard key={article.id} article={article} index={index + 1} locale={locale} />)}
+    </div>
+  );
+}
+
+async function HomeQuiz({ locale }: { locale: "en" | "tr" }) {
+  const supabase = await createSupabaseServerClient();
+  const leaderboard = await loadCommodityQuizLeaderboard(supabase);
+  return <CommodityQuiz locale={locale} leaders={leaderboard.leaders} signedIn={leaderboard.signedIn} />;
 }

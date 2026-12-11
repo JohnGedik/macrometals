@@ -26,7 +26,19 @@ export async function proxy(request: NextRequest) {
 
   const responseRequest = { request: { headers: requestHeaders } };
   const nextResponse = () => {
-    if (!routeLocale) return NextResponse.next(responseRequest);
+    if (!routeLocale) {
+      const response = NextResponse.next(responseRequest);
+      if (isPageRequest && (locale === "en" || locale === "tr")) {
+        response.cookies.set("site-locale", locale, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 365,
+        });
+      }
+      return response;
+    }
     const destination = request.nextUrl.clone();
     destination.pathname = request.nextUrl.pathname.replace(/^\/(en|tr)(?=\/|$)/, "") || "/";
     const response = NextResponse.rewrite(destination, responseRequest);
@@ -41,7 +53,16 @@ export async function proxy(request: NextRequest) {
   };
 
   const hasAuthCookie = request.cookies.getAll().some(({ name }) => name.startsWith("sb-"));
-  if (!hasAuthCookie) return nextResponse();
+  const needsSessionRefresh = [
+    "/admin",
+    "/discussions/new",
+    "/library",
+    "/login",
+    "/models/",
+    "/profile",
+    "/write",
+  ].some((path) => request.nextUrl.pathname === path || request.nextUrl.pathname.startsWith(`${path}/`));
+  if (!hasAuthCookie || !needsSessionRefresh) return nextResponse();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
