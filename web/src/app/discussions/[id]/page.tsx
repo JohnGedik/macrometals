@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, compactMetadataText, localePath, localizedAlternates } from "@/lib/seo";
 
 type Reply = { id: string; parent_id: string | null; author_id: string; content: string; created_at: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,10 +21,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     ? await supabase.from("discussion_posts").select("title, content").eq("id", id).maybeSingle()
     : { data: null };
   if (!data) return { title: "Discussion not found", robots: { index: false, follow: false } };
+  const locale = await getLocale();
   return {
-    title: data.title,
-    description: data.content.slice(0, 155),
-    alternates: { canonical: `/discussions/${id}` },
+    title: { absolute: compactMetadataText(`${data.title} | Macro Metals Monitor`, 60) },
+    description: compactMetadataText(data.content, 155),
+    alternates: localizedAlternates(`/discussions/${id}`, locale),
   };
 }
 
@@ -108,7 +109,7 @@ export default async function DiscussionPage({ params, searchParams }: {
     text: post.content,
     datePublished: post.created_at,
     author: { "@type": "Person", name: authors.get(post.author_id) ?? "Reader" },
-    mainEntityOfPage: absoluteUrl(path),
+    mainEntityOfPage: absoluteUrl(localePath(path, locale)),
   };
   return <article className="community-page content-width community-social">
     <JsonLd value={discussionJsonLd} />

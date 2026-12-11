@@ -115,7 +115,7 @@ Over time, copper prices are primarily influenced by economic growth, industrial
 
 Seasonal patterns can provide valuable context, but they should never be viewed in isolation.
 
-For a more complete view of the copper market, combine seasonality analysis with the [Copper Macro Dashboard](https://www.macrometals.io/tag/copper), our analysis of [China's Growth and Electrification Trends](https://www.macrometals.io/articles/copper-growth-electrification), and our discussion of [Oil's Role as a Global Growth Signal](https://www.macrometals.io/articles/oil-is-a-macro-variable-again).
+For a more complete view of the copper market, combine seasonality analysis with the [Copper Macro Dashboard](https://www.macrometals.io/copper), our analysis of [China's Growth and Electrification Trends](https://www.macrometals.io/articles/copper-growth-electrification), and our discussion of [Oil's Role as a Global Growth Signal](https://www.macrometals.io/articles/oil-is-a-macro-variable-again).
 
 When seasonality, economic growth indicators, manufacturing activity, and supply trends begin pointing in the same direction, the signal becomes far more powerful than any seasonal pattern alone.
 

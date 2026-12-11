@@ -15,6 +15,7 @@ import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LiveNewsColumn } from "@/components/live-news-column";
 import { topicPath } from "@/lib/topic-path";
+import { localizedAlternates } from "@/lib/seo";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: locale === "tr"
       ? "Altın, gümüş, bakır ve petrolü gerçek göstergeler ve kaynaklarla birlikte değerlendiren bağımsız makro analiz."
       : "Independent macro analysis of gold, silver, copper, and oil through market indicators and verified sources.",
-    alternates: { canonical: "/" },
+    alternates: localizedAlternates("/", locale),
   };
 }
 

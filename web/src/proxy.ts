@@ -1,21 +1,58 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { localeFromAcceptLanguage } from "@/lib/locale-preference";
 
 export async function proxy(request: NextRequest) {
+  const localeMatch = request.nextUrl.pathname.match(/^\/(en|tr)(?=\/|$)/);
+  const routeLocale = localeMatch?.[1] as "en" | "tr" | undefined;
+  const storedLocale = request.cookies.get("site-locale")?.value;
+  const locale = routeLocale
+    ?? (storedLocale === "tr" || storedLocale === "en"
+      ? storedLocale
+      : localeFromAcceptLanguage(request.headers.get("accept-language")));
+  const requestHeaders = new Headers(request.headers);
+  if (locale) requestHeaders.set("x-site-locale", locale);
+
+  const isPageRequest = request.method === "GET"
+    && !request.nextUrl.pathname.startsWith("/api/")
+    && !request.nextUrl.pathname.startsWith("/auth/")
+    && request.headers.get("accept")?.includes("text/html");
+  if (!routeLocale && locale === "tr" && isPageRequest) {
+    const target = request.nextUrl.clone();
+    target.pathname = request.nextUrl.pathname === "/" ? "/tr" : `/tr${request.nextUrl.pathname}`;
+    return NextResponse.redirect(target, 307);
+  }
+
+  const responseRequest = { request: { headers: requestHeaders } };
+  const nextResponse = () => {
+    if (!routeLocale) return NextResponse.next(responseRequest);
+    const destination = request.nextUrl.clone();
+    destination.pathname = request.nextUrl.pathname.replace(/^\/(en|tr)(?=\/|$)/, "") || "/";
+    const response = NextResponse.rewrite(destination, responseRequest);
+    response.cookies.set("site-locale", routeLocale, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+    return response;
+  };
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (!url || !key) return NextResponse.next({ request });
+  if (!url || !key) return nextResponse();
 
-  let response = NextResponse.next({ request });
+  let response = nextResponse();
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet) => {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = nextResponse();
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options),
         );
@@ -28,5 +65,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|opengraph-image|twitter-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

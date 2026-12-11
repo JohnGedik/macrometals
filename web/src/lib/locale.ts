@@ -4,8 +4,10 @@ import { localeFromAcceptLanguage } from "@/lib/locale-preference";
 
 export async function getLocale(): Promise<Locale> {
   const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
+  const routeLocale = requestHeaders.get("x-site-locale");
   const value = cookieStore.get("site-locale")?.value;
 
+  if (routeLocale === "tr" || routeLocale === "en") return routeLocale;
   if (value === "tr" || value === "en") return value;
   return localeFromAcceptLanguage(requestHeaders.get("accept-language"));
 }

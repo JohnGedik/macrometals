@@ -4,12 +4,14 @@ import { ArticleCard } from "@/components/article-card";
 import { getArticles, searchArticles } from "@/lib/articles";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/i18n";
+import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
   return {
-    title: messages[(await getLocale())].search.title,
+    title: messages[locale].search.title,
     robots: { index: false, follow: true },
-    alternates: { canonical: "/search" },
+    alternates: localizedAlternates("/search", locale),
   };
 }
 

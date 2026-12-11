@@ -4,12 +4,14 @@ import Link from "next/link";
 import { signInWithEmail, signInWithGoogle } from "@/app/auth/actions";
 import { messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
   return {
-    title: messages[(await getLocale())].login.title,
+    title: messages[locale].login.title,
     robots: { index: false, follow: true },
-    alternates: { canonical: "/login" },
+    alternates: localizedAlternates("/login", locale),
   };
 }
 

@@ -8,6 +8,7 @@ import { matchesTopic, sortFeedArticles } from "@/lib/community-feed";
 import { getDiscussions } from "@/lib/discussions";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { localizedAlternates } from "@/lib/seo";
 
 const topics = ["gold", "silver", "copper", "oil", "macro"] as const;
 
@@ -15,8 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return {
     title: communityCopy[locale].topicFeeds,
-    description: communityCopy[locale].topicsIntro,
-    alternates: { canonical: "/community/topics" },
+    description: `${communityCopy[locale].topicsIntro} ${locale === "tr"
+      ? "Makro piyasalar hakkındaki makale, konu ve okuyucu tartışmalarını inceleyin."
+      : "Explore macro-market articles, topic feeds, and reader discussions."}`,
+    alternates: localizedAlternates("/community/topics", locale),
   };
 }
 

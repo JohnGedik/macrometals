@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { getLocale } from "@/lib/locale";
 import { minerCommodities, minerConfigurations, minerScoreWeights } from "@/lib/miners-data";
 import { MinersPageIntro, MinersScoreModel } from "@/components/miners-dashboard";
+import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: locale === "tr"
       ? "AISC ve C1/C3 maliyetlerini merkezine alan altın, gümüş ve bakır madencisi puan kartları."
       : "Gold, silver, and copper mining-company scorecards led by AISC and C1/C3 cost analysis.",
-    alternates: { canonical: "/miners" },
+    alternates: localizedAlternates("/miners", locale),
   };
 }
 

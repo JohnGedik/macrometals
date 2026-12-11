@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
 import { getLocale } from "@/lib/locale";
-import { absoluteUrl, getSiteUrl } from "@/lib/seo";
+import { absoluteUrl, getSiteUrl, localePath } from "@/lib/seo";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
@@ -36,8 +36,13 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: "Macro Metals Monitor",
       type: "website",
       locale: isTurkish ? "tr_TR" : "en_US",
+      alternateLocale: isTurkish ? ["en_US"] : ["tr_TR"],
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Macro Metals Monitor" }],
     },
-    twitter: { card: "summary_large_image" },
+    twitter: {
+      card: "summary_large_image",
+      images: ["/opengraph-image"],
+    },
     icons: {
       icon: "/macro-metals-compass.svg",
       apple: "/macro-metals-compass.svg",
@@ -54,13 +59,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         "@type": "Organization",
         "@id": absoluteUrl("/#organization"),
         name: "Macro Metals Monitor",
-        url: absoluteUrl("/"),
+        url: absoluteUrl(localePath("/", locale)),
         logo: absoluteUrl("/macro-metals-compass.svg"),
       },
       {
         "@type": "WebSite",
         "@id": absoluteUrl("/#website"),
-        url: absoluteUrl("/"),
+        url: absoluteUrl(localePath("/", locale)),
         name: "Macro Metals Monitor",
         publisher: { "@id": absoluteUrl("/#organization") },
         inLanguage: locale,

@@ -15,7 +15,8 @@ import { isMetalModelCommodity } from "@/lib/metal-model";
 import { getDashboardModel, type DashboardModel } from "@/lib/metal-model-default";
 import { getDashboardModelPerformance } from "@/lib/model-performance-dashboard";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, compactMetadataText, localePath, localizedAlternates } from "@/lib/seo";
+import { canonicalTopicSlug } from "@/lib/topic-path";
 import type { IndicatorCardData } from "@/lib/indicators";
 import { LiveNewsColumn } from "@/components/live-news-column";
 import { isLiveNewsSurface, type LiveNewsSurface } from "@/lib/live-news";
@@ -121,10 +122,24 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const description = locale === "tr"
     ? `${label} fiyat hareketleri, makroekonomik göstergeler, kaynak verileri ve ilgili analizleri.`
     : `${label} prices, macro indicators, source data, and related market analysis.`;
+  const path = config ? `/${config.commodity}` : `/tag/${encodeURIComponent(decodeURIComponent(tag).toLowerCase())}`;
+  if (!config) {
+    const articles = await getArticles(locale);
+    const hasArticles = articles.some((article) => article.tags.some((item) => canonicalTopicSlug(item) === canonicalTopicSlug(title)));
+    if (!hasArticles) return {
+      title: locale === "tr" ? "Konu bulunamadı" : "Topic not found",
+      robots: { index: false, follow: false },
+    };
+  }
   return {
-    title: `${label} ${locale === "tr" ? "analizleri" : "analysis"}`,
-    description,
-    alternates: { canonical: config ? `/${config.commodity}` : `/tag/${encodeURIComponent(decodeURIComponent(tag).toLowerCase())}` },
+    title: {
+      absolute: compactMetadataText(
+        `${label} ${locale === "tr" ? "analizleri" : "analysis"} | Macro Metals Monitor`,
+        60,
+      ),
+    },
+    description: compactMetadataText(description, 155),
+    alternates: localizedAlternates(path, locale),
   };
 }
 
@@ -134,7 +149,7 @@ export default async function TagPage({ params }: RouteProps) {
   const t = messages[locale].topic;
   const title = decodeURIComponent(tag).replaceAll("-", " ");
   const articles = getArticles(locale).then((items) =>
-    items.filter((article) => article.tags.some((item) => item.toLowerCase() === title.toLowerCase())));
+    items.filter((article) => article.tags.some((item) => canonicalTopicSlug(item) === canonicalTopicSlug(title))));
   const config = getCommodityConfiguration(decodeURIComponent(tag).toLowerCase());
   if (!config) {
     const items = await articles;
@@ -157,12 +172,12 @@ export default async function TagPage({ params }: RouteProps) {
     ? getDashboardModelPerformance(config.commodity as "gold" | "silver" | "copper" | "oil", defaultModel)
     : Promise.resolve({ system: [], personal: {} });
   const macro = messages[locale].macro;
-  const pageUrl = absoluteUrl(`/${config.commodity}`);
+  const pageUrl = absoluteUrl(localePath(`/${config.commodity}`, locale));
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: messages[locale].header.latest, item: absoluteUrl("/") },
+      { "@type": "ListItem", position: 1, name: messages[locale].header.latest, item: absoluteUrl(localePath("/", locale)) },
       { "@type": "ListItem", position: 2, name: config.name[locale], item: pageUrl },
     ],
   };
@@ -171,7 +186,7 @@ export default async function TagPage({ params }: RouteProps) {
   return (
     <section className="listing-page content-width commodity-page">
       <JsonLd value={breadcrumbJsonLd} />
-      <Suspense fallback={<><h1 id="macro-indicators-title">{config.dashboardTitle[locale]}</h1><p role="status">{macro.loadingMarket}</p></>}>
+      <Suspense fallback={<p role="status">{macro.loadingMarket}</p>}>
         <CommodityMarketHeader data={header} name={config.name[locale]} title={config.dashboardTitle[locale]} locale={locale} />
       </Suspense>
       <section className="macro-indicators macro-gold" aria-labelledby="macro-indicators-title">

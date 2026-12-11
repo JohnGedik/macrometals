@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ArticleCard } from "@/components/article-card";
 import { Avatar } from "@/components/avatar";
 import { getArticles } from "@/lib/articles";
@@ -7,7 +7,7 @@ import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/i18n";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, compactMetadataText, localePath, localizedAlternates } from "@/lib/seo";
 
 type RouteProps = { params: Promise<{ username: string }> };
 
@@ -15,7 +15,7 @@ async function getPublicProfile(username: string) {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
   const { data } = await supabase.from("profiles")
-    .select("id, username, display_name, bio, avatar_url, created_at")
+    .select("id, slug, username, display_name, bio, avatar_url, created_at")
     .ilike("username", username).maybeSingle();
   return data;
 }
@@ -23,10 +23,31 @@ async function getPublicProfile(username: string) {
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
   const { username } = await params;
   const profile = await getPublicProfile(username);
+  const locale = await getLocale();
+  const articles = profile ? await getArticles(locale) : [];
+  const displayName = profile?.display_name?.trim().toLocaleLowerCase(locale === "tr" ? "tr-TR" : "en-US");
+  const editorialArticle = articles.find((article) =>
+    !article.authorId && article.author.displayName.trim().toLocaleLowerCase(locale === "tr" ? "tr-TR" : "en-US") === displayName
+  );
+  if (profile && editorialArticle) return {
+    title: {
+      absolute: compactMetadataText(
+        `${profile!.display_name ?? profile!.username} — ${locale === "tr" ? "makro analist" : "macro analyst"} | Macro Metals Monitor`,
+        60,
+      ),
+    },
+    description: compactMetadataText(editorialArticle.author.bio, 155),
+    alternates: localizedAlternates(`/author/${editorialArticle.author.slug}`, locale),
+  };
   return profile ? {
-    title: profile.display_name ?? profile.username,
-    description: profile.bio ?? "",
-    alternates: { canonical: `/profile/${profile.username}` },
+    title: {
+      absolute: compactMetadataText(
+        `${profile.display_name ?? profile.username} — ${locale === "tr" ? "okuyucu profili" : "reader profile"} | Macro Metals Monitor`,
+        60,
+      ),
+    },
+    description: compactMetadataText(profile.bio ?? (locale === "tr" ? "Macro Metals Monitor topluluğunda okuyucu profili." : "Reader profile on Macro Metals Monitor."), 155),
+    alternates: localizedAlternates(`/profile/${profile.username}`, locale),
   } : { title: "Profile not found", robots: { index: false, follow: false } };
 }
 
@@ -36,6 +57,10 @@ export default async function PublicProfilePage({ params }: RouteProps) {
   const t = messages[locale].profile;
   const profile = await getPublicProfile(username);
   if (!profile) notFound();
+  const editorialArticle = (await getArticles(locale)).find((article) =>
+    !article.authorId && article.author.displayName.trim().toLocaleLowerCase() === (profile.display_name ?? "").trim().toLocaleLowerCase()
+  );
+  if (editorialArticle) permanentRedirect(localePath(`/author/${editorialArticle.author.slug}`, locale));
   const profileJsonLd = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
@@ -44,7 +69,7 @@ export default async function PublicProfilePage({ params }: RouteProps) {
       name: profile.display_name ?? profile.username,
       description: profile.bio,
       image: profile.avatar_url,
-      url: absoluteUrl(`/profile/${profile.username}`),
+      url: absoluteUrl(localePath(`/profile/${profile.username}`, locale)),
     },
   };
 

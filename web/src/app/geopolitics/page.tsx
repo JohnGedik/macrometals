@@ -8,6 +8,7 @@ import { getArticles } from "@/lib/articles";
 import { getLocale } from "@/lib/locale";
 import { getUsDebtSnapshot } from "@/lib/us-debt";
 import { LiveNewsColumn } from "@/components/live-news-column";
+import { localizedAlternates } from "@/lib/seo";
 
 const copy = {
   en: {
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t.title,
     description: t.intro,
-    alternates: { canonical: "/geopolitics" },
+    alternates: localizedAlternates("/geopolitics", locale),
   };
 }
 

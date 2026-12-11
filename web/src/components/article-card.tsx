@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import type { Article } from "@/lib/articles";
 import { getTagLabel, messages, type Locale } from "@/lib/i18n";
@@ -12,7 +13,8 @@ export function ArticleCard({ article, index, locale = "en" }: { article: Articl
 
   return (
     <article className="article-card">
-      <Link className="article-image" href={`/articles/${article.slug}`} aria-label={`${t.readArticle} ${article.title}`} style={{ backgroundImage: `url("${article.coverImage}")` }}>
+      <Link className="article-image" href={`/articles/${article.slug}`} aria-label={`${t.readArticle} ${article.title}`}>
+        {article.coverImage && <Image src={article.coverImage} alt={article.title} fill unoptimized sizes="(max-width: 760px) 100vw, 33vw" />}
         <span className="article-number">{String(index).padStart(2, "0")}</span>
       </Link>
       <div className="article-card-body">

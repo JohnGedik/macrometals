@@ -4,6 +4,7 @@ import { ArticleCard } from "@/components/article-card";
 import { getArticles } from "@/lib/articles";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/i18n";
+import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: locale === "tr"
       ? "Makro piyasalara ilişkin topluluk analizleri, yeni yayınlar ve okuyucu tartışmaları."
       : "Community analysis, new publishing, and reader discussion about macro markets.",
-    alternates: { canonical: "/community" },
+    alternates: localizedAlternates("/community", locale),
   };
 }
 

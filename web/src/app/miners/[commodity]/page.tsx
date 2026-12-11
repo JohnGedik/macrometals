@@ -4,7 +4,7 @@ import { MinersDashboard } from "@/components/miners-dashboard";
 import { getLocale } from "@/lib/locale";
 import { isMinerCommodity, minerCommodities, minerConfigurations } from "@/lib/miners-data";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, localizedAlternates, localePath } from "@/lib/seo";
 import { getMinerSectorModel } from "@/lib/miner-model";
 import { getCachedMinerEtfMarketData } from "@/lib/miner-etf-market";
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return {
     title: `${config.title[locale]} ${locale === "tr" ? "puan kartı" : "scorecard"}`,
     description: config.description[locale],
-    alternates: { canonical: `/miners/${commodity}` },
+    alternates: localizedAlternates(`/miners/${commodity}`, locale),
   };
 }
 
@@ -32,13 +32,14 @@ export default async function MinerCommodityPage({ params }: RouteProps) {
   const locale = await getLocale();
   const config = minerConfigurations[commodity];
   const etfs = await getCachedMinerEtfMarketData(commodity);
-  const pageUrl = absoluteUrl(`/miners/${commodity}`);
+  const localizedPagePath = localePath(`/miners/${commodity}`, locale);
+  const pageUrl = absoluteUrl(localizedPagePath);
   const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: locale === "tr" ? "Ana sayfa" : "Home", item: absoluteUrl("/") },
-      { "@type": "ListItem", position: 2, name: locale === "tr" ? "Madenciler" : "Miners", item: absoluteUrl("/miners") },
+      { "@type": "ListItem", position: 1, name: locale === "tr" ? "Ana sayfa" : "Home", item: absoluteUrl(localePath("/", locale)) },
+      { "@type": "ListItem", position: 2, name: locale === "tr" ? "Madenciler" : "Miners", item: absoluteUrl(localePath("/miners", locale)) },
       { "@type": "ListItem", position: 3, name: config.title[locale], item: pageUrl },
     ],
   };

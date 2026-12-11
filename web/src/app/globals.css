@@ -175,23 +175,36 @@ textarea:focus-visible {
   border: 1px solid rgb(255 255 255 / 27%);
 }
 
-.language-switch button {
-  min-width: 29px;
-  padding: 3px 5px;
+.language-switch a {
+  display: inline-flex;
+  min-width: 32px;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
   border: 0;
   background: transparent;
   color: #b9c3ba;
-  font-size: 9px;
-  line-height: 1.2;
-  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
 }
 
-.language-switch button.active {
+.language-flag {
+  display: block;
+  filter: saturate(.85);
+}
+
+.language-switch a.active {
   background: #d7bd64;
   color: #1c2924;
 }
 
-.language-switch button:not(.active):hover {
+.language-switch a.active .language-flag {
+  filter: none;
+}
+
+.language-switch a:not(.active):hover {
   color: #fffdf6;
 }
 
@@ -2205,6 +2218,10 @@ textarea:focus-visible {
   background-size: cover;
 }
 
+.article-image img {
+  object-fit: cover;
+}
+
 .article-image::after {
   position: absolute;
   inset: 0;
@@ -2864,8 +2881,8 @@ textarea:focus-visible {
 .article-hero-image {
   position: absolute;
   inset: 0;
-  background-position: center 48%;
-  background-size: cover;
+  object-fit: cover;
+  object-position: center 48%;
   opacity: 0.68;
 }
 

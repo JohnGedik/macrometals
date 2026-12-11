@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { notFound } from "next/navigation";
@@ -16,8 +17,8 @@ import { getArticleBySlug, getArticles } from "@/lib/articles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getTagLabel, messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
-import { absoluteUrl } from "@/lib/seo";
-import { topicPath } from "@/lib/topic-path";
+import { absoluteUrl, compactMetadataText, localePath, localizedAlternates } from "@/lib/seo";
+import { canonicalTopicSlug, topicPath } from "@/lib/topic-path";
 
 type RouteProps = { params: Promise<{ slug: string }>; searchParams: Promise<{ error?: string; notice?: string }> };
 
@@ -26,25 +27,32 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const locale = await getLocale();
   const article = await getArticleBySlug(slug, locale);
   if (!article) return { title: messages[locale].generic.articleNotFound };
-  const url = `/articles/${article.slug}`;
+  const url = localePath(`/articles/${article.slug}`, locale);
 
+  const fallbackDescription = locale === "tr"
+    ? "Bağlantıları, piyasa verilerini ve bağımsız makro araştırmayı birlikte inceleyin."
+    : "Explore the relationships, market data, and independent macro research behind this analysis.";
+  const summary = article.summary.trim();
+  const description = article.summary.trim().length < 70
+    ? `${summary ? `${summary.replace(/[.!?]?$/, ".")} ` : ""}${fallbackDescription}`
+    : summary;
   return {
-    title: article.title,
-    description: article.summary,
-    alternates: { canonical: url },
+    title: { absolute: compactMetadataText(`${article.title} | Macro Metals Monitor`, 60) },
+    description: compactMetadataText(description, 155),
+    alternates: localizedAlternates(`/articles/${article.slug}`, locale),
     openGraph: {
       type: "article",
       title: article.title,
       description: article.summary,
       url,
       publishedTime: article.publishedAt,
-      images: [{ url: article.coverImage, width: 1800, height: 1200, alt: article.title }],
+      images: article.coverImage ? [{ url: article.coverImage, width: 1800, height: 1200, alt: article.title }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
       title: article.title,
       description: article.summary,
-      images: [article.coverImage],
+      images: article.coverImage ? [article.coverImage] : undefined,
     },
   };
 }
@@ -63,13 +71,13 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
     description: article.summary,
     image: article.coverImage ? [article.coverImage] : undefined,
     datePublished: article.publishedAt,
-    dateModified: article.publishedAt,
-    mainEntityOfPage: absoluteUrl(`/articles/${article.slug}`),
+    dateModified: article.updatedAt,
+    mainEntityOfPage: absoluteUrl(localePath(`/articles/${article.slug}`, locale)),
     inLanguage: locale,
     author: {
       "@type": "Person",
       name: article.author.displayName,
-      url: absoluteUrl(article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`),
+      url: absoluteUrl(article.author.username ? localePath(`/profile/${article.author.username}`, locale) : localePath(`/author/${article.author.slug}`, locale)),
     },
     publisher: { "@id": absoluteUrl("/#organization") },
   };
@@ -77,11 +85,11 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: messages[locale].header.latest, item: absoluteUrl("/") },
-      { "@type": "ListItem", position: 2, name: article.title, item: absoluteUrl(`/articles/${article.slug}`) },
+      { "@type": "ListItem", position: 1, name: messages[locale].header.latest, item: absoluteUrl(localePath("/", locale)) },
+      { "@type": "ListItem", position: 2, name: article.title, item: absoluteUrl(localePath(`/articles/${article.slug}`, locale)) },
     ],
   };
-  const commodity = article.tags.map((tag) => tag.toLowerCase()).find((tag) => ["gold", "silver", "copper", "oil"].includes(tag));
+  const commodity = article.tags.map(canonicalTopicSlug).find((tag) => ["gold", "silver", "copper", "oil"].includes(tag));
   const commodityLabel = commodity
     ? getTagLabel(`${commodity[0].toUpperCase()}${commodity.slice(1)}`, locale)
     : "";
@@ -130,7 +138,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
       <JsonLd value={breadcrumbJsonLd} />
       <ArticleViewTracker articleId={article.id} />
       <header className="article-hero">
-        <div className="article-hero-image" style={{ backgroundImage: `url("${article.coverImage}")` }} />
+        {article.coverImage && <Image className="article-hero-image" src={article.coverImage} alt={article.title} fill unoptimized sizes="100vw" priority />}
         <div className="article-hero-content content-width">
           <div className="tag-row">{article.tags.map((tag) => <Link key={tag} href={topicPath(tag)}>{getTagLabel(tag, locale)}</Link>)}</div>
           <h1>{article.title}</h1>
@@ -152,7 +160,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
             <ReportControl type="article" id={article.id} path={`/articles/${article.slug}`} signedIn={!!currentUserId} locale={locale} />
           </div>
           <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={article.userVote ?? 0} signedIn={currentUserId !== null} locale={locale} />
-          <div className="article-prose"><ReactMarkdown remarkPlugins={[remarkGfm]}>{article.body}</ReactMarkdown></div>
+          <div className="article-prose"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
           {commodity && <aside className="article-dashboard-link">
             <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>
             <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : `Explore the ${commodityLabel} dashboard`}</h2>

@@ -21,6 +21,7 @@ export type Article = {
   body: string;
   coverImage: string;
   publishedAt: string;
+  updatedAt: string;
   author: Author;
   tags: string[];
   authorId?: string;
@@ -35,6 +36,12 @@ export type Article = {
 };
 
 type ArticleMetadata = Omit<Article, "body">;
+
+function isoDate(value: unknown, field: string): string {
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(date.valueOf())) throw new Error(`Article Markdown has an invalid ${field}.`);
+  return date.toISOString();
+}
 
 function parseMarkdownArticle(source: string): Article {
   const { data, content } = matter(source);
@@ -51,7 +58,8 @@ function parseMarkdownArticle(source: string): Article {
     title: data.title,
     summary: String(data.summary ?? ""),
     coverImage: String(data.coverImage ?? ""),
-    publishedAt: String(data.publishedAt ?? ""),
+    publishedAt: isoDate(data.publishedAt, "publishedAt"),
+    updatedAt: isoDate(data.updatedAt ?? data.publishedAt, "updatedAt"),
     author: {
       slug: String(author.slug ?? ""),
       displayName: String(author.displayName ?? "Author"),
@@ -134,6 +142,7 @@ type CommunityRow = {
   featured_image: string | null;
   published_at: string | null;
   created_at: string;
+  updated_at: string;
   language: Locale;
   category_id: string | null;
   view_count: number;
@@ -147,6 +156,7 @@ type ArticleTranslationRow = {
   title: string;
   summary: string;
   body: string;
+  updated_at: string;
 };
 
 async function getCommunityArticles(locale: Locale = "en", slug?: string): Promise<Article[]> {
@@ -155,7 +165,7 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
 
   let query = supabase
     .from("articles")
-    .select("id, author_id, slug, title, summary, body, cover_image, featured_image, published_at, created_at, language, category_id, view_count")
+    .select("id, author_id, slug, title, summary, body, cover_image, featured_image, published_at, created_at, updated_at, language, category_id, view_count")
     .eq("published", true)
     .not("author_id", "is", null)
     .order("published_at", { ascending: false });
@@ -172,7 +182,7 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
     supabase.from("article_tags").select("article_id, tag_id").in("article_id", articleIds),
     categoryIds.length ? supabase.from("categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [], error: null }),
     supabase.rpc("get_article_vote_summaries", { article_ids: articleIds }),
-    supabase.from("article_translations").select("article_id, language, title, summary, body").in("article_id", articleIds),
+    supabase.from("article_translations").select("article_id, language, title, summary, body, updated_at").in("article_id", articleIds),
   ]);
   if (translationResult.error) console.error("Could not load article translations", translationResult.error.code);
 
@@ -214,7 +224,12 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
       summary: translation?.summary ?? row.summary,
       body: translation?.body ?? row.body,
       coverImage: row.featured_image || row.cover_image || "",
-      publishedAt: row.published_at ?? row.created_at,
+      publishedAt: new Date(row.published_at ?? row.created_at).toISOString(),
+      updatedAt: new Date(
+        translation?.updated_at && translation.updated_at > row.updated_at
+          ? translation.updated_at
+          : row.updated_at,
+      ).toISOString(),
       author: {
         id: profile.id,
         slug: profile.slug,

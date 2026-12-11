@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Compass, Eye, Scale } from "lucide-react"
 import { Avatar } from "@/components/avatar";
 import { messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t.pageTitle,
     description: t.metaDescription,
-    alternates: { canonical: "/about" },
+    alternates: localizedAlternates("/about", locale),
   };
 }
 

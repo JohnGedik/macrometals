@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+import type { Locale } from "@/lib/i18n";
+
 export function getSiteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL
     ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -13,4 +16,34 @@ export function absoluteUrl(path: string): string {
 
 export function serializeJsonLd(value: unknown): string {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+
+export function localePath(path: string, locale: Locale): string {
+  const normalized = path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`;
+  return locale === "tr" ? (normalized === "/" ? "/tr" : `/tr${normalized}`) : normalized;
+}
+
+export function alternateLanguages(path: string) {
+  return {
+    en: path,
+    tr: localePath(path, "tr"),
+    "x-default": path,
+  } satisfies NonNullable<Metadata["alternates"]>["languages"];
+}
+
+export function localizedAlternates(path: string, locale: Locale): Metadata["alternates"] {
+  return {
+    canonical: localePath(path, locale),
+    languages: alternateLanguages(path),
+  };
+}
+
+export function compactMetadataText(value: string, limit: number): string {
+  const normalized = value.replace(/\s+/g, " ").trim();
+  if (normalized.length <= limit) return normalized;
+  const shortened = normalized.slice(0, limit + 1);
+  const sentenceEnd = Math.max(shortened.lastIndexOf(". "), shortened.lastIndexOf("! "), shortened.lastIndexOf("? "));
+  if (sentenceEnd >= limit * 0.55) return shortened.slice(0, sentenceEnd + 1).trim();
+  const wordEnd = shortened.lastIndexOf(" ");
+  return `${shortened.slice(0, wordEnd > 0 ? wordEnd : limit).trim()}…`;
 }
