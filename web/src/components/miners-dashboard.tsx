@@ -188,9 +188,8 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
     <section className="miners-company-section" aria-labelledby="miners-company-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">{locale === "tr" ? "Seçili evren" : "Selected universe"}</p>
           <h2 id="miners-company-heading">
-            {locale === "tr" ? "İlk likit üretici sepeti" : "Initial liquid producer basket"}
+            {locale === "tr" ? "Seçili Büyük Madenciler" : "Selected Big Miners"}
             <MinerHelpTip
               id={`${commodity}-company-help`}
               label={locale === "tr" ? "Şirket tablosu yardımı" : "Company table help"}
@@ -332,9 +331,6 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
           })}</tbody>
         </table>
       </div>
-      <p className="miners-valuation-note">{locale === "tr"
-        ? "F/K, ileri değer mevcutsa onu, aksi halde pozitif geçmiş F/K'yı kullanır. F/SNA, piyasa değerinin serbest nakit akışına bölünmesidir. Kaynak izni etkinse Yahoo Finance değerleme verileri kullanılır; negatif, eksik veya eski çarpanlar puanlanmaz."
-        : "P/E uses positive forward earnings when available, otherwise positive trailing P/E. P/FCF is market capitalization divided by free cash flow. When source permission is enabled, valuation metrics come from Yahoo Finance; negative, missing, or stale multiples are excluded."}</p>
     </section>
 
     <section className="miners-cost-focus" aria-labelledby="miners-cost-heading">
