@@ -30,10 +30,12 @@ names, usernames, avatars, points, perfect days, and streaks.
 Profile and comment ownership is enforced by row-level security. Avatar uploads are limited to the signed-in user's storage folder. Newsletter addresses can be inserted but are not readable through the public API.
 
 The daily newsletter runs at 12:00 UTC through `/api/cron/daily-newsletter`, protected by `CRON_SECRET`.
-It includes an optional `NEWSLETTER_EDITORIAL_NOTE`, the four macro dashboard scores and their leading drivers,
-and the latest three published analyses. Configure `RESEND_API_KEY` and a verified `NEWSLETTER_FROM_EMAIL`
-sender in Vercel; each recipient receives an individual message with a database-backed unsubscribe link.
-Apply `20261208190000_newsletter_delivery.sql` before enabling the job. To inspect subscribers, use the
+It includes optional `NEWSLETTER_EDITORIAL_NOTE` and `NEWSLETTER_EDITORIAL_NOTE_TR` overrides, the four macro
+dashboard scores and their leading drivers, and the latest three published analyses. Configure `RESEND_API_KEY`
+and a verified `NEWSLETTER_FROM_EMAIL` sender in Vercel; each recipient receives an individual English or
+Turkish message based on their selected preference, with a database-backed unsubscribe link.
+Apply `20261208190000_newsletter_delivery.sql` and
+`20261211190000_newsletter_preferred_language.sql` before enabling the job. To inspect subscribers, use the
 Supabase Table Editor or query `newsletter_subscribers`; public and authenticated API roles intentionally
 cannot read addresses.
 

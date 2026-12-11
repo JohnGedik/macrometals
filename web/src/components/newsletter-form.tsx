@@ -24,6 +24,19 @@ export function NewsletterForm({ locale, idSuffix = "footer", onSuccess }: {
       <input type="hidden" name="locale" value={locale} />
       <label className="sr-only" htmlFor={`newsletter-email-${idSuffix}`}>{t.email}</label>
       <input id={`newsletter-email-${idSuffix}`} type="email" name="email" placeholder={t.placeholder} required />
+      <div className="newsletter-language">
+        <label htmlFor={`newsletter-language-${idSuffix}`}>{t.preferredLanguage}</label>
+        <select
+          id={`newsletter-language-${idSuffix}`}
+          name="preferredLanguage"
+          defaultValue={locale}
+          aria-label={t.preferredLanguage}
+          required
+        >
+          <option value="en">{t.english}</option>
+          <option value="tr">{t.turkish}</option>
+        </select>
+      </div>
       <button type="submit" aria-label={t.subscribe} disabled={pending}>
         <span>{pending ? t.joining : t.subscribe}</span><ArrowRight size={17} />
       </button>

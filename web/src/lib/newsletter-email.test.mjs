@@ -45,3 +45,24 @@ test("newsletter HTML escapes user-controlled editorial and article copy", () =>
   assert.match(html, /Why &lt;real rates&gt; still matter\./);
   assert.match(html, /token=abc&amp;source=email/);
 });
+
+test("newsletter supports Turkish labels and localized article links", () => {
+  const text = renderNewsletterText(
+    digest,
+    "https://example.com",
+    "https://example.com/tr/newsletter/unsubscribe?token=abc",
+    "tr",
+  );
+  const html = renderNewsletterHtml(
+    digest,
+    "https://example.com",
+    "https://example.com/tr/newsletter/unsubscribe?token=abc",
+    "tr",
+  );
+
+  assert.match(text, /Makro pano/i);
+  assert.match(text, /https:\/\/example\.com\/tr\/articles\/gold-note/);
+  assert.match(text, /Abonelikten çık/);
+  assert.match(html, /<html lang="tr">/);
+  assert.match(html, />Pozitif:<\/strong>/);
+});

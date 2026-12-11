@@ -11,9 +11,13 @@ export async function subscribeNewsletterAction(
 ): Promise<NewsletterState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const locale: Locale = formData.get("locale") === "tr" ? "tr" : "en";
+  const preferredLanguage = String(formData.get("preferredLanguage") ?? "");
   const t = messages[locale].newsletter;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { status: "error", message: t.invalid };
+  }
+  if (preferredLanguage !== "en" && preferredLanguage !== "tr") {
+    return { status: "error", message: t.invalidLanguage };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -21,7 +25,10 @@ export async function subscribeNewsletterAction(
     return { status: "error", message: t.notConfigured };
   }
 
-  const { error } = await supabase.from("newsletter_subscribers").insert({ email });
+  const { error } = await supabase.from("newsletter_subscribers").insert({
+    email,
+    preferred_language: preferredLanguage,
+  });
   if (error?.code === "23505") {
     return { status: "success", message: t.duplicate };
   }

@@ -4,24 +4,29 @@ import { createAdminClient } from "@supabase/server/core";
 import { getArticles } from "@/lib/articles";
 import { getCachedCommodityModel } from "@/lib/commodity-model-cache";
 import { renderNewsletterHtml, renderNewsletterText, type NewsletterDigest } from "@/lib/newsletter-email";
-import { getSiteUrl } from "@/lib/seo";
+import type { Locale } from "@/lib/i18n";
+import { getSiteUrl, localePath } from "@/lib/seo";
 
 const commodities = ["gold", "silver", "copper", "oil"] as const;
 const resendBatchSize = 100;
 
 type Subscriber = {
   email: string;
+  preferred_language: Locale;
   unsubscribe_token: string;
 };
 
-export async function buildNewsletterDigest(date = new Date().toISOString().slice(0, 10)): Promise<NewsletterDigest> {
+export async function buildNewsletterDigest(
+  date = new Date().toISOString().slice(0, 10),
+  locale: Locale = "en",
+): Promise<NewsletterDigest> {
   const [articles, ...models] = await Promise.all([
-    getArticles("en").then((items) => items.slice(0, 3)),
-    ...commodities.map((commodity) => getCachedCommodityModel(commodity, "en")),
+    getArticles(locale).then((items) => items.slice(0, 3)),
+    ...commodities.map((commodity) => getCachedCommodityModel(commodity, locale)),
   ]);
   const commodityRows = models.map((model) => ({
     commodity: model.config.commodity,
-    name: model.config.name.en,
+    name: model.config.name[locale],
     score: model.summary.score,
     classification: model.summary.classification,
     coverage: model.summary.coverage,
@@ -29,17 +34,24 @@ export async function buildNewsletterDigest(date = new Date().toISOString().slic
     negativeDrivers: model.summary.negativeDrivers.map((driver) => driver.name),
   }));
   const available = commodityRows.filter((commodity) => commodity.score !== null);
-  const generatedNote = available.length
-    ? `Today's dashboard is led by ${available
+  const leaders = available
       .toSorted((left, right) => Math.abs(right.score! - 50) - Math.abs(left.score! - 50))
       .slice(0, 2)
-      .map((commodity) => `${commodity.name.toLowerCase()} at ${commodity.score}/100`)
-      .join(" and ")}. Scores reflect only eligible, sufficiently fresh source data; unavailable inputs are not replaced with samples.`
-    : "The macro dashboards do not currently have enough eligible, sufficiently fresh inputs for a publishable score.";
+      .map((commodity) => `${commodity.name.toLowerCase()} ${locale === "tr" ? "" : "at "}${commodity.score}/100`);
+  const generatedNote = available.length
+    ? locale === "tr"
+      ? `Bugünkü panoya ${leaders.join(" ve ")} yön veriyor. Puanlar yalnızca uygun ve yeterince güncel kaynak verileri yansıtır; mevcut olmayan girdiler örneklerle değiştirilmez.`
+      : `Today's dashboard is led by ${leaders.join(" and ")}. Scores reflect only eligible, sufficiently fresh source data; unavailable inputs are not replaced with samples.`
+    : locale === "tr"
+      ? "Makro panolar şu anda yayımlanabilir bir puan için yeterli, uygun ve güncel girdiye sahip değil."
+      : "The macro dashboards do not currently have enough eligible, sufficiently fresh inputs for a publishable score.";
+  const editorialNote = locale === "tr"
+    ? process.env.NEWSLETTER_EDITORIAL_NOTE_TR?.trim()
+    : process.env.NEWSLETTER_EDITORIAL_NOTE?.trim();
 
   return {
     date,
-    editorialNote: process.env.NEWSLETTER_EDITORIAL_NOTE?.trim() || generatedNote,
+    editorialNote: editorialNote || generatedNote,
     articles: articles.map(({ slug, title, summary }) => ({ slug, title, summary })),
     commodities: commodityRows,
   };
@@ -73,12 +85,13 @@ export async function sendDailyNewsletter(date = new Date().toISOString().slice(
   if (testMode) {
     subscribers = [{
       email: testRecipient!,
+      preferred_language: "en",
       unsubscribe_token: "00000000-0000-4000-8000-000000000000",
     }];
   } else {
     const { data, error } = await createAdminClient()
       .from("newsletter_subscribers")
-      .select("email, unsubscribe_token")
+      .select("email, preferred_language, unsubscribe_token")
       .is("unsubscribed_at", null)
       .order("created_at", { ascending: true })
       .returns<Subscriber[]>();
@@ -87,19 +100,23 @@ export async function sendDailyNewsletter(date = new Date().toISOString().slice(
   }
   if (!subscribers.length) return { subscribers: 0, batches: 0 };
 
-  const digest = await buildNewsletterDigest(date);
+  const locales = [...new Set(subscribers.map((subscriber) => subscriber.preferred_language))];
+  const digests = new Map(await Promise.all(
+    locales.map(async (locale) => [locale, await buildNewsletterDigest(date, locale)] as const),
+  ));
   const siteUrl = getSiteUrl();
   for (let offset = 0; offset < subscribers.length; offset += resendBatchSize) {
     const batch = subscribers.slice(offset, offset + resendBatchSize);
     const messages = batch.map((subscriber) => {
-      const unsubscribeUrl = `${siteUrl}/newsletter/unsubscribe?token=${encodeURIComponent(subscriber.unsubscribe_token)}`;
+      const localizedUnsubscribeUrl = `${siteUrl}${localePath("/newsletter/unsubscribe", subscriber.preferred_language)}?token=${encodeURIComponent(subscriber.unsubscribe_token)}`;
       const oneClickUrl = `${siteUrl}/api/newsletter/unsubscribe?token=${encodeURIComponent(subscriber.unsubscribe_token)}`;
+      const digest = digests.get(subscriber.preferred_language)!;
       return {
         from,
         to: [subscriber.email],
-        subject: `${testMode ? "[TEST] " : ""}Macro Metals daily note — ${date}`,
-        html: renderNewsletterHtml(digest, siteUrl, unsubscribeUrl),
-        text: renderNewsletterText(digest, siteUrl, unsubscribeUrl),
+        subject: `${testMode ? "[TEST] " : ""}${subscriber.preferred_language === "tr" ? "Macro Metals günlük notu" : "Macro Metals daily note"} — ${date}`,
+        html: renderNewsletterHtml(digest, siteUrl, localizedUnsubscribeUrl, subscriber.preferred_language),
+        text: renderNewsletterText(digest, siteUrl, localizedUnsubscribeUrl, subscriber.preferred_language),
         headers: {
           "List-Unsubscribe": `<${oneClickUrl}>`,
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
