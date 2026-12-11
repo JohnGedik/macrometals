@@ -797,6 +797,19 @@ textarea:focus-visible {
   gap: 22px;
   padding: 0 0 16px;
 }
+
+.returning-reader-dialog { width: min(520px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--line); border-radius: 0; background: var(--paper-light); color: var(--ink); box-shadow: 0 24px 80px rgb(20 42 35 / 28%); }
+.returning-reader-dialog::backdrop { background: rgb(20 42 35 / 58%); }
+.returning-reader-dialog-close { position: absolute; top: 12px; right: 12px; display: inline-flex; padding: 5px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.returning-reader-dialog-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 12px; background: #f0e9de; color: var(--copper); }
+.returning-reader-dialog .eyebrow { margin-bottom: 5px; }
+.returning-reader-dialog h2 { margin: 0; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: 30px; font-weight: 400; line-height: 1.2; }
+.returning-reader-dialog > p:not(.eyebrow) { margin: 12px 0 18px; color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
+.returning-reader-dialog .newsletter-form { margin: 0 0 12px; border-bottom-color: var(--line); }
+.returning-reader-dialog .newsletter-form input { color: var(--ink); }
+.returning-reader-dialog .newsletter-form input::placeholder { color: var(--muted); }
+.returning-reader-dialog .newsletter-form button { color: var(--green); }
+.returning-reader-dialog-snooze { display: block; margin: 16px auto 0; padding: 3px; border: 0; background: transparent; color: var(--muted); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .home-market-moves,
 .home-market-comparison,
 .home-geopolitics,

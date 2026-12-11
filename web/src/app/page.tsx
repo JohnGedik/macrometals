@@ -16,6 +16,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LiveNewsColumn } from "@/components/live-news-column";
 import { topicPath } from "@/lib/topic-path";
 import { localizedAlternates } from "@/lib/seo";
+import { ReturningReaderActivities } from "@/components/returning-reader-activities";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -52,6 +53,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      <ReturningReaderActivities locale={locale} />
       <div className="home-dashboard-sections">
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketOverview} />}>
           <HomeMarketOverview locale={locale} />
@@ -91,7 +93,7 @@ export default async function HomePage() {
           </details>
         </div>
       </div>
-      <details className="home-quiz-disclosure content-width">
+      <details className="home-quiz-disclosure content-width" id="daily-market-quiz">
         <summary>
           <span><span className="eyebrow">{t.dailyQuizEyebrow}</span><strong>{t.dailyQuizTitle}</strong></span>
           <span className="home-secondary-action">{t.openQuiz}</span>
