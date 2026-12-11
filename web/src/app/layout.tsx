@@ -6,7 +6,6 @@ import { JsonLd } from "@/components/json-ld";
 import { getLocale } from "@/lib/locale";
 import { absoluteUrl, getSiteUrl, localePath } from "@/lib/seo";
 import { Analytics } from "@vercel/analytics/next";
-import { Suspense } from "react";
 import "./globals.css";
 
 const sans = DM_Sans({
@@ -78,9 +77,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={locale} className={`${sans.variable} ${display.variable}`}>
       <body>
         <JsonLd value={organization} />
-        <Suspense fallback={<header className="site-header" aria-hidden="true" />}>
-          <SiteHeader />
-        </Suspense>
+        <SiteHeader />
         <main>{children}</main>
         <SiteFooter />
         <Analytics />

@@ -10,6 +10,7 @@ import { messages } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { isSiteAdmin } from "@/lib/admin";
 import { cookies } from "next/headers";
+import { localePath } from "@/lib/seo";
 
 export async function SiteHeader() {
   const locale = await getLocale();
@@ -21,6 +22,7 @@ export async function SiteHeader() {
     ? await supabase.auth.getUser()
     : { data: { user: null } };
   const admin = isSiteAdmin(user);
+  const path = (value: string) => localePath(value, locale);
 
   return (
     <header className="site-header">
@@ -30,29 +32,29 @@ export async function SiteHeader() {
         <div className="header-top-actions"><LanguageSwitch locale={locale} label={t.language} /></div>
       </div>
       <div className="header-main">
-        <Link className="wordmark" href="/" aria-label="Macro Metals Monitor home">
+        <Link className="wordmark" href={path("/")} aria-label="Macro Metals Monitor home">
           <Image className="wordmark-mark" src="/macro-metals-compass.svg" alt="" width={44} height={44} priority />
           <span className="wordmark-name">Macro Metals<br />Monitor</span>
         </Link>
         <nav className="primary-nav" aria-label="Main navigation">
-          <Link href="/">{t.latest}</Link>
-          <Link href="/gold">{t.gold}</Link>
-          <Link href="/silver">{t.silver}</Link>
-          <Link href="/copper">{t.copper}</Link>
+          <Link href={path("/")}>{t.latest}</Link>
+          <Link href={path("/gold")}>{t.gold}</Link>
+          <Link href={path("/silver")}>{t.silver}</Link>
+          <Link href={path("/copper")}>{t.copper}</Link>
           <HeaderDropdown label={t.miners} variant="miners">
-            <Link href="/miners">{t.minersOverview}</Link>
-            <Link href="/miners/gold">{t.goldMiners}</Link>
-            <Link href="/miners/silver">{t.silverMiners}</Link>
-            <Link href="/miners/copper">{t.copperMiners}</Link>
+            <Link href={path("/miners")}>{t.minersOverview}</Link>
+            <Link href={path("/miners/gold")}>{t.goldMiners}</Link>
+            <Link href={path("/miners/silver")}>{t.silverMiners}</Link>
+            <Link href={path("/miners/copper")}>{t.copperMiners}</Link>
           </HeaderDropdown>
-          <Link href="/oil">{t.oil}</Link>
-          <Link href="/geopolitics">{t.geopolitics}</Link>
+          <Link href={path("/oil")}>{t.oil}</Link>
+          <Link href={path("/geopolitics")}>{t.geopolitics}</Link>
           <HeaderDropdown label={t.community} variant="community">
-            <Link href="/community">{community.articles}</Link>
-            <Link href="/community/topics">{t.discussionsTopics}</Link>
-            <Link href="/discussions/new">{community.newDiscussion}</Link>
+            <Link href={path("/community")}>{community.articles}</Link>
+            <Link href={path("/community/topics")}>{t.discussionsTopics}</Link>
+            <Link href={path("/discussions/new")}>{community.newDiscussion}</Link>
           </HeaderDropdown>
-          <Link href="/about">{t.about}</Link>
+          <Link href={path("/about")}>{t.about}</Link>
         </nav>
         <div className="header-actions">
           <form action="/search" className="header-search">
@@ -61,9 +63,9 @@ export async function SiteHeader() {
             <button type="submit" aria-label={t.submitSearch}><Search size={16} /></button>
           </form>
           <HeaderDropdown label={user ? t.profile : t.signIn} variant="account" icon={<UserRound size={16} aria-hidden="true" />}>
-            {user ? <Link href="/profile">{t.myProfile}</Link> : <Link href="/login">{t.signIn} <ArrowUpRight size={13} aria-hidden="true" /></Link>}
-            <Link href="/library">{community.library}</Link>
-            <Link href="/write">{messages[locale].profile.writeArticle}</Link>
+            {user ? <Link href={path("/profile")}>{t.myProfile}</Link> : <Link href={path("/login")}>{t.signIn} <ArrowUpRight size={13} aria-hidden="true" /></Link>}
+            <Link href={path("/library")}>{community.library}</Link>
+            <Link href={path("/write")}>{messages[locale].profile.writeArticle}</Link>
             {admin && <Link href="/admin">Admin</Link>}
             {user && <form action={signOut}><button type="submit">{t.signOut}</button></form>}
           </HeaderDropdown>
