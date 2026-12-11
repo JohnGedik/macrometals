@@ -21,6 +21,7 @@ import { LiveNewsColumn } from "@/components/live-news-column";
 import { isLiveNewsSurface, type LiveNewsSurface } from "@/lib/live-news";
 import { ReleaseCalendar } from "@/components/release-calendar";
 import { easternToday, getReleaseSchedule, releaseSchedules } from "@/lib/release-calendar";
+import Link from "next/link";
 
 type RouteProps = { params: Promise<{ tag: string }> };
 type IndicatorLoad = {
@@ -184,6 +185,18 @@ export default async function TagPage({ params }: RouteProps) {
       <Suspense fallback={<p role="status">{messages[locale].releaseCalendar.loading}</p>}>
         <CommodityReleaseCalendar model={model} commodity={config.commodity} locale={locale} />
       </Suspense>
+      {["gold", "silver", "copper"].includes(config.commodity) && <aside className="commodity-miners-link">
+        <div>
+          <p className="eyebrow">{locale === "tr" ? "Şirket bakışı" : "Company view"}</p>
+          <strong>{locale === "tr"
+            ? `${config.name[locale]} madencilerini inceleyin`
+            : `Explore the ${config.name[locale]} miners`}</strong>
+          <p>{locale === "tr"
+            ? "AISC/C1/C3, gerçekleşen marjlar, üretim ve sermaye disiplini."
+            : "AISC/C1/C3, realized margins, production, and capital discipline."}</p>
+        </div>
+        <Link className="text-link" href={`/miners/${config.commodity}`}>{locale === "tr" ? "Puan kartını aç" : "Open scorecard"} ↗</Link>
+      </aside>}
       {newsSurface && <Suspense fallback={null}><TopicArticles data={articles} locale={locale} showNews surface={newsSurface} /></Suspense>}
       {!newsSurface && <Suspense fallback={null}><TopicArticles data={articles} locale={locale} /></Suspense>}
       <footer className="commodity-page-footer">

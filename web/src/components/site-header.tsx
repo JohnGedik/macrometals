@@ -37,6 +37,12 @@ export async function SiteHeader() {
           <Link href="/gold">{t.gold}</Link>
           <Link href="/silver">{t.silver}</Link>
           <Link href="/copper">{t.copper}</Link>
+          <HeaderDropdown label={t.miners} variant="miners">
+            <Link href="/miners">{t.minersOverview}</Link>
+            <Link href="/miners/gold">{t.goldMiners}</Link>
+            <Link href="/miners/silver">{t.silverMiners}</Link>
+            <Link href="/miners/copper">{t.copperMiners}</Link>
+          </HeaderDropdown>
           <Link href="/oil">{t.oil}</Link>
           <Link href="/geopolitics">{t.geopolitics}</Link>
           <HeaderDropdown label={t.community} variant="community">

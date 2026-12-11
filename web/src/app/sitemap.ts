@@ -12,6 +12,10 @@ const staticPages = [
   { path: "/silver", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/copper", priority: 0.9, changeFrequency: "daily" as const },
   { path: "/oil", priority: 0.9, changeFrequency: "daily" as const },
+  { path: "/miners", priority: 0.8, changeFrequency: "weekly" as const },
+  { path: "/miners/gold", priority: 0.8, changeFrequency: "weekly" as const },
+  { path: "/miners/silver", priority: 0.8, changeFrequency: "weekly" as const },
+  { path: "/miners/copper", priority: 0.8, changeFrequency: "weekly" as const },
   { path: "/geopolitics", priority: 0.9, changeFrequency: "daily" as const },
 ];
 

@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 export function HeaderDropdown({ label, icon, variant, children }: {
   label: string;
   icon?: ReactNode;
-  variant: "community" | "account";
+  variant: "community" | "account" | "miners";
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
