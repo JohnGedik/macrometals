@@ -124,8 +124,7 @@ export async function captureDailyModelSnapshots(snapshotDate = new Date().toISO
   const inputs = new Map(await Promise.all(metals.map(async (metal) =>
     [metal, await loadMetalInputs(configs.get(metal)!)] as const)));
 
-  const results: SnapshotResult[] = [];
-  for (const model of models) {
+  const snapshotJobs = models.map(async (model) => {
     const input = inputs.get(model.metal)!;
     const indicatorIds = input.config.indicators.map(({ id }) => id);
     if (!isWeights(model.indicator_weights, indicatorIds) ||
@@ -141,7 +140,7 @@ export async function captureDailyModelSnapshots(snapshotDate = new Date().toISO
       systemModel && !publishable,
     );
     const score = systemModel && !publishable ? null : snapshotScore.score;
-    results.push(await captureSnapshot(
+    return captureSnapshot(
       admin,
       model,
       snapshotDate,
@@ -150,9 +149,9 @@ export async function captureDailyModelSnapshots(snapshotDate = new Date().toISO
       classifyPerformanceSignal(score),
       model.indicator_weights,
       snapshotScore.contributions,
-    ));
-  }
-  return results;
+    );
+  });
+  return Promise.all(snapshotJobs);
 }
 
 export async function evaluateDueModelPerformance(snapshotDate = new Date().toISOString().slice(0, 10)) {
