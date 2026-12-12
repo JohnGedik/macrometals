@@ -128,40 +128,51 @@ export async function CommodityExecutiveSummary({ model, header, locale }: {
       </MacroSummaryLayout>;
     }
     const unit = market.unit ? ` USD/${market.unit}` : "";
-    const number = (value: number) => value.toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: 2 });
+    const number = (value: number, minimumFractionDigits = 0, maximumFractionDigits = 2) =>
+      value.toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits, maximumFractionDigits });
     const price = market.price === null ? null : `${number(market.price)}${unit}`;
-    const daily = market.dailyChange === null ? null : `${market.dailyChange >= 0 ? "+" : ""}${market.dailyChange.toFixed(2)}%`;
-    const yearly = market.oneYearReturn === null ? null : `${market.oneYearReturn >= 0 ? "+" : ""}${market.oneYearReturn.toFixed(2)}%`;
+    const daily = market.dailyChange === null ? null : `${market.dailyChange >= 0 ? "+" : ""}${number(market.dailyChange, 2, 2)}%`;
+    const yearly = market.oneYearReturn === null ? null : `${market.oneYearReturn >= 0 ? "+" : ""}${number(market.oneYearReturn, 2, 2)}%`;
     const lead = locale === "tr"
       ? `${config.name[locale]} şu anda ${price ?? "fiyatı mevcut değil"} seviyesinde; günlük değişim ${daily ?? "—"}, bir yıllık getiri ${yearly ?? "—"}.`
       : `${config.name[locale]} is currently ${price ?? "priced at an unavailable level"}, with a ${daily ?? "—"} daily move and a ${yearly ?? "—"} one-year return.`;
-    const driverList = (drivers: typeof macroScore.positiveDrivers, direction: "supporting" | "weighing against") =>
-      drivers.length ? `${drivers.slice(0, 3).map((driver) =>
-        `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${driver.contribution.toFixed(2)} pts`).join(", ")} are ${direction} the score.` : "";
-    const ratingStatus = macroScore.status === "bullish" ? "Bullish" : macroScore.status === "bearish" ? "Bearish" : "Neutral";
-    const ratingDetail = `${config.name.en}’s system macro score is ${macroScore.score}/100 (${ratingStatus}), with ${macroScore.coverage.toFixed(0)}% data coverage. ${
-      macroScore.score >= 60 ? "The model sees a constructive setup" : macroScore.score <= 40 ? "The model sees a pressured setup" : "The model sees a balanced setup"
-    } based on the currently available weighted indicators.`;
+    const listFormat = new Intl.ListFormat(locale === "tr" ? "tr-TR" : "en-US", { style: "long", type: "conjunction" });
+    const driverList = (drivers: typeof macroScore.positiveDrivers, template: string) => drivers.length
+      ? template.replace("{drivers}", listFormat.format(drivers.slice(0, 3).map((driver) =>
+        `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${number(driver.contribution, 2, 2)} ${locale === "tr" ? "puan" : "pts"}`)))
+      : "";
+    const assessment = macroScore.score >= 60 ? t.executiveRatingConstructive
+      : macroScore.score <= 40 ? t.executiveRatingPressured : t.executiveRatingBalanced;
+    const ratingDetail = t.executiveRatingDetail
+      .replace("{commodity}", config.name[locale])
+      .replace("{score}", String(macroScore.score))
+      .replace("{status}", macroScore.statusLabel)
+      .replace("{coverage}", macroScore.coverage.toFixed(0))
+      .replace("{assessment}", assessment);
     const changesInput = commodityChangesInput(config);
     const changes = calculateCommodityChanges(changesInput);
     const weekly = rankCommodityChanges(changesInput, changes, "weekly");
     const formatWeekly = (items: typeof weekly.positive) => items.slice(0, 2).map((item) => {
       const indicator = changesInput.indicators.find((candidate) => candidate.id === item.id)!;
-      const suffix = indicator.changeKind === "percentage" ? "%" : indicator.changeKind === "points" ? " pp" : " index pts";
-      return `${indicator.name.en} ${item.change >= 0 ? "+" : ""}${item.change.toFixed(1)}${suffix}`;
+      const suffix = indicator.changeKind === "percentage" ? "%" : indicator.changeKind === "points"
+        ? locale === "tr" ? " puan" : " pp"
+        : locale === "tr" ? " endeks puanı" : " index pts";
+      return `${indicator.name[locale]} ${item.change >= 0 ? "+" : ""}${number(item.change, 1, 1)}${suffix}`;
     });
     const favorable = formatWeekly(weekly.positive);
     const unfavorable = formatWeekly(weekly.negative);
     const weeklyDetail = favorable.length || unfavorable.length
-      ? `Weekly changes: ${favorable.length ? `supportive movement came from ${favorable.join(" and ")}` : "no material favorable movement was available"}; ${unfavorable.length ? `headwinds came from ${unfavorable.join(" and ")}` : "no material unfavorable movement was available"}.`
-      : "Weekly comparison data is not currently available for enough approved indicators to identify a reliable move.";
+      ? t.executiveWeeklyChanges
+        .replace("{supportive}", favorable.length ? listFormat.format(favorable) : t.executiveNoSupportiveMove)
+        .replace("{headwinds}", unfavorable.length ? listFormat.format(unfavorable) : t.executiveNoHeadwindMove)
+      : t.executiveWeeklyUnavailable;
     return <MacroSummaryCard
       title={title}
       lead={lead}
-      summaryLocale="en"
+      summaryLocale={locale}
       details={[
         ratingDetail,
-        `${driverList(macroScore.positiveDrivers, "supporting")} ${driverList(macroScore.negativeDrivers, "weighing against")}`.trim(),
+        `${driverList(macroScore.positiveDrivers, t.executiveSupportingDrivers)} ${driverList(macroScore.negativeDrivers, t.executiveHeadwindDrivers)}`.trim(),
         weeklyDetail,
       ].filter(Boolean)}
       input={{
