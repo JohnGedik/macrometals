@@ -35,7 +35,10 @@ export async function signInWithEmail(formData: FormData) {
     options: { emailRedirectTo: callbackUrl() },
   });
 
-  if (error) redirect("/login?error=Could+not+send+the+sign-in+link");
+  if (error) {
+    console.error("Could not send sign-in link", { code: error.code, status: error.status });
+    redirect("/login?error=Could+not+send+the+sign-in+link");
+  }
   redirect("/login?sent=1");
 }
 

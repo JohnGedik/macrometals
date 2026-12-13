@@ -12,6 +12,12 @@ export async function GET(request: NextRequest) {
   if (code && supabase) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(new URL(destination, requestUrl.origin));
+    console.error("Sign-in code exchange failed", { code: error.code, status: error.status });
+  } else {
+    console.error("Sign-in callback could not be processed", {
+      hasCode: Boolean(code),
+      supabaseConfigured: Boolean(supabase),
+    });
   }
 
   return NextResponse.redirect(new URL("/login?error=Sign-in+could+not+be+completed", requestUrl.origin));

@@ -26,13 +26,16 @@ export async function subscribeNewsletterAction(
     return { status: "error", message: t.notConfigured };
   }
 
-  const { error } = await supabase.from("newsletter_subscribers").insert({
+  const { error, status } = await supabase.from("newsletter_subscribers").insert({
     email,
     preferred_language: preferredLanguage,
   });
   if (error?.code === "23505") {
     return { status: "success", message: t.duplicate };
   }
-  if (error) return { status: "error", message: t.failed };
+  if (error) {
+    console.error("Could not save newsletter signup", { code: error.code, status });
+    return { status: "error", message: t.failed };
+  }
   return { status: "success", message: t.success };
 }
