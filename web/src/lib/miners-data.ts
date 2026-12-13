@@ -15,45 +15,48 @@ type MinerCopy = {
 
 export const minerConfigurations: Record<MinerCommodity, MinerCopy> = {
   gold: {
-    name: { en: "Gold", tr: "Altın" },
-    title: { en: "Gold miners", tr: "Altın madencileri" },
+    name: { en: "Gold", tr: "Altın", es: "Oro" },
+    title: { en: "Gold miners", tr: "Altın madencileri", es: "Mineras de oro" },
     description: {
       en: "A company-level scorecard led by all-in sustaining costs, realized-price margins, operating execution, and capital discipline.",
       tr: "Toplam sürdürülebilir maliyetler, gerçekleşen fiyat marjları, operasyonel uygulama ve sermaye disiplininin yönlendirdiği şirket bazlı puan kartı.",
     },
-    costBasis: { en: "All-in sustaining cost", tr: "Toplam sürdürülebilir maliyet" },
+    costBasis: { en: "All-in sustaining cost", tr: "Toplam sürdürülebilir maliyet", es: "Coste total de mantenimiento (AISC)" },
     costUnit: { en: "USD/oz", tr: "USD/ons" },
     costNote: {
       en: "Gold AISC is compared on a reported per-ounce basis, with by-product credits and company calculation policies retained in provenance.",
       tr: "Altın AISC'si şirket raporlarında bildirilen ons bazında karşılaştırılır; yan ürün kredileri ve şirket hesaplama politikaları kaynak kaydında tutulur.",
+      es: "El AISC del oro se compara por onza según los informes de las empresas; los créditos por subproductos y las políticas de cálculo se conservan en el registro de la fuente.",
     },
   },
   silver: {
-    name: { en: "Silver", tr: "Gümüş" },
-    title: { en: "Silver miners", tr: "Gümüş madencileri" },
+    name: { en: "Silver", tr: "Gümüş", es: "Plata" },
+    title: { en: "Silver miners", tr: "Gümüş madencileri", es: "Mineras de plata" },
     description: {
       en: "A company-level scorecard focused on silver AISC, co-product accounting, realized margins, and operating leverage.",
       tr: "Gümüş AISC'si, yan ürün muhasebesi, gerçekleşen marjlar ve operasyonel kaldıraç odaklı şirket bazlı puan kartı.",
     },
-    costBasis: { en: "Silver AISC or equivalent cost basis", tr: "Gümüş AISC veya eşdeğer maliyet tabanı" },
+    costBasis: { en: "Silver AISC or equivalent cost basis", tr: "Gümüş AISC veya eşdeğer maliyet tabanı", es: "AISC de la plata o base de costes equivalente" },
     costUnit: { en: "USD/oz", tr: "USD/ons" },
     costNote: {
       en: "Silver-equivalent, gold-equivalent, co-product, and by-product figures remain separate; incomparable bases are not forced into one series.",
       tr: "Gümüş eşdeğeri, altın eşdeğeri, ortak ürün ve yan ürün rakamları ayrı tutulur; karşılaştırılamayan temeller tek seride zorlanmaz.",
+      es: "Las cifras equivalentes en plata u oro, los coproductos y los subproductos se mantienen separados; las bases no comparables no se agrupan en una sola serie.",
     },
   },
   copper: {
-    name: { en: "Copper", tr: "Bakır" },
-    title: { en: "Copper miners", tr: "Bakır madencileri" },
+    name: { en: "Copper", tr: "Bakır", es: "Cobre" },
+    title: { en: "Copper miners", tr: "Bakır madencileri", es: "Mineras de cobre" },
     description: {
       en: "A company-level scorecard using C1 and C3 cost metrics, realized margins, production execution, and capital efficiency.",
       tr: "C1 ve C3 maliyet ölçütlerini, gerçekleşen marjları, üretim performansını ve sermaye verimliliğini kullanan şirket bazlı puan kartı.",
     },
-    costBasis: { en: "Reported copper cash-cost basis", tr: "Bildirilen bakır nakit maliyeti tabanı" },
+    costBasis: { en: "Reported copper cash-cost basis", tr: "Bildirilen bakır nakit maliyeti tabanı", es: "Base de costes de caja del cobre declarada" },
     costUnit: { en: "USD/lb", tr: "USD/libre" },
     costNote: {
       en: "Copper does not use a single AISC convention. Reported unit-net, operating-cash, and C1/C3 bases remain separate and are not placed in one peer-cost ranking.",
       tr: "Bakır için tek bir AISC standardı yoktur. Birim net, faaliyet nakdi ve C1/C3 tabanları ayrı tutulur ve tek akran maliyet sıralamasında birleştirilmez.",
+      es: "El cobre no utiliza una única convención AISC. Las bases declaradas de coste neto unitario, coste operativo de caja y C1/C3 se mantienen separadas y no se agrupan en una sola clasificación de costes.",
     },
   },
 };

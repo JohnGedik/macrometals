@@ -4,6 +4,7 @@ import { messages, type Locale } from "@/lib/i18n";
 import { currentGoldSeasonality, goldSeasonalityProfile } from "@/lib/gold-macro-data";
 import { getOilInventory } from "@/lib/oil-inventory";
 import { getCommodityConfiguration, withCommodityLocaleFallbacks } from "@/lib/commodity-config";
+import { spanishContextCards } from "@/lib/commodity-card-copy-es";
 import { scoreCommodity, type CommodityConfiguration, type IndicatorDataHealth, type Observation } from "@/lib/commodity-score";
 import { annualPeriodIsRecent, fredApiResponseToCsv, fredSeriesDefinitions, monthlyPeriodIsRecent, parseFredObservations } from "@/lib/observation-data";
 import { createSourceSnapshot } from "@/lib/source-snapshots";
@@ -667,7 +668,7 @@ function ratioImpact(current: number | null, average: number | null, favorableWh
 
 function number(value: number | null, locale: Locale, digits = 2) {
   if (value === null) return "—";
-  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", {
+  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(value);
@@ -699,11 +700,11 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
     const levelInput = metric.scoreMode === "level";
     const currentMonth = new Date().getUTCMonth();
     const currentYear = new Date().getUTCFullYear();
-    const monthFormatter = new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", { month: "short", timeZone: "UTC" });
+    const monthFormatter = new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "short", timeZone: "UTC" });
     const value = (amount: number | null) => amount === null ? "—" : levelInput
       ? `${monthFormatter.format(new Date(Date.UTC(currentYear, currentMonth, 1)))} ${amount > 0 ? "+" : ""}${number(amount, locale, metric.digits)}${unitLabel}`
       : `${metric.prefix}${number(amount, locale, metric.digits)}${unitLabel}`;
-    const formatChange = (change: number | null) => change === null ? "—" : `${change > 0 ? "+" : ""}${number(change, locale, metric.changeKind === "points" ? 2 : 1)}${metric.changeKind === "points" ? (locale === "tr" ? " yüzde puan" : " pp") : metric.changeKind === "index-points" ? (locale === "tr" ? " endeks puanı" : " index points") : "%"}`;
+    const formatChange = (change: number | null) => change === null ? "—" : `${change > 0 ? "+" : ""}${number(change, locale, metric.changeKind === "points" ? 2 : 1)}${metric.changeKind === "points" ? (locale === "tr" ? " yüzde puan" : " pp") : metric.changeKind === "index-points" ? (locale === "tr" ? " endeks puanı" : locale === "es" ? " puntos de índice" : " index points") : "%"}`;
     const latest = metric.observations?.at(-1);
     const target = latest ? latest.time - 90 * 86400 : 0;
     const prior90 = metric.observations?.findLast((point) => point.time <= target);
@@ -871,7 +872,14 @@ function commodityContext(config: CommodityConfiguration, locale: Locale,
     const cards = result.cards.filter((card) => !requestedSources.has(contextSources[card.id]) && !macroIds.has(card.id));
     return {
       source: result.source,
-      cards: cards.map((card) => presentCommodityCard({ ...card, group: "context", dataHealth: card.dataHealth ?? contextDataHealth(card, config.commodity) }, config, locale)),
+      cards: cards.map((card) => {
+        const spanish = locale === "es" ? spanishContextCards[config.commodity]?.[card.id] : undefined;
+        const explanation = spanish && card.explanation !== messages.es.macro.derivedUnavailable
+          ? typeof spanish.explanation === "string" ? spanish.explanation : spanish.explanation[card.impact]
+          : card.explanation;
+        return presentCommodityCard({ ...card, name: spanish?.name ?? card.name, explanation,
+          group: "context", dataHealth: card.dataHealth ?? contextDataHealth(card, config.commodity) }, config, locale);
+      }),
     };
   })();
 }
@@ -1023,7 +1031,7 @@ async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): P
     explanation, {
       group: "context",
       comparison: {
-        label: locale === "tr" ? "90 günlük değişim" : "90-day change",
+        label: messages[locale].macro.ninetyDayChange,
         value: change === null ? "—" : `${change > 0 ? "+" : change < 0 ? "−" : ""}$${number(Math.abs(change), locale, digits)}/oz`,
       },
       dataHealth: health,
@@ -1032,7 +1040,7 @@ async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): P
         points: available ? lastYearPoints([...source.points]) : [],
         unit,
         digits,
-        label: locale === "tr" ? "Günlük prim · son yıl" : "Daily premium · last year",
+        label: locale === "tr" ? "Günlük prim · son yıl" : locale === "es" ? "Prima diaria · último año" : "Daily premium · last year",
         zeroBaseline: true,
       },
     });
@@ -1213,7 +1221,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
               ? `${number(silverEtpEstimate.officialAnchor.value, locale, 0)} Moz`
               : undefined,
             comparison: {
-              label: locale === "tr" ? "Resmi dayanak değişimi" : "Change from official anchor",
+              label: locale === "tr" ? "Resmi dayanak değişimi" : locale === "es" ? "Variación desde la referencia oficial" : "Change from official anchor",
               value: silverEtpChange === null ? "—" : `${silverEtpChange > 0 ? "+" : ""}${number(silverEtpChange, locale, 1)}%`,
             },
             dataHealth: {
@@ -1236,7 +1244,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
               points: silverEtpFresh && silverEtpEstimate ? silverEtpEstimate.points : [],
               unit: " Moz",
               digits: 0,
-              label: locale === "tr" ? "Haftalık tahmin" : "Weekly estimate",
+              label: locale === "tr" ? "Haftalık tahmin" : locale === "es" ? "Estimación semanal" : "Weekly estimate",
               zeroBaseline: false,
             },
           }),
@@ -1248,14 +1256,14 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
           pmiExplanation, {
             group: "context",
             previousValue: pmiPrevious ? number(pmiPrevious.value, locale, 1) : undefined,
-            comparison: { label: locale === "tr" ? "Önceki ay değişimi" : "Previous-month change",
+            comparison: { label: locale === "tr" ? "Önceki ay değişimi" : locale === "es" ? "Variación mensual" : "Previous-month change",
               value: pmiChange === null ? "—" : `${pmiChange > 0 ? "+" : ""}${number(pmiChange, locale, 1)}` },
             dataHealth: pmiHealth,
             provenance: pmi?.provenance?.sourceUrl
               ? `NBS / CFLP · ${pmi.reportingPeriod?.label ?? "Monthly"} · ${pmi.provenance.sourceUrl}`
               : "NBS / CFLP manufacturing PMI",
             chart: { points: lastYearPoints([...(chinaPmi ?? [])]), unit: "", digits: 1,
-              label: locale === "tr" ? "Aylık PMI · son yıl" : "Monthly PMI · last year", zeroBaseline: false },
+              label: locale === "tr" ? "Aylık PMI · son yıl" : locale === "es" ? "PMI mensual · último año" : "Monthly PMI · last year", zeroBaseline: false },
           }),
         makeCard(locale, direction, "gold-silver", t.names.goldSilver, goldSilverCurrent === null ? "—" : number(goldSilverCurrent, locale), trend(percentageChange(goldSilverHistory), 1), silverImpact, t.explanations.goldSilver["silver"][silverImpact], {
           group: "context",
@@ -1322,7 +1330,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
             ? `${number(goldEtfEstimate.officialAnchor.value, locale, 0)} t`
             : undefined,
           comparison: {
-            label: locale === "tr" ? "Resmi WGC dayanağından değişim" : "Change from official WGC anchor",
+            label: locale === "tr" ? "Resmi WGC dayanağından değişim" : locale === "es" ? "Variación desde la referencia oficial del WGC" : "Change from official WGC anchor",
             value: goldEtfChange === null ? "—" : `${goldEtfChange > 0 ? "+" : ""}${number(goldEtfChange, locale, 1)}%`,
           },
           dataHealth: goldEtfHealth,
@@ -1335,7 +1343,7 @@ async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil",
               : [],
             unit: " t",
             digits: 0,
-            label: locale === "tr" ? "Haftalık tahmin" : "Weekly estimate",
+            label: locale === "tr" ? "Haftalık tahmin" : locale === "es" ? "Estimación semanal" : "Weekly estimate",
             zeroBaseline: false,
           },
         }),
@@ -1378,7 +1386,7 @@ async function getOilIndicators(locale: Locale) {
   const wtiCurve = await getWtiCurveSeries(wti);
   const missing = "—";
   const date = (time?: number) => time ? new Date(time * 1000).toISOString().slice(0, 10) : missing;
-  const stale = (time: number | undefined, days: number) => time && Date.now() - time * 1000 > days * 86400000 ? (turkish ? " · Eski veri" : " · Stale") : "";
+  const stale = (time: number | undefined, days: number) => time && Date.now() - time * 1000 > days * 86400000 ? (turkish ? " · Eski veri" : locale === "es" ? " · Desactualizado" : " · Stale") : "";
   const percent = (value: number | null) => value === null ? missing : `${value > 0 ? "+" : ""}${number(value, locale)}%`;
   const wtiChange = percentageChange(wti?.points ?? null);
   const brentChange = percentageChange(brent?.points ?? null);
@@ -1398,7 +1406,7 @@ async function getOilIndicators(locale: Locale) {
   const curveImpact = wtiCurve ? impactFromChange(wtiCurve.current, 1, 0.25) : "unavailable";
   const inventoryImpact = inventory?.average === null || !inventory ? "unavailable" : impactFromChange(inventory.change - inventory.average, -1, 0.1);
   const explain = (impact: Impact, bullish: string, neutral: string, bearish: string, unavailable: string) => ({ bullish, neutral, bearish, unavailable })[impact];
-  const marketSource = (symbol: string, time?: number) => `Yahoo Finance (${symbol}) · ${turkish ? "Gözlem" : "Observed"}: ${date(time)}${stale(time, 5)}`;
+  const marketSource = (symbol: string, time?: number) => `Yahoo Finance (${symbol}) · ${turkish ? "Gözlem" : locale === "es" ? "Observado" : "Observed"}: ${date(time)}${stale(time, 5)}`;
   const priceText = explain(priceImpact,
     turkish ? "WTI son 90 günde yükseldi." : "WTI rose over the last 90 days.",
     turkish ? "WTI son 90 günde fazla değişmedi." : "WTI changed little over the last 90 days.",
@@ -1417,7 +1425,7 @@ async function getOilIndicators(locale: Locale) {
   return {
     cards: withContextPriceRelationships([
       makeCard(locale, "oil", "oil-prices", "WTI / Brent (USD/bbl)", `WTI ${wti ? `$${number(wti.current, locale)}` : missing} / Brent ${brent ? `$${number(brent.current, locale)}` : missing}`, trend(wtiChange, 1), priceImpact, priceText, {
-        comparison: { label: turkish ? "90 günlük değişim" : "90-day change", value: `WTI ${percent(wtiChange)} / Brent ${percent(brentChange)}` },
+        comparison: { label: t.ninetyDayChange, value: `WTI ${percent(wtiChange)} / Brent ${percent(brentChange)}` },
         provenance: `${marketSource("CL=F", wti?.currentTime)}; ${marketSource("BZ=F", brent?.currentTime)}`,
         chart: {
           points: wtiChart,
@@ -1432,9 +1440,9 @@ async function getOilIndicators(locale: Locale) {
           ].filter(({ points }) => points.length > 0),
         },
       }),
-      makeCard(locale, "oil", "oil-inventory", turkish ? "ABD ham petrol stok değişimi" : "U.S. crude inventory change", inventory ? `${inventory.change > 0 ? "+" : ""}${number(inventory.change, locale)} ${turkish ? "milyon varil" : "million barrels"}` : missing, trend(inventory?.change ?? null, 0.1), inventoryImpact, inventoryText, {
-        comparison: { label: turkish ? "5 yıllık mevsimsel ortalama" : "5-year seasonal average", value: inventory?.average == null ? missing : `${number(inventory.average, locale)} ${turkish ? "milyon varil" : "million barrels"}` },
-        provenance: `U.S. Energy Information Administration (WCESTUS1) · ${turkish ? "Hafta sonu" : "Week ending"}: ${inventory?.date ?? missing}${stale(inventory ? Date.parse(inventory.date) / 1000 : undefined, 14)}`,
+      makeCard(locale, "oil", "oil-inventory", turkish ? "ABD ham petrol stok değişimi" : "U.S. crude inventory change", inventory ? `${inventory.change > 0 ? "+" : ""}${number(inventory.change, locale)} ${turkish ? "milyon varil" : locale === "es" ? "millones de barriles" : "million barrels"}` : missing, trend(inventory?.change ?? null, 0.1), inventoryImpact, inventoryText, {
+        comparison: { label: turkish ? "5 yıllık mevsimsel ortalama" : locale === "es" ? "Media estacional de 5 años" : "5-year seasonal average", value: inventory?.average == null ? missing : `${number(inventory.average, locale)} ${turkish ? "milyon varil" : locale === "es" ? "millones de barriles" : "million barrels"}` },
+        provenance: `U.S. Energy Information Administration (WCESTUS1) · ${turkish ? "Hafta sonu" : locale === "es" ? "Semana terminada el" : "Week ending"}: ${inventory?.date ?? missing}${stale(inventory ? Date.parse(inventory.date) / 1000 : undefined, 14)}`,
         chart: inventory?.history ? { points: lastYearPoints(inventory.history), unit: turkish ? " mn varil" : " mn bbl", digits: 1, label: chartLabel, zeroBaseline: true } : undefined,
       }),
       makeCard(locale, "oil", "oil-dxy", t.names.dxy, dollar ? number(dollar.current, locale) : missing, trend(dollarChange, 0.75), dollarImpact, explain(dollarImpact,
@@ -1451,17 +1459,17 @@ async function getOilIndicators(locale: Locale) {
           turkish ? "İki aynı gün fiyatlı WTI vadesi alınamadı." : "Two same-session named WTI maturities are unavailable."),
         {
           comparison: {
-            label: turkish ? "90 günlük değişim" : "90-day change",
+            label: t.ninetyDayChange,
             value: curveChange === null ? missing : `${curveChange > 0 ? "+" : ""}${number(curveChange, locale)} ${turkish ? "USD/varil" : "USD/bbl"}`,
           },
           provenance: wtiCurve
-            ? `Yahoo Finance (${wtiCurve.symbols.near}, ${wtiCurve.symbols.later}) · ${turkish ? "Yakın eksi sonraki" : "Near minus next"}${stale(wtiCurve.currentTime, 5)}`
-            : turkish ? "Kaynak: mevcut değil · Gözlem: —" : "Source: unavailable · Observed: —",
+            ? `Yahoo Finance (${wtiCurve.symbols.near}, ${wtiCurve.symbols.later}) · ${turkish ? "Yakın eksi sonraki" : locale === "es" ? "Próximo menos siguiente" : "Near minus next"}${stale(wtiCurve.currentTime, 5)}`
+            : turkish ? "Kaynak: mevcut değil · Gözlem: —" : locale === "es" ? "Fuente: no disponible · Observado: —" : "Source: unavailable · Observed: —",
           chart: wtiCurve ? { points: wtiCurve.points, unit: " USD/bbl", digits: 2, label: chartLabel, zeroBaseline: true } : undefined,
         }),
       makeCard(locale, "oil", "oil-gold-ratio", t.names.goldOil, latestRatio ? number(latestRatio.value, locale) : missing, trend(percentageChange(ratioHistory), 1), ratioImpactValue, ratioText, {
         comparison: { label: t.fiveYearAverage, value: ratioAverage === null ? missing : number(ratioAverage, locale) },
-        provenance: `Yahoo Finance (GC=F, CL=F) · ${turkish ? "Eşleşen kapanış" : "Matched close"}: ${date(latestRatio?.time)}${stale(latestRatio?.time, 5)}`,
+        provenance: `Yahoo Finance (GC=F, CL=F) · ${turkish ? "Eşleşen kapanış" : locale === "es" ? "Cierre coincidente" : "Matched close"}: ${date(latestRatio?.time)}${stale(latestRatio?.time, 5)}`,
         chart: { points: ratioChart, unit: "", digits: 1, label: chartLabel, zeroBaseline: false },
       }),
     ].map((card) => card.id === "oil-gold-ratio" ? protectDerivedCard(card, [

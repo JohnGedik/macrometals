@@ -3,6 +3,7 @@ import { goldMacroSeed } from "@/lib/gold-macro-data";
 import { silverMacroSeed } from "@/lib/silver-macro-data";
 import { copperMacroSeed } from "@/lib/copper-macro-data";
 import { oilMacroSeed } from "@/lib/oil-macro-data";
+import { spanishCommodityIndicators } from "@/lib/commodity-card-copy-es";
 import type { CommodityConfiguration, CommodityIndicatorConfig, Localized } from "@/lib/commodity-score";
 
 const localized = <T>(value: (locale: Locale) => T): Localized<T> => ({ en: value("en"), tr: value("tr"), es: value("es") });
@@ -11,36 +12,52 @@ function withSpanishFallback<T>(value: Localized<T>): Localized<T> {
   return { ...value, es: value.es ?? value.en };
 }
 
+const spanishUnits: Record<string, string> = {
+  " tonnes": " toneladas",
+  " mn bbl": " millones de barriles",
+};
+
+const spanishCommodityLabels: Record<string, { name: string; dashboardTitle: string; scoreTitle: string; summaryTone: string }> = {
+  gold: { name: "Oro", dashboardTitle: messages.es.macro.goldDashboardTitle, scoreTitle: messages.es.macro.goldMacroScoreTitle, summaryTone: "Las condiciones monetarias y la demanda de inversión enmarcan esta perspectiva." },
+  silver: { name: "Plata", dashboardTitle: messages.es.macro.silverDashboardTitle, scoreTitle: messages.es.macro.silverMacroScoreTitle, summaryTone: "La demanda industrial y las condiciones monetarias determinan conjuntamente el panorama de la plata." },
+  copper: { name: "Cobre", dashboardTitle: messages.es.macro.copperDashboardTitle, scoreTitle: messages.es.macro.copperMacroScoreTitle, summaryTone: "La actividad manufacturera, la electrificación y la disponibilidad de suministro enmarcan esta perspectiva." },
+  oil: { name: "Petróleo", dashboardTitle: messages.es.macro.oilDashboardTitle, scoreTitle: messages.es.macro.oilMacroScoreTitle, summaryTone: "La demanda física y el equilibrio entre la oferta y los inventarios determinan el panorama del petróleo." },
+};
+
 export function withCommodityLocaleFallbacks(config: CommodityConfiguration): CommodityConfiguration {
+  const spanish = spanishCommodityLabels[config.commodity];
   return {
     ...config,
-    name: withSpanishFallback(config.name),
-    dashboardTitle: withSpanishFallback(config.dashboardTitle),
-    scoreTitle: withSpanishFallback(config.scoreTitle),
-    ...(config.summaryTone ? { summaryTone: withSpanishFallback(config.summaryTone) } : {}),
+    name: { ...withSpanishFallback(config.name), ...(spanish && { es: spanish.name }) },
+    dashboardTitle: { ...withSpanishFallback(config.dashboardTitle), ...(spanish && { es: spanish.dashboardTitle }) },
+    scoreTitle: { ...withSpanishFallback(config.scoreTitle), ...(spanish && { es: spanish.scoreTitle }) },
+    ...(config.summaryTone ? { summaryTone: { ...withSpanishFallback(config.summaryTone), ...(spanish && { es: spanish.summaryTone }) } } : {}),
     disclosure: withSpanishFallback(config.disclosure),
     source: withSpanishFallback(config.source),
     refresh: withSpanishFallback(config.refresh),
     methodology: withSpanishFallback(config.methodology),
-    indicators: config.indicators.map((indicator) => ({
-      ...indicator,
-      name: withSpanishFallback(indicator.name),
-      explanation: withSpanishFallback(indicator.explanation),
-      unit: withSpanishFallback(indicator.unit),
-    })),
+    indicators: config.indicators.map((indicator) => {
+      const spanish = spanishCommodityIndicators[config.commodity]?.[indicator.id];
+      return {
+        ...indicator,
+        name: { ...withSpanishFallback(indicator.name), ...(spanish && { es: spanish.name }) },
+        explanation: { ...withSpanishFallback(indicator.explanation), ...(spanish && { es: spanish.explanation }) },
+        unit: { ...withSpanishFallback(indicator.unit), es: spanishUnits[indicator.unit.en] ?? indicator.unit.es ?? indicator.unit.en },
+      };
+    }),
   };
 }
 
 const units: Record<string, Localized<string>> = {
   percent: { en: "%", tr: "%" },
   index: { en: "", tr: "" },
-  tonnes: { en: " tonnes", tr: " ton" },
+  tonnes: { en: " tonnes", tr: " ton", es: " toneladas" },
   trillion: { en: "T", tr: "T" },
   "million-ounces": { en: " Moz", tr: " milyon ons" },
   "million-tonnes": { en: " Mt", tr: " milyon ton" },
   "thousand-tonnes": { en: " kt", tr: " bin ton" },
-  "million-bpd": { en: " mb/d", tr: " mn varil/gün" },
-  "million-barrels": { en: " mn bbl", tr: " mn varil" },
+  "million-bpd": { en: " mb/d", tr: " mn varil/gün", es: " mb/d" },
+  "million-barrels": { en: " mn bbl", tr: " mn varil", es: " millones de barriles" },
   "thousand-contracts": { en: "k", tr: "k" },
 };
 

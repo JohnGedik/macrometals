@@ -5,14 +5,15 @@ export function IndicatorDataHealth({ health, locale, exclusionReason }: { healt
   const t = messages[locale].macro;
   const statuses = { fresh: t.healthFresh, stale: t.healthStale, unavailable: t.unavailable, sample: t.healthSample };
   const frequencies = { annual: t.frequencyAnnual, daily: t.frequencyDaily, weekly: t.frequencyWeekly, monthly: t.frequencyMonthly, derived: t.frequencyDerived, unknown: t.unavailable };
-  const formatDate = (time: number | null) => time === null ? t.unavailable : new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000));
-  const date = health.observedAt === null ? t.unavailable : new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
+  const formatDate = (time: number | null) => time === null ? t.unavailable : new Intl.DateTimeFormat(localeCode, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000));
+  const date = health.observedAt === null ? t.unavailable : new Intl.DateTimeFormat(localeCode, {
     year: "numeric", ...(health.frequency === "annual" ? {} : { month: "short" as const, day: "numeric" as const }), timeZone: "UTC",
   }).format(new Date(health.observedAt * 1000));
   const source = health.kind === "sample" ? t.sampleDataSource : health.source === "unconfigured" ? t.unconfiguredSource : health.source;
   const period = health.reportingPeriod;
   const periodLabel = period?.frequency === "monthly"
-    ? new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period.start}T00:00:00Z`))
+    ? new Intl.DateTimeFormat(localeCode, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period.start}T00:00:00Z`))
     : period?.frequency === "annual" ? period.label : period ? `${period.start} / ${period.end}` : date;
   const provenance = health.provenance;
   const release = health.release;
@@ -34,6 +35,8 @@ export function IndicatorDataHealth({ health, locale, exclusionReason }: { healt
       {provenance?.coverage && <p className="indicator-health-note">
         {locale === "tr"
           ? `Eşleşen ekonomiler: ${provenance.coverage.matchedCountries.length}; son ayda bildirenler: ${provenance.coverage.reportingCountries.length}. Küresel toplam değildir. Eşleşen ülke kodları: ${provenance.coverage.matchedCountries.join(", ")}. JODI erişim tarihi: ${formatDate(provenance.retrievedAt)}.`
+          : locale === "es"
+            ? `Economías coincidentes: ${provenance.coverage.matchedCountries.length}; informantes del último mes: ${provenance.coverage.reportingCountries.length}. No es un total mundial. Códigos de economías coincidentes: ${provenance.coverage.matchedCountries.join(", ")}. Consulta de JODI: ${formatDate(provenance.retrievedAt)}.`
           : `Matched economies: ${provenance.coverage.matchedCountries.length}; latest-month reporters: ${provenance.coverage.reportingCountries.length}. Not a global total. Matched economy codes: ${provenance.coverage.matchedCountries.join(", ")}. JODI accessed: ${formatDate(provenance.retrievedAt)}.`}
       </p>}
       {health.rights?.map((rights, index) => <p className="indicator-health-note" key={rights.termsUrl ?? rights.status + index}>
@@ -46,7 +49,7 @@ export function IndicatorDataHealth({ health, locale, exclusionReason }: { healt
           <div><dt>{t.geographyLabel}</dt><dd>{provenance.geography === "United States" ? t.usGeography : provenance.geography}</dd></div>
           <div><dt>{t.periodRangeLabel}</dt><dd>{period ? `${period.start} / ${period.end}` : t.metadataUnknown}</dd></div>
           <div><dt>{t.unitsLabel}</dt><dd>{provenance.rawUnit} → {provenance.normalizedUnit} (×{provenance.multiplier})</dd></div>
-          <div><dt>{t.rawValueLabel}</dt><dd>{new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: 10 }).format(provenance.rawValue)} {provenance.rawUnit}</dd></div>
+          <div><dt>{t.rawValueLabel}</dt><dd>{new Intl.NumberFormat(localeCode, { maximumFractionDigits: 10 }).format(provenance.rawValue)} {provenance.rawUnit}</dd></div>
           <div><dt>{t.measurementLabel}</dt><dd>{measurements[provenance.measurement]} · {provenance.aggregation === "year-end" ? t.yearEndLabel : provenance.aggregation === "month-end" ? t.monthEndLabel : provenance.aggregation === "annual-average" ? t.annualAverageLabel : provenance.aggregation === "weekly-report" ? t.weeklyReportLabel : provenance.aggregation === "annual-total" ? t.annualTotalLabel : provenance.aggregation === "monthly-index" ? t.monthlyIndexLabel : provenance.aggregation === "monthly-average" ? t.monthlyAverageLabel : t.dailyObservationLabel} · {provenance.seasonalAdjustment}</dd></div>
           <div><dt>{t.retrievedLabel}</dt><dd>{formatDate(provenance.retrievedAt)}</dd></div>
           <div><dt>{t.publishedLabel}</dt><dd>{provenance.publishedAt === null ? t.metadataUnknown : formatDate(provenance.publishedAt)}</dd></div>

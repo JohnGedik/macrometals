@@ -100,9 +100,13 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
         <p className="indicator-source">
           {locale === "tr"
             ? `Model ağırlığı: %${card.modelWeight}. Yaş ayarı: ×${card.weightMultiplier.toFixed(2)}. Etkin ağırlık: %${(card.effectiveWeight ?? card.modelWeight).toFixed(1)}.`
+            : locale === "es"
+              ? `Peso del modelo: ${card.modelWeight}%. Multiplicador por antigüedad: ×${card.weightMultiplier.toFixed(2)}. Peso efectivo: ${(card.effectiveWeight ?? card.modelWeight).toFixed(1)}%.`
             : `Model weight: ${card.modelWeight}%. Age multiplier: ×${card.weightMultiplier.toFixed(2)}. Effective weight: ${(card.effectiveWeight ?? card.modelWeight).toFixed(1)}%.`}
           {card.modelWeight === 0 && (locale === "tr"
             ? " Sistem puanında bağlam amaçlı gösterilir."
+            : locale === "es"
+              ? " Se muestra como contexto y el modelo del sistema no lo puntúa."
             : " Shown for context and not scored by the system model.")}
         </p>
       )}

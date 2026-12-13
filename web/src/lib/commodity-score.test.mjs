@@ -46,6 +46,7 @@ const {
 const { commodityConfigurations, getCommodityConfiguration } = await import("./commodity-config.ts");
 const { getMacroIndicators, getCommodityHeaderData, getCommodityMarketMove, getMarketComparisonSeries, loadCommodityContext, loadCommodityIndicators, presentCommodityModel } = await import("./indicators.ts");
 const { countActiveIndicators, generateMacroSummary } = await import("./macro-summary.ts");
+const { messages } = await import("./i18n.ts");
 const { commoditySourceRightsKey, hydrateCommodityObservations } = await import("./commodity-data.ts");
 const { availableObservation, parseFredObservations, fredSeriesDefinitions, monthlyPeriodIsRecent, annualPeriodIsRecent, periodComparison } = await import("./observation-data.ts");
 const { parseSilverIndustrialTable, parseSilverSolarTable, parseSilverMineTable, parseSilverEtpTable, silverIndustrialObservations } = await import("./silver-industrial-parser.ts");
@@ -77,12 +78,21 @@ aliases.deregister();
 
 const researchPolicy = { mode: "research", minimumCoverage: 0, requiredIndicators: [], approvedIndicators: [] };
 
-test("Spanish commodity models use available translations or English fallbacks", () => {
+test("Spanish commodity cards remain translated with older cached snapshots", () => {
   for (const config of Object.values(commodityConfigurations)) {
     const model = presentCommodityModel(config, "es");
     assert.equal(model.config.name.es, { gold: "Oro", silver: "Plata", copper: "Cobre", oil: "Petróleo" }[config.commodity]);
     assert.ok(model.config.methodology.es.title);
+    assert.ok(model.config.indicators.every((indicator) => indicator.name.es !== indicator.name.en && indicator.explanation.es !== indicator.explanation.en));
     assert.ok(model.cards.every((card) => card.name && card.explanation && card.chart.unit !== undefined));
+
+    const research = presentCommodityModel({ ...config, scoringPolicy: researchPolicy }, "es");
+    for (const card of research.cards) {
+      const indicator = research.config.indicators.find((item) => item.id === card.id);
+      assert.equal(card.name, indicator.name.es);
+      assert.equal(card.explanation, typeof indicator.explanation.es === "string"
+        ? indicator.explanation.es : indicator.explanation.es[card.impact]);
+    }
 
     const previousSnapshot = JSON.parse(JSON.stringify(config));
     for (const value of [
@@ -92,8 +102,78 @@ test("Spanish commodity models use available translations or English fallbacks",
         [indicator.name, indicator.explanation, indicator.unit]),
     ]) delete value.es;
     const restored = presentCommodityModel(previousSnapshot, "es");
-    assert.equal(restored.config.name.es, config.name.en);
+    assert.equal(restored.config.name.es, config.name.es);
+    assert.deepEqual(restored.config.indicators.map((indicator) => indicator.name.es), config.indicators.map((indicator) => indicator.name.es));
     assert.ok(restored.cards.every((card) => card.name && card.explanation && card.chart.unit !== undefined));
+
+    for (const indicator of previousSnapshot.indicators) {
+      indicator.name.es = indicator.name.en;
+      indicator.explanation.es = indicator.explanation.en;
+    }
+    previousSnapshot.name.es = previousSnapshot.name.en;
+    previousSnapshot.scoreTitle.es = previousSnapshot.scoreTitle.en;
+    const englishFallbackSnapshot = presentCommodityModel(previousSnapshot, "es");
+    assert.equal(englishFallbackSnapshot.config.name.es, config.name.es);
+    assert.equal(englishFallbackSnapshot.config.scoreTitle.es, config.scoreTitle.es);
+    assert.deepEqual(englishFallbackSnapshot.config.indicators.map((indicator) => indicator.name.es), config.indicators.map((indicator) => indicator.name.es));
+    assert.deepEqual(englishFallbackSnapshot.config.indicators.map((indicator) => indicator.explanation.es), config.indicators.map((indicator) => indicator.explanation.es));
+    assert.equal(englishFallbackSnapshot.summary.score, presentCommodityModel(config, "en").summary.score);
+  }
+});
+
+test("Spanish executive summaries translate cached tones and generated narratives for all commodities", () => {
+  for (const config of Object.values(commodityConfigurations)) {
+    const cached = JSON.parse(JSON.stringify(config));
+    cached.summaryTone.es = cached.summaryTone.en;
+    const dashboard = presentCommodityModel({ ...cached, scoringPolicy: researchPolicy }, "es");
+    const { summary, cards } = dashboard;
+    assert.notEqual(dashboard.config.summaryTone.es, config.summaryTone.en);
+    const input = {
+      commodity: config.commodity, commodityName: dashboard.config.name.es, score: summary.score,
+      indicatorScores: cards.map((card) => ({ id: card.id, name: card.name, score: card.factorScore, trend: card.trend })),
+      indicatorWeights: Object.fromEntries(cards.map((card) => [card.id, card.effectiveWeight])),
+      topPositiveDrivers: summary.positiveDrivers, topNegativeDrivers: summary.negativeDrivers,
+      tone: dashboard.config.summaryTone.es, rules: config.scoreRules,
+    };
+    const spanish = generateMacroSummary(input, "es");
+    const english = generateMacroSummary(input, "en");
+    assert.ok(spanish.summary.includes(dashboard.config.name.es));
+    assert.ok(spanish.summary.includes(dashboard.config.summaryTone.es));
+    assert.notEqual(spanish.summary, english.summary);
+    assert.equal(spanish.outlook, english.outlook);
+    assert.equal(spanish.confidence, english.confidence);
+  }
+  assert.notEqual(messages.es.macro.summaryWithheld, messages.en.macro.summaryWithheld);
+  const input = summaryFixture(70, [90, 90, 90], [40, 30, 30]);
+  assert.match(generateMacroSummary(input, "es").summary, /Factor 1 y el aumento de Factor 2/);
+});
+
+test("Spanish cross-market cards translate unavailable states without changing values", async () => {
+  const originalFetch = globalThis.fetch;
+  const flags = ["YAHOO_FINANCE_AUTOMATED_ACCESS_CONFIRMED", "MARKET_DATA_PUBLIC_DISTRIBUTION_CONFIRMED", "FRED_DFII10_PUBLIC_USE_CONFIRMED", "SUPABASE_URL", "SUPABASE_SECRET_KEY"];
+  const originalFlags = Object.fromEntries(flags.map((flag) => [flag, process.env[flag]]));
+  for (const flag of flags) delete process.env[flag];
+  globalThis.fetch = async () => new Response("Unavailable", { status: 503 });
+  try {
+    for (const config of Object.values(commodityConfigurations)) {
+      const english = await loadCommodityContext(config, "en");
+      const spanish = await loadCommodityContext(config, "es");
+      assert.ok(spanish.cards.length > 0);
+      for (const card of spanish.cards) {
+        const original = english.cards.find((item) => item.id === card.id);
+        assert.ok(original, card.id);
+        assert.notEqual(card.name, original.name, card.id);
+        assert.notEqual(card.explanation, original.explanation, card.id);
+        assert.equal(card.value, original.value, card.id);
+        assert.equal(card.impact, original.impact, card.id);
+      }
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const flag of flags) {
+      if (originalFlags[flag] === undefined) delete process.env[flag];
+      else process.env[flag] = originalFlags[flag];
+    }
   }
 });
 

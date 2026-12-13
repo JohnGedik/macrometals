@@ -55,7 +55,7 @@ export function generateMacroSummary(input: MacroSummaryInput, locale: Locale): 
     .slice(0, limit);
   const positive = drivers(true, 3);
   const negative = drivers(false, 2);
-  const listFormat = new Intl.ListFormat(locale === "tr" ? "tr-TR" : "en-US", { style: "long", type: "conjunction" });
+  const listFormat = new Intl.ListFormat(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { style: "long", type: "conjunction" });
   const describe = (indicator: SummaryIndicator) => {
     const name = driverNames.get(indicator.id) ?? indicator.name;
     return (indicator.trend === "up" ? t.summaryRising : indicator.trend === "down" ? t.summaryFalling : t.summaryFactor).replace("{indicator}", name);

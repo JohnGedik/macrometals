@@ -22,9 +22,10 @@ export function PriceRelationship({ commodityName, indicatorName, indicatorId, c
     unavailable: t.unavailable,
   };
   const impacts = { "very-high": t.relationshipVeryHigh, high: t.relationshipHigh, medium: t.relationshipMedium, low: t.relationshipLow, minimal: t.relationshipMinimal, unavailable: t.unavailable };
-  const format = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" });
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
+  const format = new Intl.NumberFormat(localeCode, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" });
   const coefficient = data.correlation === null ? t.unavailable : format.format(data.correlation);
-  const evidenceDate = new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
+  const evidenceDate = new Intl.DateTimeFormat(localeCode, {
     year: "numeric", month: "short", timeZone: "UTC",
   });
   const tooltipId = `${indicatorId}-price-relationship-tooltip`;

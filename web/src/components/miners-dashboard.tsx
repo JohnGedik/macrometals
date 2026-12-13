@@ -12,6 +12,7 @@ type ScoreWeights = typeof minerScoreWeights;
 
 function relationshipLabel(value: number | null, locale: Locale) {
   if (value === null) return null;
+  if (locale === "es") return value >= 0.7 ? "positiva fuerte" : value >= 0.4 ? "positiva moderada" : value >= 0 ? "positiva débil" : "negativa";
   if (value >= 0.7) return locale === "tr" ? "güçlü pozitif" : "strong positive";
   if (value >= 0.4) return locale === "tr" ? "orta düzeyde pozitif" : "moderate positive";
   if (value >= 0) return locale === "tr" ? "zayıf pozitif" : "weak positive";
@@ -21,12 +22,15 @@ function relationshipLabel(value: number | null, locale: Locale) {
 function executiveProfitabilitySummary(
   model: MinerSectorModel,
   locale: Locale,
-  metalName: { en: string; tr: string },
+  metalName: { en: string; tr: string; es: string },
   leadingMiner: ScoredMiner | undefined,
   downsideMargin: number | null | undefined,
 ) {
   const averageMargin = model.averageCostMargin === null ? null : (model.averageCostMargin * 100).toFixed(1);
   const stressMargin = downsideMargin == null ? null : (downsideMargin * 100).toFixed(1);
+  if (locale === "es") {
+    return `Las mineras de ${metalName.es.toLowerCase()} mantienen ${averageMargin !== null && Number(averageMargin) >= 50 ? "una alta rentabilidad" : "su resiliencia operativa"}${averageMargin === null ? "" : `, con estructuras de costes declaradas que indican un margen operativo medio del ${averageMargin.replace(".", ",")} %`}.${leadingMiner ? ` ${leadingMiner.company} destaca como la productora más resistente en costes.` : ""}${stressMargin === null ? "" : ` La empresa mediana mantendría un margen del ${stressMargin.replace(".", ",")} % incluso si el precio de ${metalName.es.toLowerCase()} cayera un 20 %.`}`;
+  }
   if (locale === "tr") {
     return `${metalName.tr} madencileri ${averageMargin === null ? "güncel maliyet yapılarıyla faaliyet marjlarını koruyor" : `güncel maliyet yapıları %${averageMargin} ortalama faaliyet marjına işaret ettiği için yüksek kârlılığını koruyor`}.${leadingMiner ? ` ${leadingMiner.company}, en maliyet dayanıklı üretici olarak öne çıkıyor.` : ""}${stressMargin === null ? "" : ` Medyan şirket, ${metalName.tr.toLocaleLowerCase("tr")} fiyatları %20 düşse bile %${stressMargin} marjını koruyabilir.`}`;
   }
@@ -36,12 +40,16 @@ function executiveProfitabilitySummary(
 function executiveEtfOutlook(
   etfs: readonly MinerEtfMarketData[],
   locale: Locale,
-  metalName: { en: string; tr: string },
+  metalName: { en: string; tr: string; es: string },
 ) {
   const first = etfs[0];
   const second = etfs[1];
   if (!first) return null;
   if (!second) {
+    if (locale === "es") {
+      const valuation = first.priceRatioDiscount === null ? "" : ` Su valoración relativa presenta un ${Math.abs(first.priceRatioDiscount).toFixed(0)} % de ${first.priceRatioDiscount < 0 ? "descuento" : "prima"} frente a la media de 10 años.`;
+      return `${first.symbol} mantiene una relación ${relationshipLabel(first.correlation, locale) ?? "no determinada"} con ${metalName.es.toLowerCase()}${first.beta === null ? "" : ` y tiene una beta de ${first.beta.toFixed(2).replace(".", ",")}`}.${valuation}`;
+    }
     const valuation = first.priceRatioDiscount === null ? null
       : `${Math.abs(first.priceRatioDiscount).toFixed(0)}% ${first.priceRatioDiscount < 0 ? "discount" : "premium"}`;
     return locale === "tr"
@@ -59,21 +67,29 @@ function executiveEtfOutlook(
     : null;
   const momentumText = momentumLeader?.relativeReturn === null || momentumLeader === null
     ? ""
+    : locale === "es"
+      ? `${momentumLeader.symbol} muestra un impulso más fuerte y ${momentumLeader.relativeReturn >= 0 ? "superó" : "quedó por debajo de"} ${metalName.es.toLowerCase()} en ${Math.abs(momentumLeader.relativeReturn).toFixed(1).replace(".", ",")} puntos porcentuales durante el último año.`
     : locale === "tr"
       ? `${momentumLeader.symbol} daha güçlü momentum gösteriyor ve ${metalName.tr.toLocaleLowerCase("tr")} fiyatını son bir yılda ${Math.abs(momentumLeader.relativeReturn).toFixed(1)} yüzde puan ${momentumLeader.relativeReturn >= 0 ? "geride bırakıyor" : "daha az altında kalıyor"}.`
       : `${momentumLeader.symbol} currently exhibits stronger momentum, ${momentumLeader.relativeReturn >= 0 ? "outperforming" : "underperforming"} ${metalName.en.toLowerCase()} by ${Math.abs(momentumLeader.relativeReturn).toFixed(1)} percentage points over the past year.`;
   const valuationText = valuationLeader?.priceRatioDiscount === null || valuationLeader === null
     ? ""
+    : locale === "es"
+      ? ` Sin embargo, ${valuationLeader.symbol} ofrece la valoración más atractiva${first.priceRatioDiscount !== null && second.priceRatioDiscount !== null ? `: ${first.symbol} cotiza con un ${Math.abs(first.priceRatioDiscount).toFixed(0)} % de ${first.priceRatioDiscount < 0 ? "descuento" : "prima"} y ${second.symbol} con un ${Math.abs(second.priceRatioDiscount).toFixed(0)} % de ${second.priceRatioDiscount < 0 ? "descuento" : "prima"} frente a su valor relativo a largo plazo respecto a ${metalName.es.toLowerCase()}` : ""}.`
     : locale === "tr"
       ? ` Ancak ${valuationLeader.symbol}, uzun vadeli ${metalName.tr.toLocaleLowerCase("tr")} değerlemesine göre %${Math.abs(valuationLeader.priceRatioDiscount).toFixed(0)} ${valuationLeader.priceRatioDiscount < 0 ? "iskonto" : "prim"} ile daha cazip değerleme sunuyor${first.priceRatioDiscount !== null && second.priceRatioDiscount !== null ? `; ${first.symbol} %${Math.abs(first.priceRatioDiscount).toFixed(0)} ${first.priceRatioDiscount < 0 ? "iskontolu" : "primli"}, ${second.symbol} ise %${Math.abs(second.priceRatioDiscount).toFixed(0)} ${second.priceRatioDiscount < 0 ? "iskontolu" : "primli"}` : ""}.`
       : ` However, ${valuationLeader.symbol} offers the more attractive valuation${first.priceRatioDiscount !== null && second.priceRatioDiscount !== null ? `: ${first.symbol} trades at a ${Math.abs(first.priceRatioDiscount).toFixed(0)}% ${first.priceRatioDiscount < 0 ? "discount" : "premium"} and ${second.symbol} at a ${Math.abs(second.priceRatioDiscount).toFixed(0)}% ${second.priceRatioDiscount < 0 ? "discount" : "premium"} versus its long-term relative value to ${metalName.en.toLowerCase()}` : ""}.`;
   const relationshipText = first.correlation === null || second.correlation === null
     ? ""
+    : locale === "es"
+      ? ` Ambos ETF mantienen una relación ${relationshipLabel(Math.min(first.correlation, second.correlation), locale)} con el precio de ${metalName.es.toLowerCase()} (correlación: ${first.symbol} ${first.correlation.toFixed(2).replace(".", ",")}, ${second.symbol} ${second.correlation.toFixed(2).replace(".", ",")}).`
     : locale === "tr"
       ? ` İki ETF de ${metalName.tr.toLocaleLowerCase("tr")} fiyatlarıyla ${relationshipLabel(Math.min(first.correlation, second.correlation), locale)} ilişki koruyor (${first.symbol} ${first.correlation.toFixed(2)}, ${second.symbol} ${second.correlation.toFixed(2)} korelasyon).`
       : ` Both ETFs maintain a ${relationshipLabel(Math.min(first.correlation, second.correlation), locale)} relationship with ${metalName.en.toLowerCase()} prices (${first.symbol} ${first.correlation.toFixed(2)}, ${second.symbol} ${second.correlation.toFixed(2)} correlation).`;
   const leverageText = higherBeta === null || higherBeta.annualizedVolatility === null
     ? ""
+    : locale === "es"
+      ? ` ${higherBeta.symbol} ofrece un apalancamiento de ${Math.abs(higherBeta.beta ?? 0).toFixed(2).replace(".", ",")}x a los movimientos del precio de ${metalName.es.toLowerCase()} y una volatilidad correspondientemente mayor (${higherBeta.annualizedVolatility.toFixed(1).replace(".", ",")} % anualizada).`
     : locale === "tr"
       ? ` ${higherBeta.symbol}, ${metalName.tr.toLocaleLowerCase("tr")} fiyat hareketlerine daha fazla kaldıraç ve buna bağlı daha yüksek oynaklık sunuyor.`
       : ` ${higherBeta.symbol} offers ${Math.abs(higherBeta.beta ?? 0).toFixed(2)}x leverage to ${metalName.en.toLowerCase()} price movements and correspondingly higher volatility (${higherBeta.annualizedVolatility.toFixed(1)}% annualized).`;
@@ -83,11 +99,12 @@ function executiveEtfOutlook(
 function executiveBottomLine(
   etfs: readonly MinerEtfMarketData[],
   locale: Locale,
-  metalName: { en: string; tr: string },
+  metalName: { en: string; tr: string; es: string },
 ) {
   const first = etfs[0];
   const second = etfs[1];
   if (!first) return null;
+  if (!second && locale === "es") return `${first.symbol} ofrece exposición cotizada directa al sector de la minería de ${metalName.es.toLowerCase()}; los inversores deben equilibrar el apalancamiento, la valoración relativa y la volatilidad.`;
   if (!second) return locale === "tr"
     ? `${first.symbol}, ${metalName.tr.toLocaleLowerCase("tr")} madenci sektörüne doğrudan ve tekil bir borsada işlem gören maruz kalma sağlar; yatırımcılar kaldıraç, değerleme ve oynaklık arasında denge kurmalıdır.`
     : `${first.symbol} offers direct listed exposure to the ${metalName.en.toLowerCase()} mining sector; investors should balance leverage, relative valuation, and volatility.`;
@@ -100,6 +117,7 @@ function executiveBottomLine(
   const higherBeta = first.beta !== null && second.beta !== null
     ? (Math.abs(first.beta) >= Math.abs(second.beta) ? first : second)
     : second;
+  if (locale === "es") return `${momentumLeader.symbol} lidera en impulso, mientras que ${valuationLeader.symbol} ofrece la valoración relativa más atractiva.${higherBeta.symbol === valuationLeader.symbol ? ` ${valuationLeader.symbol} ofrece mayor potencial de subida gracias a su mayor apalancamiento y al apoyo de su valoración.` : ""} Los inversores que busquen mayor potencial de rentabilidad pueden preferir ${higherBeta.symbol}, mientras que quienes prioricen la estabilidad y la fuerza de la tendencia pueden preferir ${momentumLeader.symbol}.`;
   return locale === "tr"
     ? `${momentumLeader.symbol} momentum lideri olurken, ${valuationLeader.symbol} değerleme avantajı sağlıyor.${higherBeta.symbol === valuationLeader.symbol ? ` ${valuationLeader.symbol}, daha yüksek kaldıraç ile daha cazip göreli değerlemeyi birleştirerek daha fazla yükseliş potansiyeli sunuyor.` : ""} Daha yüksek getiri potansiyeli arayanlar ${higherBeta.symbol}'yi, istikrar ve trend gücünü önceleyenler ise ${momentumLeader.symbol}'yi değerlendirebilir.`
     : `${momentumLeader.symbol} is the momentum leader, while ${valuationLeader.symbol} offers the more attractive relative valuation.${higherBeta.symbol === valuationLeader.symbol ? ` ${valuationLeader.symbol} provides greater upside potential through stronger leverage and valuation support.` : ""} Investors seeking higher return potential may favor ${higherBeta.symbol}, while those prioritizing stability and trend strength may prefer ${momentumLeader.symbol}.`;
@@ -165,9 +183,9 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
   const next = minerCommodities[(currentIndex + 1) % minerCommodities.length];
   const primaryEtf = etfs.find((etf) => etf.symbol === { gold: "GDX", silver: "SIL", copper: "COPX" }[commodity]) ?? etfs[0];
   const metalName = {
-    gold: { en: "Gold", tr: "Altın" },
-    silver: { en: "Silver", tr: "Gümüş" },
-    copper: { en: "Copper", tr: "Bakır" },
+    gold: { en: "Gold", tr: "Altın", es: "Oro" },
+    silver: { en: "Silver", tr: "Gümüş", es: "Plata" },
+    copper: { en: "Copper", tr: "Bakır", es: "Cobre" },
   }[commodity];
   const metalValuationLabel = {
     gold: "Altına Göre Değerleme",
@@ -194,18 +212,20 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
       </Link>)}
     </nav>
 
-    <section className="miners-etf-strip" aria-label={locale === "tr" ? "ETF yönetici özeti" : "ETF executive summary"}>
-      <section className="miners-etf-executive-summary" aria-label={locale === "tr" ? "Yönetici özeti" : "Executive summary"}>
-        <p className="eyebrow">{locale === "tr" ? "Yönetici özeti" : "Executive summary"}</p>
-        <h3>{locale === "tr" ? `${metalName.tr} Madencileri Görünümü` : `${metalName.en} Miners Outlook`}</h3>
+    <section className="miners-etf-strip" aria-label={locale === "es" ? "Resumen ejecutivo de ETF" : locale === "tr" ? "ETF yönetici özeti" : "ETF executive summary"}>
+      <section className="miners-etf-executive-summary" aria-label={locale === "es" ? "Resumen ejecutivo" : locale === "tr" ? "Yönetici özeti" : "Executive summary"}>
+        <p className="eyebrow">{locale === "es" ? "Resumen ejecutivo" : locale === "tr" ? "Yönetici özeti" : "Executive summary"}</p>
+        <h3>{locale === "es" ? `Perspectiva de las mineras de ${metalName.es.toLowerCase()}` : locale === "tr" ? `${metalName.tr} Madencileri Görünümü` : `${metalName.en} Miners Outlook`}</h3>
         <ul className="miners-executive-outlook">
           <li className="miners-executive-lead">{profitabilitySummary}</li>
           {etfOutlook && <li>{etfOutlook}</li>}
-          {bottomLine && <li><strong>{locale === "tr" ? "Alt Çizgi:" : "Bottom Line:"}</strong> {bottomLine}</li>}
+          {bottomLine && <li><strong>{locale === "es" ? "En resumen:" : locale === "tr" ? "Alt Çizgi:" : "Bottom Line:"}</strong> {bottomLine}</li>}
           <li className="miners-executive-driver">
-            <strong>{locale === "tr" ? "Madenciler için birincil sürücü:" : "Primary driver for miners:"}</strong> {config.costBasis[locale]}
+            <strong>{locale === "es" ? "Factor principal para las mineras:" : locale === "tr" ? "Madenciler için birincil sürücü:" : "Primary driver for miners:"}</strong> {config.costBasis[locale]}
             <span>{config.costNote[locale]}</span>
-            <span>{locale === "tr"
+            <span>{locale === "es"
+              ? `Los informes actuales indican un margen medio de costes ${model.averageCostMargin === null ? "no disponible" : `del ${(model.averageCostMargin * 100).toFixed(1).replace(".", ",")} %`}.${leadingCostMiner ? ` ${leadingCostMiner.company} lidera la resistencia en costes con una puntuación de ${leadingCostMiner.costScore}.` : ""}${downsideScenario?.medianMargin != null ? ` Una caída del 20 % en el precio del metal dejaría el margen declarado mediano en ${(downsideScenario.medianMargin * 100).toFixed(1).replace(".", ",")} %.` : ""}`
+              : locale === "tr"
               ? `Güncel raporlarda ortalama maliyet marjı ${model.averageCostMargin === null ? "mevcut değil" : `%${(model.averageCostMargin * 100).toFixed(1)}`}.${leadingCostMiner ? ` ${leadingCostMiner.company}, ${leadingCostMiner.costScore} puanla maliyet dayanıklılığında öne çıkıyor.` : ""}${downsideScenario?.medianMargin != null ? ` %20 metal fiyat düşüşünde medyan rapor marjı %${(downsideScenario.medianMargin * 100).toFixed(1)} olur.` : ""}`
               : `Current reports imply an average cost margin of ${model.averageCostMargin === null ? "unavailable" : `${(model.averageCostMargin * 100).toFixed(1)}%`}.${leadingCostMiner ? ` ${leadingCostMiner.company} leads cost resilience with a score of ${leadingCostMiner.costScore}.` : ""}${downsideScenario?.medianMargin != null ? ` A 20% metal-price decline would leave the median reported margin at ${(downsideScenario.medianMargin * 100).toFixed(1)}%.` : ""}`}</span>
           </li>

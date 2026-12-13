@@ -116,9 +116,7 @@ export async function CommodityExecutiveSummary({ model, header, locale }: {
     const [result, market] = await Promise.all([model, header]);
     const { config, cards, summary: macroScore } = result;
     const t = messages[locale].macro;
-    const title = locale === "tr"
-      ? `Yönetici Özeti - ${config.name[locale]}`
-      : `Executive Summary - ${config.name[locale]}`;
+    const title = t.executiveTitle.replace("{commodity}", config.name[locale]);
     if (macroScore.score === null) {
       return <MacroSummaryLayout commodity={config.commodity} locale={locale}>
         <section className="macro-summary-card macro-summary-withheld" aria-labelledby={`${config.commodity}-macro-summary-title`}>
@@ -127,19 +125,21 @@ export async function CommodityExecutiveSummary({ model, header, locale }: {
         </section>
       </MacroSummaryLayout>;
     }
-    const unit = market.unit ? ` USD/${market.unit}` : "";
+    const spanishUnits: Record<string, string> = { oz: "onza", lb: "libra", bbl: "barril" };
+    const unit = market.unit ? ` USD/${locale === "es" ? spanishUnits[market.unit] ?? market.unit : market.unit}` : "";
+    const numberLocale = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
     const number = (value: number, minimumFractionDigits = 0, maximumFractionDigits = 2) =>
-      value.toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits, maximumFractionDigits });
+      value.toLocaleString(numberLocale, { minimumFractionDigits, maximumFractionDigits });
     const price = market.price === null ? null : `${number(market.price)}${unit}`;
     const daily = market.dailyChange === null ? null : `${market.dailyChange >= 0 ? "+" : ""}${number(market.dailyChange, 2, 2)}%`;
     const yearly = market.oneYearReturn === null ? null : `${market.oneYearReturn >= 0 ? "+" : ""}${number(market.oneYearReturn, 2, 2)}%`;
-    const lead = locale === "tr"
-      ? `${config.name[locale]} şu anda ${price ?? "fiyatı mevcut değil"} seviyesinde; günlük değişim ${daily ?? "—"}, bir yıllık getiri ${yearly ?? "—"}.`
-      : `${config.name[locale]} is currently ${price ?? "priced at an unavailable level"}, with a ${daily ?? "—"} daily move and a ${yearly ?? "—"} one-year return.`;
-    const listFormat = new Intl.ListFormat(locale === "tr" ? "tr-TR" : "en-US", { style: "long", type: "conjunction" });
+    const lead = t.executiveLead.replace("{commodity}", config.name[locale])
+      .replace("{price}", price ?? t.executivePriceUnavailable)
+      .replace("{daily}", daily ?? "—").replace("{yearly}", yearly ?? "—");
+    const listFormat = new Intl.ListFormat(numberLocale, { style: "long", type: "conjunction" });
     const driverList = (drivers: typeof macroScore.positiveDrivers, template: string) => drivers.length
       ? template.replace("{drivers}", listFormat.format(drivers.slice(0, 3).map((driver) =>
-        `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${number(driver.contribution, 2, 2)} ${locale === "tr" ? "puan" : "pts"}`)))
+        `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${number(driver.contribution, 2, 2)} ${t.executivePoints}`)))
       : "";
     const assessment = macroScore.score >= 60 ? t.executiveRatingConstructive
       : macroScore.score <= 40 ? t.executiveRatingPressured : t.executiveRatingBalanced;
@@ -155,8 +155,8 @@ export async function CommodityExecutiveSummary({ model, header, locale }: {
     const formatWeekly = (items: typeof weekly.positive) => items.slice(0, 2).map((item) => {
       const indicator = changesInput.indicators.find((candidate) => candidate.id === item.id)!;
       const suffix = indicator.changeKind === "percentage" ? "%" : indicator.changeKind === "points"
-        ? locale === "tr" ? " puan" : " pp"
-        : locale === "tr" ? " endeks puanı" : " index pts";
+        ? ` ${t.executivePercentagePoints}`
+        : ` ${t.executiveIndexPoints}`;
       return `${indicator.name[locale]} ${item.change >= 0 ? "+" : ""}${number(item.change, 1, 1)}${suffix}`;
     });
     const favorable = formatWeekly(weekly.positive);

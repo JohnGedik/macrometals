@@ -38,7 +38,7 @@ export function IndicatorChart({
   normalized?: boolean;
   compact?: boolean;
 }) {
-  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const numberFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const axisNumberFormat = new Intl.NumberFormat(localeCode, { maximumFractionDigits: axisDigits ?? digits });
   const dateFormat = new Intl.DateTimeFormat(localeCode, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });

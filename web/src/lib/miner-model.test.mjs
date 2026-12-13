@@ -1,6 +1,60 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { readFileSync } from "node:fs";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
 import { getMinerSectorModel } from "./miner-model.ts";
+
+test("miner executive summaries render in Spanish for each metal and ETF availability", async () => {
+  const dashboardUrl = new URL("../components/miners-dashboard.tsx", import.meta.url).href;
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "next/link") return nextResolve("data:text/javascript,export default function Link(props) { return props.children }", context);
+      if (specifier === "@/components/miner-etf-chart") return nextResolve("data:text/javascript,export function MinerEtfChart() { return null }", context);
+      if (specifier === "@/lib/miners-data") return nextResolve(new URL("./miners-data.ts", import.meta.url).href, context);
+      return nextResolve(specifier, context);
+    },
+    load(url, context, nextLoad) {
+      if (url === dashboardUrl) {
+        const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+          compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext },
+        }).outputText;
+        return { format: "module", source, shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  try {
+    const { MinersDashboard } = await import(dashboardUrl);
+    const etf = (symbol, relativeReturn, priceRatioDiscount, beta) => ({
+      symbol, shortName: symbol, relativeReturn, priceRatioDiscount, beta,
+      correlation: 0.8, annualizedVolatility: 58.4, dailyChange: null, oneYearReturn: null,
+      observedAt: null, price: null, maxDrawdown: null, priceRatio: null, averagePriceRatio: null,
+    });
+    for (const [commodity, metal] of [["gold", "oro"], ["silver", "plata"], ["copper", "cobre"]]) {
+      const model = getMinerSectorModel(commodity, new Date("2026-12-11T02:00:00Z"));
+      for (const etfs of [[], [etf("ONE", null, -12, 1.2)], [etf("ONE", 5.6, 23, 1), etf("TWO", -2, -12, 1.57)]]) {
+        const html = renderToStaticMarkup(React.createElement(MinersDashboard, { commodity, locale: "es", model, etfs }));
+        const summary = html.match(/<section class="miners-etf-executive-summary"[\s\S]*?<\/section>/)?.[0];
+        assert.ok(summary);
+        assert.match(summary, new RegExp(`Perspectiva de las mineras de ${metal}`));
+        assert.match(summary, /Factor principal para las mineras:/);
+        assert.doesNotMatch(summary, /Executive summary|Bottom Line|Current reports|unavailable|discount|premium/);
+        if (etfs.length === 1) assert.match(summary, /12 % de descuento/);
+        if (etfs.length === 2) {
+          assert.match(summary, /5,6 puntos porcentuales/);
+          assert.match(summary, /23 % de prima/);
+          assert.match(summary, /1,57x/);
+          assert.match(summary, /En resumen:/);
+        }
+      }
+    }
+  } finally {
+    hooks.deregister();
+  }
+});
 
 test("gold miner model publishes only after reviewed filing coverage is sufficient", () => {
   const model = getMinerSectorModel("gold", new Date("2026-12-11T02:00:00Z"));
