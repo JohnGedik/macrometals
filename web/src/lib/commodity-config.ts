@@ -5,7 +5,31 @@ import { copperMacroSeed } from "@/lib/copper-macro-data";
 import { oilMacroSeed } from "@/lib/oil-macro-data";
 import type { CommodityConfiguration, CommodityIndicatorConfig, Localized } from "@/lib/commodity-score";
 
-const localized = <T>(value: (locale: Locale) => T): Localized<T> => ({ en: value("en"), tr: value("tr") });
+const localized = <T>(value: (locale: Locale) => T): Localized<T> => ({ en: value("en"), tr: value("tr"), es: value("es") });
+
+function withSpanishFallback<T>(value: Localized<T>): Localized<T> {
+  return { ...value, es: value.es ?? value.en };
+}
+
+export function withCommodityLocaleFallbacks(config: CommodityConfiguration): CommodityConfiguration {
+  return {
+    ...config,
+    name: withSpanishFallback(config.name),
+    dashboardTitle: withSpanishFallback(config.dashboardTitle),
+    scoreTitle: withSpanishFallback(config.scoreTitle),
+    ...(config.summaryTone ? { summaryTone: withSpanishFallback(config.summaryTone) } : {}),
+    disclosure: withSpanishFallback(config.disclosure),
+    source: withSpanishFallback(config.source),
+    refresh: withSpanishFallback(config.refresh),
+    methodology: withSpanishFallback(config.methodology),
+    indicators: config.indicators.map((indicator) => ({
+      ...indicator,
+      name: withSpanishFallback(indicator.name),
+      explanation: withSpanishFallback(indicator.explanation),
+      unit: withSpanishFallback(indicator.unit),
+    })),
+  };
+}
 
 const units: Record<string, Localized<string>> = {
   percent: { en: "%", tr: "%" },
@@ -31,7 +55,7 @@ function configure(
   metadata: Omit<CommodityConfiguration, "years" | "chartStartYear" | "indicators" | "weights" | "scoreRules">,
   seed: { years: readonly number[]; chartStartYear: number; metrics: readonly MetricDefinition[] },
 ): CommodityConfiguration {
-  return {
+  return withCommodityLocaleFallbacks({
     ...metadata,
     scoringPolicy: metadata.scoringPolicy ?? {
       mode: "sourced-only", minimumCoverage: 80,
@@ -59,12 +83,12 @@ function configure(
         trendThreshold: metric.changeKind === "points" ? 0.02 : 0.5,
       }])),
     },
-  };
+  });
 }
 
 export const commodityConfigurations = {
   gold: configure({
-    commodity: "gold", name: { en: "Gold", tr: "Altın" }, contextProvider: "gold",
+    commodity: "gold", name: { en: "Gold", tr: "Altın", es: "Oro" }, contextProvider: "gold",
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 80,
       requiredIndicators: ["real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2"],
@@ -103,7 +127,7 @@ export const commodityConfigurations = {
     })),
   }),
   silver: configure({
-    commodity: "silver", name: { en: "Silver", tr: "Gümüş" }, contextProvider: "silver",
+    commodity: "silver", name: { en: "Silver", tr: "Gümüş", es: "Plata" }, contextProvider: "silver",
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 0,
       requiredIndicators: [],
@@ -128,7 +152,7 @@ export const commodityConfigurations = {
     }),
   }, silverMacroSeed),
   copper: configure({
-    commodity: "copper", name: { en: "Copper", tr: "Bakır" }, contextProvider: "copper",
+    commodity: "copper", name: { en: "Copper", tr: "Bakır", es: "Cobre" }, contextProvider: "copper",
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 0,
       requiredIndicators: [],
@@ -161,7 +185,7 @@ export const commodityConfigurations = {
     })),
   }),
   oil: configure({
-    commodity: "oil", name: { en: "Oil", tr: "Petrol" }, contextProvider: "oil",
+    commodity: "oil", name: { en: "Oil", tr: "Petrol", es: "Petróleo" }, contextProvider: "oil",
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 0, requiredIndicators: [],
       approvedIndicators: ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "refinery-runs", "dxy", "geopolitical-risk", "cot-positioning"],

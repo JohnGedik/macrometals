@@ -3,7 +3,7 @@ import * as XLSX from "@e965/xlsx";
 import { messages, type Locale } from "@/lib/i18n";
 import { currentGoldSeasonality, goldSeasonalityProfile } from "@/lib/gold-macro-data";
 import { getOilInventory } from "@/lib/oil-inventory";
-import { getCommodityConfiguration } from "@/lib/commodity-config";
+import { getCommodityConfiguration, withCommodityLocaleFallbacks } from "@/lib/commodity-config";
 import { scoreCommodity, type CommodityConfiguration, type IndicatorDataHealth, type Observation } from "@/lib/commodity-score";
 import { annualPeriodIsRecent, fredApiResponseToCsv, fredSeriesDefinitions, monthlyPeriodIsRecent, parseFredObservations } from "@/lib/observation-data";
 import { createSourceSnapshot } from "@/lib/source-snapshots";
@@ -855,8 +855,9 @@ function withContextPriceRelationships(
 }
 
 export function presentCommodityModel(config: CommodityConfiguration, locale: Locale) {
-  const result = macroScoreCards(locale, config);
-  return { ...result, config, cards: result.cards.map((card) => presentCommodityCard(card, config, locale)) };
+  const localizedConfig = withCommodityLocaleFallbacks(config);
+  const result = macroScoreCards(locale, localizedConfig);
+  return { ...result, config: localizedConfig, cards: result.cards.map((card) => presentCommodityCard(card, localizedConfig, locale)) };
 }
 
 function commodityContext(config: CommodityConfiguration, locale: Locale,

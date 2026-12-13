@@ -77,6 +77,26 @@ aliases.deregister();
 
 const researchPolicy = { mode: "research", minimumCoverage: 0, requiredIndicators: [], approvedIndicators: [] };
 
+test("Spanish commodity models use available translations or English fallbacks", () => {
+  for (const config of Object.values(commodityConfigurations)) {
+    const model = presentCommodityModel(config, "es");
+    assert.equal(model.config.name.es, { gold: "Oro", silver: "Plata", copper: "Cobre", oil: "Petróleo" }[config.commodity]);
+    assert.ok(model.config.methodology.es.title);
+    assert.ok(model.cards.every((card) => card.name && card.explanation && card.chart.unit !== undefined));
+
+    const previousSnapshot = JSON.parse(JSON.stringify(config));
+    for (const value of [
+      previousSnapshot.name, previousSnapshot.dashboardTitle, previousSnapshot.scoreTitle,
+      previousSnapshot.disclosure, previousSnapshot.source, previousSnapshot.refresh,
+      previousSnapshot.methodology, ...previousSnapshot.indicators.flatMap((indicator) =>
+        [indicator.name, indicator.explanation, indicator.unit]),
+    ]) delete value.es;
+    const restored = presentCommodityModel(previousSnapshot, "es");
+    assert.equal(restored.config.name.es, config.name.en);
+    assert.ok(restored.cards.every((card) => card.name && card.explanation && card.chart.unit !== undefined));
+  }
+});
+
 test("commodity cache rights key changes when an input's permission changes", () => {
   const previous = process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED;
   try {
