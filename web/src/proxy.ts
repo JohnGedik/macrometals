@@ -4,11 +4,11 @@ import { localeFromAcceptLanguage } from "@/lib/locale-preference";
 import { fetchWithTimeout } from "@/lib/supabase/fetch";
 
 export async function proxy(request: NextRequest) {
-  const localeMatch = request.nextUrl.pathname.match(/^\/(en|tr)(?=\/|$)/);
-  const routeLocale = localeMatch?.[1] as "en" | "tr" | undefined;
+  const localeMatch = request.nextUrl.pathname.match(/^\/(en|tr|es)(?=\/|$)/);
+  const routeLocale = localeMatch?.[1] as "en" | "tr" | "es" | undefined;
   const storedLocale = request.cookies.get("site-locale")?.value;
   const locale = routeLocale
-    ?? (storedLocale === "tr" || storedLocale === "en"
+    ?? (storedLocale === "tr" || storedLocale === "en" || storedLocale === "es"
       ? storedLocale
       : localeFromAcceptLanguage(request.headers.get("accept-language")));
   const requestHeaders = new Headers(request.headers);
@@ -18,9 +18,9 @@ export async function proxy(request: NextRequest) {
     && !request.nextUrl.pathname.startsWith("/api/")
     && !request.nextUrl.pathname.startsWith("/auth/")
     && request.headers.get("accept")?.includes("text/html");
-  if (!routeLocale && locale === "tr" && isPageRequest) {
+  if (!routeLocale && locale !== "en" && isPageRequest) {
     const target = request.nextUrl.clone();
-    target.pathname = request.nextUrl.pathname === "/" ? "/tr" : `/tr${request.nextUrl.pathname}`;
+    target.pathname = request.nextUrl.pathname === "/" ? `/${locale}` : `/${locale}${request.nextUrl.pathname}`;
     return NextResponse.redirect(target, 307);
   }
 
@@ -28,7 +28,7 @@ export async function proxy(request: NextRequest) {
   const nextResponse = () => {
     if (!routeLocale) {
       const response = NextResponse.next(responseRequest);
-      if (isPageRequest && (locale === "en" || locale === "tr")) {
+      if (isPageRequest && (locale === "en" || locale === "tr" || locale === "es")) {
         response.cookies.set("site-locale", locale, {
           httpOnly: true,
           sameSite: "lax",
@@ -40,7 +40,7 @@ export async function proxy(request: NextRequest) {
       return response;
     }
     const destination = request.nextUrl.clone();
-    destination.pathname = request.nextUrl.pathname.replace(/^\/(en|tr)(?=\/|$)/, "") || "/";
+    destination.pathname = request.nextUrl.pathname.replace(/^\/(en|tr|es)(?=\/|$)/, "") || "/";
     const response = NextResponse.rewrite(destination, responseRequest);
     response.cookies.set("site-locale", routeLocale, {
       httpOnly: true,

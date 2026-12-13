@@ -3,7 +3,7 @@ import { UsDebtClock } from "@/components/us-debt-clock";
 import type { Locale } from "@/lib/i18n";
 import { getUsDebtSnapshot } from "@/lib/us-debt";
 
-const copy = {
+const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
   en: {
     eyebrow: "Geopolitics",
     title: "The global risk pulse",
@@ -19,7 +19,7 @@ export async function HomeGeopolitics({ locale }: { locale: Locale }) {
     getUsDebtSnapshot(),
     loadGeopoliticsIndicators(locale, ["geopolitical-risk", "real-rates"]),
   ]);
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
 
   return (
     <section className="home-geopolitics content-width" aria-labelledby="home-geopolitics-title">

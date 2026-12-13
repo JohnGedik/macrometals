@@ -1,4 +1,6 @@
-export const metalModelCopy = {
+import type { Locale } from "@/lib/i18n";
+
+export const metalModelCopy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
   en: {
     title: "Metal Model", edit: "Customize your model", back: "Back to dashboard",
     systemModel: "System default", personalModel: "Customized model",
@@ -50,3 +52,5 @@ export const metalModelCopy = {
     },
   },
 } as const;
+
+Object.assign(metalModelCopy, { es: metalModelCopy.en });

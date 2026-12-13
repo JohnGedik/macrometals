@@ -32,7 +32,7 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#039;");
 }
 
-const copy = {
+const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
   en: {
     title: "Macro Metals daily note",
     editorial: "Editorial note",
@@ -65,12 +65,14 @@ const copy = {
   },
 } as const;
 
+Object.assign(copy, { es: copy.en });
+
 function localizedPath(path: string, locale: Locale) {
-  return locale === "tr" ? (path === "/" ? "/tr" : `/tr${path}`) : path;
+  return locale === "en" ? path : (path === "/" ? `/${locale}` : `/${locale}${path}`);
 }
 
 function scoreLabel(commodity: NewsletterCommodity, locale: Locale) {
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
   return commodity.score === null
     ? `${commodity.name}: ${t.unavailable}`
     : `${commodity.name}: ${commodity.score}/100 (${commodity.classification}, ${commodity.coverage}% ${t.coverage})`;
@@ -82,7 +84,7 @@ export function renderNewsletterText(
   unsubscribeUrl: string,
   locale: Locale = "en",
 ) {
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
   const lines = [
     `${t.title} — ${digest.date}`,
     "",
@@ -115,7 +117,7 @@ export function renderNewsletterHtml(
   unsubscribeUrl: string,
   locale: Locale = "en",
 ) {
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
   const articleRows = digest.articles.map((article) => `
     <li style="margin:0 0 18px">
       <a href="${escapeHtml(`${siteUrl}${localizedPath(`/articles/${encodeURIComponent(article.slug)}`, locale)}`)}" style="color:#123f35;font-weight:700;text-decoration:none">${escapeHtml(article.title)}</a>

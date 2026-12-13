@@ -7,6 +7,7 @@ import { calculateQuizStreak, commodityQuizDate, dailyCommodityQuiz, type QuizLo
 import { saveCommodityQuizResult } from "@/app/commodity-quiz-actions";
 import type { CommodityQuizLeader } from "@/lib/commodity-quiz-leaderboard";
 import { Avatar } from "@/components/avatar";
+import type { Locale } from "@/lib/i18n";
 
 type QuizRecord = { completed: string[]; bestByDate: Record<string, number> };
 const storageKey = "macro-metals.commodity-quiz";
@@ -73,6 +74,36 @@ const copy = {
     copied: "Sonuç kopyalandı",
     disclaimer: "Öğrenme ve bağlam içindir; yatırım tavsiyesi değildir.",
   },
+  es: {
+    eyebrow: "Reto de materias primas",
+    title: "Tres preguntas. Una visión de mercado más clara.",
+    intro: "Una mezcla diaria de metales, energía, macroeconomía y memoria de mercado.",
+    start: "Empezar el cuestionario de hoy",
+    daily: "Desafío diario",
+    question: "Pregunta",
+    correct: "Correcto",
+    incorrect: "No del todo",
+    next: "Siguiente pregunta",
+    results: "Ver mi resultado",
+    score: "Puntuación de hoy",
+    perfect: "Lectura perfecta.",
+    solid: "Una buena lectura del mercado.",
+    practice: "Una ronda útil de práctica.",
+    streak: "día de racha",
+    completed: "Completado",
+    retry: "Jugar de nuevo",
+    leaderboard: "Las lecturas más acertadas de esta semana",
+    leaderboardNote: "Puntuación móvil de 7 días",
+    points: "pts",
+    perfectDays: "días perfectos",
+    noLeaders: "Todavía no hay resultados. Sé el primer lector que aparezca en la clasificación.",
+    signInRank: "Inicia sesión para guardar tu puntuación y aparecer en la clasificación.",
+    saved: "Se guardó tu mejor puntuación.",
+    saveFailed: "No se pudo guardar tu puntuación. Tu resultado local sigue disponible.",
+    share: "Compartir resultado",
+    copied: "Resultado copiado",
+    disclaimer: "Para aprender y contextualizar, no constituye asesoramiento de inversión.",
+  },
 } as const;
 
 function readRecord(): QuizRecord {
@@ -90,13 +121,14 @@ function readRecord(): QuizRecord {
 }
 
 export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
-  locale: QuizLocale;
+  locale: Locale;
   leaders: CommodityQuizLeader[];
   signedIn: boolean;
 }) {
-  const t = copy[locale];
+  const quizLocale: QuizLocale = locale === "tr" ? "tr" : "en";
+  const t = copy[locale === "tr" || locale === "es" ? locale : "en"];
   const dateKey = commodityQuizDate();
-  const questions = useMemo(() => dailyCommodityQuiz(dateKey), [dateKey]);
+  const questions = useMemo(() => dailyCommodityQuiz(dateKey, quizLocale), [dateKey, quizLocale]);
   const [record, setRecord] = useState<QuizRecord>(emptyRecord);
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
@@ -227,9 +259,9 @@ export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
           <span>{t.question} {index + 1}/{questions.length}</span>
           <div><i style={{ width: `${(index + 1) / questions.length * 100}%` }} /></div>
         </div>
-        <h3>{question.prompt[locale]}</h3>
+        <h3>{question.prompt[quizLocale]}</h3>
         <div className="commodity-quiz-options">
-          {question.answers[locale].map((option, optionIndex) => {
+          {question.answers[quizLocale].map((option, optionIndex) => {
             const state = selected === null ? "" : optionIndex === question.correct ? "correct"
               : optionIndex === selected ? "incorrect" : "muted";
             return <button type="button" key={option} className={state} onClick={() => answer(optionIndex)} disabled={selected !== null}>
@@ -241,7 +273,7 @@ export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
         </div>
         {selected !== null && <div className={`commodity-quiz-feedback ${selected === question.correct ? "correct" : "incorrect"}`}>
           <strong>{selected === question.correct ? t.correct : t.incorrect}</strong>
-          <p>{question.explanation[locale]}</p>
+          <p>{question.explanation[quizLocale]}</p>
           <button type="button" onClick={advance}>
             {index === questions.length - 1 ? t.results : t.next}<ArrowRight size={15} aria-hidden="true" />
           </button>
@@ -263,7 +295,7 @@ export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
           {saveState === "saved" && <p className="commodity-quiz-save success">{t.saved}</p>}
           {saveState === "saving" && <p className="commodity-quiz-save">{t.leaderboardNote}…</p>}
           {(saveState === "failed" || saveState === "auth") && <p className="commodity-quiz-save error">
-            {saveState === "auth" && !signedIn ? <>{t.signInRank} <Link href="/login">{locale === "tr" ? "Giriş yap" : "Sign in"}</Link></> : t.saveFailed}
+            {saveState === "auth" && !signedIn ? <>{t.signInRank} <Link href="/login">{locale === "tr" ? "Giriş yap" : locale === "es" ? "Iniciar sesión" : "Sign in"}</Link></> : t.saveFailed}
           </p>}
         </div>
       </div>}

@@ -90,7 +90,7 @@ async function getMarkdownArticles(locale: Locale): Promise<Article[]> {
 
         let translatedSource: string;
         try {
-          translatedSource = await readFile(join(directory, "index.tr.md"), "utf8");
+          translatedSource = await readFile(join(directory, locale === "tr" ? "index.tr.md" : "index.es.md"), "utf8");
         } catch (error) {
           if (error instanceof Error && "code" in error && error.code === "ENOENT") return article;
           throw error;
@@ -103,7 +103,7 @@ async function getMarkdownArticles(locale: Locale): Promise<Article[]> {
           summary: translated.summary,
           body: translated.body,
           author: { ...article.author, bio: translated.author.bio },
-          availableLanguages: ["en", "tr"] as Locale[],
+          availableLanguages: ["en", locale].filter((value, index, all) => all.indexOf(value) === index) as Locale[],
           language: locale,
         };
       }),
@@ -289,7 +289,7 @@ export async function getAuthorBySlug(slug: string, locale: Locale = "en") {
 }
 
 export function searchArticles(articles: Article[], query: string, locale: Locale = "en") {
-  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const normalized = query.trim().toLocaleLowerCase(localeCode);
   if (!normalized) return [];
   return articles.filter((article) =>

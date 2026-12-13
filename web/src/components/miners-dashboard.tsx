@@ -145,9 +145,9 @@ export function MinersScoreModel({ locale, weights = minerScoreWeights, overview
     </div>
     <div className="miners-weight-grid">
       {weights.map((factor) => <article className={factor.id === "cost-margin" ? "miners-weight-card miners-weight-card-primary" : "miners-weight-card"} key={factor.id}>
-        <div><span>{factor.title[locale]}</span><strong>{factor.weight}%</strong></div>
+        <div><span>{factor.title[locale === "es" ? "en" : locale]}</span><strong>{factor.weight}%</strong></div>
         <div className="stress-track" aria-hidden="true"><span style={{ width: `${factor.weight * 2}%` }} /></div>
-        <p>{factor.description[locale]}</p>
+        <p>{factor.description[locale === "es" ? "en" : locale]}</p>
       </article>)}
     </div>
     <p className="miners-method-note">{locale === "tr"
@@ -551,8 +551,8 @@ export function MinersDashboard({ commodity, locale, model, etfs }: {
       <div className="miners-signal-grid">
         {aiscSignals.map((signal, index) => <article key={signal.id}>
           <span>{String(index + 1).padStart(2, "0")}</span>
-          <h3>{signal.title[locale]}</h3>
-          <p>{signal.detail[locale]}</p>
+          <h3>{signal.title[locale === "es" ? "en" : locale]}</h3>
+          <p>{signal.detail[locale === "es" ? "en" : locale]}</p>
         </article>)}
       </div>
     </section>

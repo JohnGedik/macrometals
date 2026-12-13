@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { UsDebtSnapshot } from "@/lib/us-debt";
 import type { Locale } from "@/lib/i18n";
 
-const copy = {
+const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
   en: {
     eyebrow: "Live macro monitor",
     title: "US Debt Clock",
@@ -36,7 +36,7 @@ function estimateDebt(snapshot: UsDebtSnapshot) {
 }
 
 export function UsDebtClock({ snapshot, locale }: { snapshot: UsDebtSnapshot | null; locale: Locale }) {
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
   const [amount, setAmount] = useState(() => snapshot?.amount ?? 0);
 
   useEffect(() => {

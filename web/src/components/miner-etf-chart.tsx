@@ -27,12 +27,12 @@ function utcDay(time: number) {
 
 export function MinerEtfChart({ etf, locale }: { etf: MinerEtfMarketData; locale: Locale }) {
   const [range, setRange] = useState<PriceRange>("1y");
-  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const history = etf.history;
   const end = history.at(-1)?.time ?? 0;
   const points = history.filter((point) => point.time >= rangeStart(range, end));
   const metalValues = new Map(etf.metal.history.map((point) => [utcDay(point.time), point.value]));
-  const metalName = etf.metal.name[locale];
+  const metalName = etf.metal.name[locale === "es" ? "en" : locale];
   const pointsWithMetal = points.map((point) => ({
     ...point,
     metalValue: metalValues.get(utcDay(point.time)),

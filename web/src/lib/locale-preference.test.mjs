@@ -15,6 +15,7 @@ aliases.deregister();
 
 test("localeFromAcceptLanguage uses the highest-quality supported language", () => {
   assert.equal(localeFromAcceptLanguage("fr-FR, tr-TR;q=0.9, en-US;q=0.8"), "tr");
+  assert.equal(localeFromAcceptLanguage("es-MX, en-US;q=0.8"), "es");
   assert.equal(localeFromAcceptLanguage("tr;q=0.4, en-GB;q=0.9"), "en");
   assert.equal(localeFromAcceptLanguage("tr-TR,en-US;q=0.9"), "tr");
 });

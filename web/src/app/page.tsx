@@ -10,7 +10,7 @@ import { MacroDataLoading } from "@/components/macro-data-loading";
 import { CommodityQuiz } from "@/components/commodity-quiz";
 import { loadCommodityQuizLeaderboard } from "@/lib/commodity-quiz-leaderboard";
 import { getArticles } from "@/lib/articles";
-import { getTagLabel, messages } from "@/lib/i18n";
+import { getTagLabel, messages, type Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LiveNewsColumn } from "@/components/live-news-column";
@@ -121,7 +121,7 @@ export default async function HomePage() {
   );
 }
 
-async function HomeArticles({ locale }: { locale: "en" | "tr" }) {
+async function HomeArticles({ locale }: { locale: Locale }) {
   const articles = await getArticles(locale);
   return (
     <div className="article-grid analysis-article-grid">
@@ -131,7 +131,7 @@ async function HomeArticles({ locale }: { locale: "en" | "tr" }) {
   );
 }
 
-async function HomeQuiz({ locale }: { locale: "en" | "tr" }) {
+async function HomeQuiz({ locale }: { locale: Locale }) {
   const supabase = await createSupabaseServerClient();
   const leaderboard = await loadCommodityQuizLeaderboard(supabase);
   return <CommodityQuiz locale={locale} leaders={leaderboard.leaders} signedIn={leaderboard.signedIn} />;

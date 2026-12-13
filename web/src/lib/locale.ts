@@ -7,7 +7,7 @@ export async function getLocale(): Promise<Locale> {
   const routeLocale = requestHeaders.get("x-site-locale");
   const value = cookieStore.get("site-locale")?.value;
 
-  if (routeLocale === "tr" || routeLocale === "en") return routeLocale;
-  if (value === "tr" || value === "en") return value;
+  if (routeLocale === "tr" || routeLocale === "en" || routeLocale === "es") return routeLocale;
+  if (value === "tr" || value === "en" || value === "es") return value;
   return localeFromAcceptLanguage(requestHeaders.get("accept-language"));
 }

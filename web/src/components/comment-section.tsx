@@ -69,7 +69,7 @@ export function CommentSection({
             <article className="comment-item" key={comment.id}>
               <Avatar name={authorName} imageUrl={profile?.avatar_url} />
               <div className="comment-content">
-                <div className="comment-byline"><strong>{authorName}</strong><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></div>
+                <div className="comment-byline"><strong>{authorName}</strong><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></div>
                 {ownComment ? (
                   <div className="comment-owner-tools">
                     <form action={updateCommentAction}>

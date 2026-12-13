@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 import { getLiveNews, normalizeLiveNewsMarkdown, type LiveNewsSurface } from "@/lib/live-news";
 import type { Locale } from "@/lib/i18n";
 
-const copy = {
+const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
   en: { title: "Live News", empty: "No live news is currently available for this section." },
   tr: { title: "Canlı Haberler", empty: "Bu bölüm için şu anda canlı haber bulunmuyor." },
 } as const;
@@ -11,7 +11,7 @@ const copy = {
 export async function LiveNewsColumn({ surface, locale, limit }: { surface: LiveNewsSurface; locale: Locale; limit?: number }) {
   const items = await getLiveNews(surface);
   const visibleItems = limit === undefined ? items : items.slice(0, limit);
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
   return <aside className="live-news-column" aria-labelledby={`live-news-${surface}-title`}>
     <div className="live-news-heading">
       <span className="live-news-dot" aria-hidden="true" />

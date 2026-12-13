@@ -20,13 +20,14 @@ export function serializeJsonLd(value: unknown): string {
 
 export function localePath(path: string, locale: Locale): string {
   const normalized = path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`;
-  return locale === "tr" ? (normalized === "/" ? "/tr" : `/tr${normalized}`) : normalized;
+  return locale === "en" ? normalized : normalized === "/" ? `/${locale}` : `/${locale}${normalized}`;
 }
 
 export function alternateLanguages(path: string) {
   return {
     en: path,
     tr: localePath(path, "tr"),
+    es: localePath(path, "es"),
     "x-default": path,
   } satisfies NonNullable<Metadata["alternates"]>["languages"];
 }

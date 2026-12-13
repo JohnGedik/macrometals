@@ -5,7 +5,7 @@ import type { ReleaseEvidence } from "@/lib/release-evidence";
 import type { SourceRightsDisclosure } from "@/lib/source-rights";
 import type { PriceRelationshipEvidence } from "@/lib/price-relationship";
 
-export type Localized<T> = { en: T; tr: T };
+export type Localized<T> = { en: T; tr: T; [locale: string]: T };
 export type ScoreStatus = "bullish" | "neutral" | "bearish";
 export type Observation = DataObservation;
 const scoreBoundaryTolerance = 1e-10;

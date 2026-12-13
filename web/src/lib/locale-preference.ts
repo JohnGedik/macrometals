@@ -18,7 +18,9 @@ export function localeFromAcceptLanguage(header: string | null): Locale {
         ? "tr"
         : normalizedRange === "en" || normalizedRange.startsWith("en-")
           ? "en"
-          : null;
+          : normalizedRange === "es" || normalizedRange.startsWith("es-")
+            ? "es"
+            : null;
 
       return { locale, quality, index };
     })

@@ -23,6 +23,12 @@ const copy = {
     related: "Jeopolitik analizler",
     all: "Jeopolitik etiketi taşıyan tüm kartlar",
   },
+  es: {
+    title: "Geopolítica",
+    intro: "Análisis sobre la presión de la deuda y las relaciones entre conflictos, comercio, energía, divisas y mercados globales.",
+    related: "Análisis geopolíticos",
+    all: "Todas las tarjetas etiquetadas como Geopolítica",
+  },
 } as const;
 
 export async function generateMetadata(): Promise<Metadata> {

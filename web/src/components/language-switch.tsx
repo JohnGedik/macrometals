@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/i18n";
 export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const basePath = pathname.replace(/^\/(?:en|tr)(?=\/|$)/, "") || "/";
+  const basePath = pathname.replace(/^\/(?:en|tr|es)(?=\/|$)/, "") || "/";
   const query = searchParams.toString();
 
   function languageHref(language: Locale) {
@@ -33,6 +33,15 @@ export function LanguageSwitch({ locale, label }: { locale: Locale; label: strin
         aria-current={locale === "tr" ? "page" : undefined}
       >
         TR
+      </a>
+      <a
+        className={locale === "es" ? "active" : ""}
+        href={languageHref("es")}
+        aria-label="Español"
+        title="Español"
+        aria-current={locale === "es" ? "page" : undefined}
+      >
+        ES
       </a>
     </nav>
   );

@@ -13,7 +13,8 @@ export async function addCommentAction(
   const content = String(formData.get("content") ?? "").trim();
   const articleId = String(formData.get("article_id") ?? "");
   const slug = String(formData.get("article_slug") ?? "");
-  const locale: Locale = formData.get("locale") === "tr" ? "tr" : "en";
+  const localeValue = formData.get("locale");
+  const locale: Locale = localeValue === "tr" || localeValue === "es" ? localeValue : "en";
   const t = messages[locale].article;
   if (!content || content.length > 3000) {
     return { status: "error", message: t.invalidComment };

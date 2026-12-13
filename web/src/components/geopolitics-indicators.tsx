@@ -13,7 +13,7 @@ export const geopoliticsIndicatorIds = [
 
 type GeopoliticsIndicatorId = typeof geopoliticsIndicatorIds[number];
 
-const copy = {
+const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
   en: {
     title: "Macro pressure indicators",
   },
@@ -41,7 +41,7 @@ export function GeopoliticsIndicatorGrid({ locale, cards, className = "" }: {
   return (
     <div className={`geopolitics-indicators ${className}`.trim()}>
       <IndicatorGroup
-        title={copy[locale].title}
+        title={copy[locale === "es" ? "en" : locale]?.title}
         cards={cards}
         locale={locale}
         comparisonCards={cards}

@@ -35,6 +35,7 @@ export function NewsletterForm({ locale, idSuffix = "footer", onSuccess }: {
         >
           <option value="en">{t.english}</option>
           <option value="tr">{t.turkish}</option>
+          <option value="es">{t.spanish}</option>
         </select>
       </div>
       <button type="submit" aria-label={t.subscribe} disabled={pending}>

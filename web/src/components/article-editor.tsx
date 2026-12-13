@@ -51,6 +51,11 @@ export function ArticleEditor({
       summary: values.translations?.tr?.summary ?? "",
       content: values.translations?.tr?.content ?? "",
     },
+    es: {
+      title: values.translations?.es?.title ?? "",
+      summary: values.translations?.es?.summary ?? "",
+      content: values.translations?.es?.content ?? "",
+    },
   });
   const [submitError, setSubmitError] = useState<"invalid" | "save" | "auth" | "profile" | "limit" | null>(null);
   const [pending, setPending] = useState(false);
@@ -84,9 +89,9 @@ export function ArticleEditor({
       <form className="community-editor" method="post" onSubmit={submitArticle}>
         <input type="hidden" name="article_id" value={values.id ?? ""} />
         <div className="article-language-fields">
-          {(["en", "tr"] as const).map((language) => <fieldset className="article-language-version" key={language}>
-            <legend>{language === "en" ? t.englishVersion : t.turkishVersion}</legend>
-            {language === "tr" && <p className="muted-copy">{t.translationOptional}</p>}
+          {(["en", "tr", "es"] as const).map((language) => <fieldset className="article-language-version" key={language}>
+            <legend>{language === "en" ? t.englishVersion : language === "tr" ? t.turkishVersion : t.spanishVersion}</legend>
+            {(language === "tr" || language === "es") && <p className="muted-copy">{t.translationOptional}</p>}
             <input type="hidden" name={`content_markdown_${language}`} value={translations[language].content} />
             <label htmlFor={`article-title-${language}`}>{t.articleTitle}</label>
             <input id={`article-title-${language}`} name={`title_${language}`} value={translations[language].title} onChange={(event) => setTranslations((current) => ({ ...current, [language]: { ...current[language], title: event.target.value } }))} maxLength={140} required={language === "en"} />

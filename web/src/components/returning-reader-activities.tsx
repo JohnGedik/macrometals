@@ -50,7 +50,7 @@ export function ReturningReaderActivities({ locale }: { locale: Locale }) {
   const [activity, setActivity] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const questions = useMemo(() => dailyCommodityQuiz(commodityQuizDate()), []);
-  const t = copy[locale];
+  const t = copy[locale === "es" ? "en" : locale];
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -111,7 +111,7 @@ export function ReturningReaderActivities({ locale }: { locale: Locale }) {
   };
 
   if (!mode) return null;
-  const fact = questions[0].explanation[locale];
+  const fact = questions[0].explanation[locale === "tr" ? "tr" : "en"];
   const Icon = activity === 0 ? Mail : activity === 1 ? Brain : Lightbulb;
   const title = activity === 0 ? t.email : activity === 1 ? t.quiz : t.didYouKnow;
 

@@ -46,7 +46,7 @@ export function CommodityHeader({
   locale: Locale;
 }) {
   const [range, setRange] = useState<PriceRange>("1y");
-  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const t = messages[locale].macro;
   const rightsStatuses = { "permission-confirmed": t.sourceUsePermissionConfirmed, "review-required": t.sourceUseReviewRequired,
     "public-domain-attribution": t.sourceUseAttribution, "provenance-unverified": t.sampleRightsUnverified };

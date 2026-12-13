@@ -10,13 +10,14 @@ export async function subscribeNewsletterAction(
   formData: FormData,
 ): Promise<NewsletterState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const locale: Locale = formData.get("locale") === "tr" ? "tr" : "en";
+  const localeValue = formData.get("locale");
+  const locale: Locale = localeValue === "tr" || localeValue === "es" ? localeValue : "en";
   const preferredLanguage = String(formData.get("preferredLanguage") ?? "");
   const t = messages[locale].newsletter;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { status: "error", message: t.invalid };
   }
-  if (preferredLanguage !== "en" && preferredLanguage !== "tr") {
+  if (preferredLanguage !== "en" && preferredLanguage !== "tr" && preferredLanguage !== "es") {
     return { status: "error", message: t.invalidLanguage };
   }
 

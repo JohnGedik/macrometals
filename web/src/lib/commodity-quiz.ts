@@ -186,7 +186,7 @@ export function commodityQuizDate(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-export function dailyCommodityQuiz(dateKey: string) {
+export function dailyCommodityQuiz(dateKey: string, _locale: QuizLocale = "en") {
   const day = Date.parse(`${dateKey}T00:00:00Z`) / 86400000;
   const start = Math.abs(Math.trunc(day) * 7 + 3) % commodityQuizQuestions.length;
   return [0, 4, 8].map((offset) =>

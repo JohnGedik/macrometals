@@ -11,8 +11,14 @@ export function readArticleTranslations(formData: FormData) {
     summary: String(formData.get("summary_tr") ?? "").trim(),
     content: String(formData.get("content_markdown_tr") ?? "").trim(),
   };
-  const translations = [english, turkish]
+  const spanish = {
+    language: "es" as const,
+    title: String(formData.get("title_es") ?? "").trim(),
+    summary: String(formData.get("summary_es") ?? "").trim(),
+    content: String(formData.get("content_markdown_es") ?? "").trim(),
+  };
+  const translations = [english, turkish, spanish]
     .filter((translation) => translation.title || translation.summary || translation.content);
 
-  return { english, turkish, translations };
+  return { english, turkish, spanish, translations };
 }

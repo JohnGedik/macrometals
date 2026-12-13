@@ -55,7 +55,7 @@ export default async function AboutPage() {
         <div className="about-approach-copy">
           <p>{t.approachIntro}</p>
           <ul>
-            {t.approachItems.map((item) => <li key={item}><span aria-hidden="true" />{item}</li>)}
+            {t.approachItems.map((item: string) => <li key={item}><span aria-hidden="true" />{item}</li>)}
           </ul>
         </div>
       </div>
