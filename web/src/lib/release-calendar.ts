@@ -1,7 +1,15 @@
 import "server-only";
-import { parseCftcSchedule, parseEiaSchedule } from "@/lib/release-calendar-parser";
+import { parseBlsReleaseSchedule, parseCftcSchedule, parseEiaSchedule } from "@/lib/release-calendar-parser";
 
 export const releaseSchedules = {
+  cpi: {
+    url: "https://www.bls.gov/schedule/news_release/cpi.htm",
+    parse: parseBlsReleaseSchedule,
+  },
+  ppi: {
+    url: "https://www.bls.gov/schedule/news_release/ppi.htm",
+    parse: parseBlsReleaseSchedule,
+  },
   cftc: {
     url: "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm",
     parse: parseCftcSchedule,

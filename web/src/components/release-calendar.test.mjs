@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import ts from "typescript";
-import { parseCftcSchedule, parseEiaSchedule } from "../lib/release-calendar-parser.ts";
+import { parseBlsReleaseSchedule, parseCftcSchedule, parseEiaSchedule } from "../lib/release-calendar-parser.ts";
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 registerHooks({
@@ -31,10 +31,18 @@ const cftc = `<h3><strong>2026 Release Schedule</strong></h3><table><tr><td>Mont
 const eia = `<table><thead><tr><th>Issue</th><th>Release date</th><th>Notes</th></tr></thead><tbody>
   <tr><td>January 2027</td><td>01/12/2027</td><td></td></tr>
   <tr><td>December 2026</td><td>12/08/2026 (Wednesday)</td><td></td></tr></tbody></table>`;
+const bls = `<table><thead><tr><th>Release Date</th><th>Release Time</th><th>Release</th></tr></thead><tbody>
+  <tr><td>December 15, 2026</td><td>8:30 AM</td><td>Consumer Price Index (November 2026)</td></tr>
+  <tr><td>January 13, 2027</td><td>8:30 AM</td><td>Consumer Price Index (December 2026)</td></tr></tbody></table>`;
+const ppi = `<table><thead><tr><th>Release Date</th><th>Release Time</th><th>Release</th></tr></thead><tbody>
+  <tr><td>December 11, 2026</td><td>8:30 AM</td><td>Producer Price Index (November 2026)</td></tr>
+  <tr><td>January 14, 2027</td><td>8:30 AM</td><td>Producer Price Index (December 2026)</td></tr></tbody></table>`;
 
 test("official schedules use published dates, including delayed dates and year rollover", () => {
   assert.deepEqual(parseCftcSchedule(cftc), ["2026-12-04", "2026-12-28", "2027-01-05"]);
   assert.deepEqual(parseEiaSchedule(eia), ["2026-12-08", "2027-01-12"]);
+  assert.deepEqual(parseBlsReleaseSchedule(bls), ["2026-12-15", "2027-01-13"]);
+  assert.deepEqual(parseBlsReleaseSchedule(ppi), ["2026-12-11", "2027-01-14"]);
 });
 
 test("malformed, empty, and impossible schedules fail rather than inventing dates", () => {
@@ -43,6 +51,9 @@ test("malformed, empty, and impossible schedules fail rather than inventing date
   }
   for (const html of ["", eia.replace("01/12/2027", "02/30/2027"), eia.replace("12/08/2026 (Wednesday)", "TBD")]) {
     assert.throws(() => parseEiaSchedule(html));
+  }
+  for (const html of ["", bls.replace("December 15, 2026", "February 30, 2026"), bls.replace("January 13, 2027", "TBD")]) {
+    assert.throws(() => parseBlsReleaseSchedule(html));
   }
 });
 
@@ -73,4 +84,22 @@ test("unavailable and exhausted schedules have different localized states", () =
   assert.match($(".release-calendar-card").text(), /Takvime ulaşılamıyor/);
   $ = render({ today: "2028-01-01" });
   assert.match($(".release-calendar-card").text(), /No upcoming dates listed/);
+});
+
+test("economic release cards show schedule dates without implying a latest observation", () => {
+  const $ = render({ releases: [{ id: "cpi", url: "https://www.bls.gov/schedule/news_release/cpi.htm",
+    schedule: { status: "available", dates: parseBlsReleaseSchedule(bls) }, indicatorIds: [] }], today: "2026-12-14" });
+  assert.equal($(".release-calendar-card h3").text(), "U.S. Bureau of Labor Statistics: Consumer Price Index");
+  assert.deepEqual($("time").map((_, el) => $(el).attr("datetime")).get(), ["2026-12-15", "2027-01-13"]);
+  assert.equal($(".release-calendar-label").length, 1);
+  assert.equal($(".release-calendar-observations").length, 0);
+});
+
+test("PPI is listed as an economic release without a latest observation", () => {
+  const $ = render({ releases: [{ id: "ppi", url: "https://www.bls.gov/schedule/news_release/ppi.htm",
+    schedule: { status: "available", dates: parseBlsReleaseSchedule(ppi) }, indicatorIds: [] }], today: "2026-12-14" });
+  assert.equal($(".release-calendar-card h3").text(), "U.S. Bureau of Labor Statistics: Producer Price Index");
+  assert.deepEqual($("time").map((_, el) => $(el).attr("datetime")).get(), ["2027-01-14"]);
+  assert.equal($(".release-calendar-label").length, 1);
+  assert.equal($(".release-calendar-observations").length, 0);
 });

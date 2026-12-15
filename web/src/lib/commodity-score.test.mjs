@@ -1445,6 +1445,35 @@ test("FRED real-yield API network failures fall back to the public CSV", async (
   }
 });
 
+test("market quotes retry transient server errors before recording a missing price", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSupabaseUrl = process.env.SUPABASE_URL;
+  const originalSupabaseSecret = process.env.SUPABASE_SECRET_KEY;
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SECRET_KEY;
+  const timestamp = Math.floor(Date.now() / 1000);
+  let attempts = 0;
+  globalThis.fetch = async (raw) => {
+    assert.equal(new URL(String(raw)).hostname, "query1.finance.yahoo.com");
+    attempts += 1;
+    if (attempts === 1) return new Response("Temporarily unavailable", { status: 503 });
+    return Response.json({ chart: { result: [{
+      meta: { regularMarketPrice: 125, regularMarketTime: timestamp },
+      timestamp: [timestamp],
+      indicators: { quote: [{ close: [125], high: [126], low: [124] }] },
+    }] } });
+  };
+  try {
+    const header = await getCommodityHeaderData(commodityConfigurations.copper, true);
+    assert.equal(attempts, 2);
+    assert.equal(header.price, 125);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSupabaseUrl !== undefined) process.env.SUPABASE_URL = originalSupabaseUrl;
+    if (originalSupabaseSecret !== undefined) process.env.SUPABASE_SECRET_KEY = originalSupabaseSecret;
+  }
+});
+
 test("WTI futures spread uses same-session named NYMEX contracts", async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = process.env.EIA_API_KEY;

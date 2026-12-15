@@ -19,36 +19,30 @@ export async function GET(request: Request) {
   }
 
   const snapshotDate = new Date().toISOString().slice(0, 10);
-  const snapshots = await captureDailyModelSnapshots(snapshotDate).catch((error) => {
+  const snapshotBatch = await captureDailyModelSnapshots(snapshotDate).catch((error) => {
     console.error("Daily model snapshot capture failed",
       error instanceof Error ? error.message : "Unknown error");
     return null;
   });
-  if (!snapshots) {
-    return Response.json({
-      error: "Daily model performance snapshot capture failed",
-      snapshotsCompleted: false,
-      evaluationCompleted: false,
-    }, {
-      status: 502,
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
   const evaluated = await evaluateDueModelPerformance(snapshotDate).catch((error) => {
     console.error("Daily model performance evaluation failed",
       error instanceof Error ? error.message : "Unknown error");
     return null;
   });
-  if (evaluated === null) {
+  if (!snapshotBatch || snapshotBatch.failures.length > 0 || evaluated === null) {
     console.error("Daily model performance job failed", {
-      snapshots: "completed",
-      evaluation: "failed",
+      snapshotsCompleted: snapshotBatch !== null && snapshotBatch.failures.length === 0,
+      snapshotFailures: snapshotBatch?.failures.length ?? null,
+      evaluationCompleted: evaluated !== null,
     });
     return Response.json({
       error: "Daily model performance job partially failed",
-      snapshotsCompleted: true,
-      evaluationCompleted: false,
+      snapshotsCompleted: snapshotBatch !== null && snapshotBatch.failures.length === 0,
+      snapshotsCreated: snapshotBatch?.snapshots.filter((snapshot) => snapshot.created).length ?? 0,
+      snapshotsUnchanged: snapshotBatch?.snapshots.filter((snapshot) => !snapshot.created).length ?? 0,
+      snapshotFailures: snapshotBatch?.failures.length ?? null,
+      evaluationCompleted: evaluated !== null,
+      evaluationsUpdated: evaluated,
     }, {
       status: 502,
       headers: { "Cache-Control": "no-store" },
@@ -57,10 +51,10 @@ export async function GET(request: Request) {
 
   return Response.json({
     status: "completed",
-    snapshotsCreated: snapshots.filter((snapshot) => snapshot.created).length,
-    snapshotsUnchanged: snapshots.filter((snapshot) => !snapshot.created).length,
-    snapshotsWithPrice: snapshots.filter((snapshot) => snapshot.assetPrice !== null).length,
-    snapshotsWithoutPrice: snapshots.filter((snapshot) => snapshot.assetPrice === null).length,
+    snapshotsCreated: snapshotBatch.snapshots.filter((snapshot) => snapshot.created).length,
+    snapshotsUnchanged: snapshotBatch.snapshots.filter((snapshot) => !snapshot.created).length,
+    snapshotsWithPrice: snapshotBatch.snapshots.filter((snapshot) => snapshot.assetPrice !== null).length,
+    snapshotsWithoutPrice: snapshotBatch.snapshots.filter((snapshot) => snapshot.assetPrice === null).length,
     evaluationsUpdated: evaluated,
   }, { headers: { "Cache-Control": "no-store" } });
 }

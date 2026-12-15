@@ -120,7 +120,7 @@ Models and defaults are owner-scoped by Supabase RLS. A model has a stable UUID,
 
 ### Prospective model performance
 
-The authenticated `/api/cron/model-performance` job runs daily at 23:30 UTC on Vercel. It reloads the current indicator inputs, records one append-only snapshot per active system or personal model, stores the exact score inputs and per-indicator contributions, and evaluates matured snapshots at 7, 30, 90, and 180 days. Historical backfills and estimated historical performance are intentionally not performed.
+The authenticated `/api/cron/model-performance` job runs daily at 23:30 UTC on Vercel. It reloads the current indicator inputs, records one append-only snapshot per active system or personal model, stores the exact score inputs and per-indicator contributions, and evaluates matured snapshots at 7, 30, 90, and 180 days. Transient input and database failures receive bounded retries; a failed metal or model is reported without blocking other snapshots, and matured snapshots are evaluated even when capture is partial. The route returns a failure status and counts when any work remains incomplete. Historical backfills and estimated historical performance are intentionally not performed.
 
 Snapshot rows are unique by model and UTC calendar date and cannot be updated or deleted. A retry on the same day leaves the original snapshot unchanged. Scores or prices that are unavailable remain `null`; they are never replaced with sample values. Performance is calculated only from future prices captured by the daily process. Each horizon uses the first valid observation on its maturity date or within the next three calendar days, so a missed scheduler run can recover without extending performance indefinitely.
 

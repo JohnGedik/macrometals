@@ -85,10 +85,16 @@ async function CommodityReleaseCalendar({ model, commodity, locale }: {
   model: IndicatorLoad["model"]; commodity: string; locale: Locale;
 }) {
   const cftc = getReleaseSchedule("cftc");
+  const cpi = getReleaseSchedule("cpi");
+  const ppi = getReleaseSchedule("ppi");
   const eia = commodity === "oil" ? getReleaseSchedule("eia") : null;
-  const [result, cftcSchedule, eiaSchedule] = await Promise.all([model, cftc, eia]);
+  const [result, cftcSchedule, cpiSchedule, ppiSchedule, eiaSchedule] = await Promise.all([model, cftc, cpi, ppi, eia]);
   const releases = [{
     id: "cftc" as const, url: releaseSchedules.cftc.url, schedule: cftcSchedule, indicatorIds: ["cot-positioning"],
+  }, {
+    id: "cpi" as const, url: releaseSchedules.cpi.url, schedule: cpiSchedule, indicatorIds: [],
+  }, {
+    id: "ppi" as const, url: releaseSchedules.ppi.url, schedule: ppiSchedule, indicatorIds: [],
   }, ...(eiaSchedule ? [{
     id: "eia" as const, url: releaseSchedules.eia.url, schedule: eiaSchedule,
     indicatorIds: ["global-demand", "global-supply", "commercial-inventories", "spare-capacity"],

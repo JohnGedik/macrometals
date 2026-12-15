@@ -191,6 +191,11 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
       });
       if (!response.ok) {
         if (reportErrors) console.error("Market comparison request failed", { symbol, status: response.status, attempt });
+        const retryableStatus = response.status === 408 || response.status === 425 || response.status === 429 || response.status >= 500;
+        if (retryableStatus && attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+          continue;
+        }
         return storedFallback;
       }
 
@@ -238,6 +243,7 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
         });
       }
       if (finalAttempt) return storedFallback;
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
     }
   }
   return storedFallback;

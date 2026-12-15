@@ -61,3 +61,37 @@ export function parseEiaSchedule(html: string) {
   });
   return sorted(dates);
 }
+
+function parseBlsDate(value: string) {
+  const normalized = value.replace(/\u00a0/g, " ").trim().replace(/\s*\([^)]*\)\s*$/, "").replace(/\*$/, "");
+  const iso = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) return date(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const numeric = normalized.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (numeric) return date(Number(numeric[3]), Number(numeric[1]), Number(numeric[2]));
+  const monthDate = normalized.replace(/^[A-Za-z]+,\s*/, "").match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (!monthDate) return null;
+  const month = months.findIndex((name) => name.toLowerCase() === monthDate[1].toLowerCase());
+  if (month < 0) return null;
+  return date(Number(monthDate[3]), month + 1, Number(monthDate[2]));
+}
+
+export function parseBlsReleaseSchedule(html: string) {
+  const $ = load(html);
+  const tables = $("table").filter((_, table) => {
+    const headings = $(table).find("thead th").map((__, cell) => $(cell).text().trim().toLowerCase()).get();
+    return headings.some((heading) => /\bdate\b/.test(heading));
+  });
+  if (tables.length !== 1) throw new Error("BLS release schedule table is missing or ambiguous");
+  const table = tables.first();
+  const headings = table.find("thead th").map((_, cell) => $(cell).text().trim().toLowerCase()).get();
+  const dateIndex = headings.findIndex((heading) => /\bdate\b/.test(heading));
+  const dates: string[] = [];
+  table.find("tbody tr").each((_, row) => {
+    const cells = $(row).children("td").map((__, cell) => $(cell).text().trim()).get();
+    if (!cells.length) return;
+    const releaseDate = parseBlsDate(cells[dateIndex] ?? "");
+    if (!releaseDate) throw new Error("Unrecognized BLS release date");
+    dates.push(releaseDate);
+  });
+  return sorted(dates);
+}
