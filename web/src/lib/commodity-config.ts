@@ -87,8 +87,8 @@ function configure(
       tier: metric.tier, digits: metric.digits, changeKind: metric.changeKind, values: metric.values,
       scoreMode: metric.scoreMode, scoreTransform: metric.scoreTransform,
       scoreTransformCap: metric.scoreTransformCap, currentValue: metric.currentValue,
-      ...(metric.id === "gold-seasonality" ? { dataHealth: {
-        kind: "sourced" as const, status: "fresh" as const, source: "Monthly gold seasonality profile",
+      ...(metric.id === "gold-seasonality" || metric.id === "silver-seasonality" ? { dataHealth: {
+        kind: "sourced" as const, status: "fresh" as const, source: `Monthly ${metric.id === "gold-seasonality" ? "gold" : "silver"} seasonality profile`,
         frequency: "monthly" as const, observedAt: null, checkedAt: Date.now() / 1000,
       } } : {}),
     })),
@@ -148,7 +148,7 @@ export const commodityConfigurations = {
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 0,
       requiredIndicators: [],
-      approvedIndicators: ["industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"],
+      approvedIndicators: ["silver-seasonality", "industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"],
     },
     scoreSources: {
       dxy: "dxy", "real-rates": "real-yields",

@@ -2,6 +2,7 @@ import "server-only";
 import * as XLSX from "@e965/xlsx";
 import { messages, type Locale } from "@/lib/i18n";
 import { currentGoldSeasonality, goldSeasonalityProfile } from "@/lib/gold-macro-data";
+import { currentSilverSeasonality, silverSeasonalityProfile } from "@/lib/silver-macro-data";
 import { getOilInventory } from "@/lib/oil-inventory";
 import { getCommodityConfiguration, withCommodityLocaleFallbacks } from "@/lib/commodity-config";
 import { spanishContextCards } from "@/lib/commodity-card-copy-es";
@@ -704,6 +705,8 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
     const { current, previous, change: yoy, status: impact } = result.indicators[index];
     const unitLabel = metric.unit[locale];
     const levelInput = metric.scoreMode === "level";
+    const seasonalityProfile = metric.id === "gold-seasonality" ? goldSeasonalityProfile
+      : metric.id === "silver-seasonality" ? silverSeasonalityProfile : null;
     const currentMonth = new Date().getUTCMonth();
     const currentYear = new Date().getUTCFullYear();
     const monthFormatter = new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "short", timeZone: "UTC" });
@@ -716,7 +719,7 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
     const prior90 = metric.observations?.findLast((point) => point.time <= target);
     const valid90 = metric.dataHealth?.status === "fresh" && latest && prior90 && target - prior90.time <= 7 * 86400;
     const change90 = valid90 ? metric.changeKind === "percentage" ? prior90.value === 0 ? null : (latest.value - prior90.value) / Math.abs(prior90.value) * 100 : latest.value - prior90.value : null;
-    const points = levelInput ? goldSeasonalityProfile.map((seasonalReturn, month) => ({
+    const points = seasonalityProfile ? seasonalityProfile.map((seasonalReturn, month) => ({
       time: Date.UTC(currentYear, month, 1) / 1000,
       value: seasonalReturn,
       label: monthFormatter.format(new Date(Date.UTC(2020, month, 1))),
@@ -755,6 +758,12 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
       weightMultiplier: result.indicators[index].weightMultiplier,
       ninetyDayChange: metric.dataHealth?.kind === "sourced" && metric.dataHealth.frequency === "daily" ? formatChange(change90) : undefined };
   });
+  const weightIndicators = config.commodity === "silver"
+    ? config.indicators.toSorted((first, second) => {
+      const order = (id: string) => id === "industrial-demand" ? -1 : id === "silver-seasonality" ? 1 : 0;
+      return order(first.id) - order(second.id);
+    })
+    : config.indicators;
   const { score, status } = result;
   const classification = score === null ? t.unavailable : score <= 25 ? t.severity.low : score <= 50 ? t.severity.moderate : score <= 75 ? t.severity.elevated : t.severity.high;
   const driverLabel = (driver: (typeof result.indicators)[number]) => ({
@@ -780,7 +789,7 @@ function macroScoreCards(locale: Locale, config: CommodityConfiguration) {
       statusLabel: impactLabel(status, locale),
       classification,
       note: (result.policy.mode === "sourced-only" ? t.scoreModelNote : t.macroScoreNote).replace("{count}", String(config.indicators.length)),
-      weights: `${t.weightsLabel}: ${config.indicators.map((indicator) => `${indicator.name[locale]} ${number(config.weights[indicator.id], locale, 0)}%`).join(" · ")}`,
+      weights: `${t.weightsLabel}: ${weightIndicators.map((indicator) => `${indicator.name[locale]} ${number(config.weights[indicator.id], locale, 0)}%`).join(" · ")}`,
       disclosure: result.policy.mode === "sourced-only" ? t.sourcedOnlyDisclosure : config.disclosure[locale],
       positiveDrivers: result.positiveDrivers.map(driverLabel),
       negativeDrivers: result.negativeDrivers.map(driverLabel),
@@ -919,16 +928,16 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
   const currentDate = new Date();
   const requestStartedAt = currentDate.getTime() / 1000;
   const monthStart = Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), 1) / 1000;
-  const activeConfig = config.commodity === "gold" ? {
+  const activeConfig = config.commodity === "gold" || config.commodity === "silver" ? {
     ...config,
-    indicators: config.indicators.map((indicator) => indicator.id === "gold-seasonality"
+    indicators: config.indicators.map((indicator) => indicator.id === `${config.commodity}-seasonality`
       ? {
         ...indicator,
-        currentValue: currentGoldSeasonality(currentDate),
+        currentValue: config.commodity === "gold" ? currentGoldSeasonality(currentDate) : currentSilverSeasonality(currentDate),
         dataHealth: indicator.dataHealth ? { ...indicator.dataHealth, observedAt: monthStart, checkedAt: requestStartedAt } : indicator.dataHealth,
       } : indicator),
   } : config;
-  const [dxy, realYields, m2, breakeven, cot, gpr, silverBreakeven, silverCot, copperCot, wtiCot, oilFeeds, copperFeeds, jodiRefinery, market] = await Promise.all([
+  const [dxy, realYields, m2, breakeven, cot, gpr, silverBreakeven, silverCot, copperCot, wtiCot, oilFeeds, copperFeeds, jodiRefinery, market, slv] = await Promise.all([
     requestedSources.has("dxy") ? getFredSeries("DTWEXBGS") : Promise.resolve(null),
     requestedSources.has("real-yields") ? loadRealYields() : Promise.resolve(null),
     requestedSources.has("m2") ? getFredSeries("M2SL") : Promise.resolve(null),
@@ -943,11 +952,12 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     [...requestedSources].some((source) => source.startsWith("copper-") || source === "china-pmi") ? getCopperFeeds() : Promise.resolve({}),
     requestedSources.has("jodi-refinery") ? getJodiRefineryFeed() : Promise.resolve(null),
     getMarketSeries(config.market.symbol, "1d", "5y"),
+    config.commodity === "silver" ? getMarketSeries("SLV", "1d", "5y") : Promise.resolve(null),
   ]);
   const checkedAt = Date.now() / 1000;
-  const hydrationConfig = config.commodity === "gold" ? {
+  const hydrationConfig = config.commodity === "gold" || config.commodity === "silver" ? {
     ...activeConfig,
-    indicators: activeConfig.indicators.map((indicator) => indicator.id === "gold-seasonality" && indicator.dataHealth
+    indicators: activeConfig.indicators.map((indicator) => indicator.id === `${config.commodity}-seasonality` && indicator.dataHealth
       ? { ...indicator, dataHealth: { ...indicator.dataHealth, checkedAt } } : indicator),
   } : activeConfig;
   const resolvedConfig = hydrateCommodityObservations(hydrationConfig, {
@@ -972,7 +982,51 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     gpr: gpr?.points ?? null,
   }, checkedAt,
     { "real-yields": realYields ?? {}, m2: m2 ?? {}, "breakeven-5y": breakeven ?? {}, "breakeven-10y": silverBreakeven ?? {} });
-  return presentCommodityModel(withPriceRelationships(resolvedConfig, market?.points ?? []), locale);
+  const calculationConfig = config.commodity === "silver"
+    ? (() => {
+      const estimate = estimateEtfHoldings(silverEtpFeed, slv?.points ?? []);
+      const officialAnchor = silverEtpFeed.at(-1);
+      if (!estimate || !officialAnchor || !slv?.points.length) return resolvedConfig;
+      const slvLatest = slv.points.at(-1);
+      if (!slvLatest
+        || !annualPeriodIsRecent(officialAnchor, checkedAt, 16)
+        || checkedAt - slvLatest.time > 10 * 86400
+        || !getSourceRights("silver-institute", silverEtpSeriesId).allowed
+        || !getSourceRights("yahoo").allowed) return resolvedConfig;
+      return {
+        ...resolvedConfig,
+        indicators: resolvedConfig.indicators.map((indicator) => indicator.id === "etf-holdings"
+          ? {
+            ...indicator,
+            observations: estimate.points.map((point) => ({
+              time: point.time,
+              value: point.value,
+              reportingPeriod: {
+                start: new Date(point.time * 1000).toISOString().slice(0, 10),
+                end: new Date(point.time * 1000).toISOString().slice(0, 10),
+                label: new Date(point.time * 1000).toISOString().slice(0, 10),
+                frequency: "weekly" as const,
+              },
+            })),
+            dataHealth: {
+              kind: "sourced" as const,
+              status: "fresh" as const,
+              source: "Silver Survey year-end ETP holdings adjusted by SLV",
+              frequency: "weekly" as const,
+              observedAt: estimate.current.time,
+              checkedAt,
+              maxAgeDays: 10,
+              dependencies: [
+                { id: "silver-etp-holdings", source: "The Silver Institute / Metals Focus", observedAt: officialAnchor.time, status: "fresh" as const, maxAgeDays: 488 },
+                { id: "SLV", source: "Yahoo Finance", observedAt: slvLatest.time, status: "fresh" as const, maxAgeDays: 10 },
+              ],
+            },
+          }
+          : indicator),
+      };
+    })()
+    : resolvedConfig;
+  return presentCommodityModel(withPriceRelationships(calculationConfig, market?.points ?? []), locale);
 }
 
 function contextDataHealth(card: IndicatorCardData, commodity: string): IndicatorDataHealth {

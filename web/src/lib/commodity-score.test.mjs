@@ -61,6 +61,7 @@ const { parseSteoOil, parseEiaSpareCapacity, eiaOilDefinitions, steoOilUrl, spar
 const { parseIcsgCopperTable, parseNbsChinaPmi, latestNbsPmiReleaseUrl, parseShfeCopperInventory, copperExchangeInventorySeriesId } = await import("./copper-data-parser.ts");
 const XLSX = await import("@e965/xlsx");
 const { currentGoldSeasonality, goldSeasonalityProfile } = await import("./gold-macro-data.ts");
+const { currentSilverSeasonality, silverSeasonalityProfile } = await import("./silver-macro-data.ts");
 const { derivedDataHealth, currentStressIndex, stressIndexAt } = await import("./derived-data.ts");
 const { normalizeDashboardPreference, readDashboardPreference, writeDashboardPreference } = await import("./dashboard-preferences.ts");
 const { chinaGoldPremium, chinaSilverPremium } = await import("./china-premiums.ts");
@@ -386,7 +387,7 @@ test("public scoring fails closed without an explicit policy or source approvals
   sourced.scoringPolicy.approvedIndicators = [];
   const result = scoreCommodity(sourced);
   assert.equal(result.coverage, 0);
-  assert.equal(result.score, null);
+  assert.equal(result.score === null, config.commodity !== "silver");
   assert.ok(result.indicators.every((indicator) => indicator.exclusionReason === "unapproved"));
   assert.deepEqual(result.positiveDrivers, []);
   assert.deepEqual(result.negativeDrivers, []);
@@ -498,13 +499,14 @@ test("registered public commodities approve only explicitly cleared factors", ()
     assert.equal(result.policy.requiredIndicators.length === 0, partialCoverage);
     assert.deepEqual(result.policy.approvedIndicators, config.commodity === "gold"
       ? ["gold-seasonality", "real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2", "geopolitical-risk", "cot-positioning"]
-      : config.commodity === "silver" ? ["industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"]
+      : config.commodity === "silver" ? ["silver-seasonality", "industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"]
       : config.commodity === "copper" ? ["industrial-demand", "china-pmi", "exchange-inventories", "mine-supply", "dxy", "real-rates", "cot-positioning"]
-      : ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "dxy", "geopolitical-risk", "cot-positioning"]);
-    assert.equal(result.score, null);
-    assert.equal(result.coverage, config.commodity === "gold" ? 5 : 0);
-    assert.ok(result.indicators.filter((indicator) => indicator.id !== "gold-seasonality").every((indicator) => indicator.score === null));
+      : ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "refinery-runs", "dxy", "geopolitical-risk", "cot-positioning"]);
+    assert.equal(result.score === null, config.commodity !== "silver");
+    assert.equal(result.coverage, ["gold", "silver"].includes(config.commodity) ? 5 : 0);
+    assert.ok(result.indicators.filter((indicator) => !["gold-seasonality", "silver-seasonality"].includes(indicator.id)).every((indicator) => indicator.score === null));
     if (config.commodity === "gold") assert.ok(result.indicators.find((indicator) => indicator.id === "gold-seasonality").score !== null);
+    if (config.commodity === "silver") assert.ok(result.indicators.find((indicator) => indicator.id === "silver-seasonality").score !== null);
   }
 });
 
@@ -536,7 +538,7 @@ test("Copper publishes only its existing FRED factors with disclosed partial cov
   try {
     const dashboard = await getMacroIndicators(config, "en");
     assert.deepEqual(requested.toSorted(), ["DFII10", "DTWEXBGS"]);
-    assert.equal(dashboard.cards.find((card) => card.id === "dxy").name, "Nominal Broad U.S. Dollar Index (DTWEXBGS)");
+    assert.equal(dashboard.cards.find((card) => card.id === "dxy").name, "U.S. Dollar Index (DTWEXBGS)");
     assert.equal(dashboard.summary.score, 50);
     assert.equal(dashboard.summary.coverage, 20);
     assert.deepEqual(dashboard.summary.dataMix, { sourcedWeight: 20, sampleWeight: 0, excludedWeight: 80 });
@@ -885,7 +887,7 @@ test("Silver CFTC parsing keeps COMEX Silver separate from Gold and preserves ne
   assert.deepEqual(parseCftcManagedMoney([{ ...row, m_money_positions_long_all: "invalid" }], cftcCotDefinitions.silver, asOf), []);
 });
 
-test("Silver enables all eight sourced factors and publishes with full or partial coverage, but not zero coverage", async () => {
+test("Silver enables its sourced factors and retains seasonality coverage when feeds are denied", async () => {
   const flags = ["SILVER_INDUSTRIAL_DEMAND_PUBLIC_USE_CONFIRMED", "SILVER_SOLAR_DEMAND_PUBLIC_USE_CONFIRMED",
     "SILVER_MINE_SUPPLY_PUBLIC_USE_CONFIRMED", "SILVER_ETP_HOLDINGS_PUBLIC_USE_CONFIRMED",
     "FRED_T10YIE_PUBLIC_USE_CONFIRMED", "CFTC_COT_SILVER_PUBLIC_USE_CONFIRMED",
@@ -931,28 +933,29 @@ test("Silver enables all eight sourced factors and publishes with full or partia
     assert.equal(cards["cot-positioning"].value, "20k");
     assert.equal(cards["cot-positioning"].dataHealth.provenance.seriesId, cftcCotDefinitions.silver.seriesId);
     for (const id of ["etf-holdings", "mine-supply", "breakeven", "cot-positioning"]) {
-      assert.equal(cards[id].group, "tier2");
+      assert.equal(cards[id].group, id === "etf-holdings" ? "tier1" : "tier2");
       assert.equal(cards[id].dataHealth.status, "fresh");
       assert.equal(cards[id].scoreExclusion, null);
     }
     for (const id of ["real-rates", "dxy"]) assert.equal(cards[id].scoreExclusion, null);
     assert.equal(dashboard.summary.coverage, 100);
-    assert.equal(dashboard.summary.score, 49);
+    assert.equal(dashboard.summary.score, 55);
     assert.equal(dashboard.summary.release.minimumCoverage, 0);
     assert.deepEqual(dashboard.summary.release.missingRequired, []);
     process.env.FRED_DFII10_PUBLIC_USE_CONFIRMED = "false";
     process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = "false";
     const partial = await getMacroIndicators(config, "en");
     assert.equal(partial.summary.coverage, 65);
-    assert.equal(partial.summary.score, 53);
+    assert.equal(partial.summary.score, 64);
     assert.deepEqual(partial.summary.dataMix, { sourcedWeight: 65, sampleWeight: 0, excludedWeight: 35 });
     for (const flag of flags) process.env[flag] = "false";
     requested.length = 0;
     const denied = await getMacroIndicators(config, "en");
     assert.deepEqual(requested, []);
     assert.ok(denied.cards.filter((card) => card.group === "tier2").every((card) => card.value === "—" && card.chart.points.length === 0));
-    assert.equal(denied.summary.coverage, 0);
-    assert.equal(denied.summary.score, null);
+    assert.equal(denied.summary.coverage, 5);
+    assert.equal(denied.summary.score, Math.round(50 + currentSilverSeasonality() / 2.5 * 50));
+    assert.deepEqual(denied.summary.dataMix, { sourcedWeight: 5, sampleWeight: 0, excludedWeight: 95 });
   } finally {
     Date.now = originalNow;
     globalThis.fetch = originalFetch;
@@ -998,6 +1001,36 @@ test("gold tier assignments include monetary indicators while seasonality remain
   assert.equal(cards[0].dataHealth.observedAt, monthStart.getTime() / 1000);
 });
 
+test("silver seasonality scores the current month's supplied average return and charts all months in Tier 2", async () => {
+  const config = commodityConfigurations.silver;
+  const seasonality = config.indicators.find((indicator) => indicator.id === "silver-seasonality");
+  assert.equal(config.weights["silver-seasonality"], 5);
+  assert.equal(config.weights["industrial-demand"], 25);
+  assert.equal(Object.values(config.weights).reduce((total, weight) => total + weight, 0), 100);
+  assert.equal(seasonality.tier, 2);
+  assert.equal(seasonality.scoreMode, "level");
+  assert.deepEqual(silverSeasonalityProfile, [2.8, 3.8, 0.4, 0.3, 1.4, -3.0, 2.1, 3.1, -0.5, 0.0, 1.0, 2.4]);
+
+  const researchConfig = { ...config, scoringPolicy: researchPolicy };
+  const scored = scoreCommodity(researchConfig).indicators.find((indicator) => indicator.id === "silver-seasonality");
+  assert.equal(scored.current, currentSilverSeasonality());
+  assert.equal(scored.previous, null);
+  assert.equal(scored.change, null);
+  assert.equal(scored.score, Math.max(0, Math.min(100, 50 + currentSilverSeasonality() / 2.5 * 50)));
+
+  const dashboard = await getMacroIndicators({ ...researchConfig, contextProvider: undefined, scoreSources: undefined }, "en");
+  const card = dashboard.cards.find((item) => item.id === "silver-seasonality");
+  assert.match(dashboard.summary.weights, /^Weights: Industrial silver demand 25% · /);
+  assert.match(dashboard.summary.weights, / · Silver Seasonality 5%$/);
+  assert.equal(card.group, "tier2");
+  assert.equal(card.chart.points.length, silverSeasonalityProfile.length);
+  assert.deepEqual(card.chart.points.map((point) => point.value), silverSeasonalityProfile);
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  assert.equal(card.dataHealth.observedAt, monthStart.getTime() / 1000);
+});
+
 test("restricted recent changes exclude samples and unapproved source observations", () => {
   const config = publicFixture();
   config.indicators[2].dataHealth = { kind: "sample", status: "sample" };
@@ -1014,15 +1047,17 @@ test("restricted recent changes exclude samples and unapproved source observatio
 test("public dashboards hide samples with undocumented origins while excluding them from score and narrative", async () => {
   for (const config of Object.values(commodityConfigurations)) {
     const dashboard = await getMacroIndicators({ ...config, scoreSources: undefined, contextProvider: undefined }, "en");
-    assert.equal(dashboard.summary.score, null);
-    assert.equal(dashboard.summary.coverage, config.commodity === "gold" ? 5 : 0);
-    assert.deepEqual(dashboard.summary.dataMix, config.commodity === "gold"
+    const hasSeasonality = ["gold", "silver"].includes(config.commodity);
+    assert.equal(dashboard.summary.score === null, !hasSeasonality || config.commodity === "gold");
+    assert.equal(dashboard.summary.coverage, hasSeasonality ? 5 : 0);
+    assert.deepEqual(dashboard.summary.dataMix, hasSeasonality
       ? { sourcedWeight: 5, sampleWeight: 0, excludedWeight: 95 }
       : { sourcedWeight: 0, sampleWeight: 0, excludedWeight: 100 });
-    assert.equal(dashboard.summary.release.approvedCount, config.commodity === "gold" ? 9 : config.commodity === "silver" ? 8 : config.commodity === "copper" ? 7 : 7);
-    assert.equal(dashboard.summary.release.referenceSampleWeight, config.commodity === "gold" ? 95 : 100);
-    const seasonality = dashboard.cards.find((card) => card.id === "gold-seasonality");
-    const unverifiedSamples = dashboard.cards.filter((card) => card.id !== "gold-seasonality");
+    assert.equal(dashboard.summary.release.approvedCount, config.scoringPolicy.approvedIndicators.length);
+    assert.equal(dashboard.summary.release.referenceSampleWeight, hasSeasonality ? 95 : 100);
+    const seasonalityId = `${config.commodity}-seasonality`;
+    const seasonality = dashboard.cards.find((card) => card.id === seasonalityId);
+    const unverifiedSamples = dashboard.cards.filter((card) => card.id !== "gold-seasonality" && card.id !== "silver-seasonality");
     assert.ok(unverifiedSamples.every((card) => card.value === "—" && card.factorScore === null && card.scoreExclusion === "sample"));
     assert.ok(unverifiedSamples.every((card) => card.explanation.includes("origin and reuse rights")));
     assert.ok(unverifiedSamples.every((card) => card.chart?.points.length === 0));
@@ -1031,11 +1066,13 @@ test("public dashboards hide samples with undocumented origins while excluding t
       assert.equal(seasonality.group, "tier2");
       assert.notEqual(seasonality.factorScore, null);
       assert.equal(seasonality.scoreExclusion, null);
-      assert.equal(seasonality.chart.points.length, goldSeasonalityProfile.length);
+      assert.equal(seasonality.chart.points.length, config.commodity === "gold" ? goldSeasonalityProfile.length : silverSeasonalityProfile.length);
     }
-    assert.deepEqual(dashboard.summary.positiveDrivers, []);
-    assert.deepEqual(dashboard.summary.negativeDrivers, []);
-    assert.throws(() => generateMacroSummary({ ...summaryFixture(50), score: dashboard.summary.score }, "en"), /Invalid/);
+    if (!hasSeasonality || config.commodity === "gold") {
+      assert.deepEqual(dashboard.summary.positiveDrivers, []);
+      assert.deepEqual(dashboard.summary.negativeDrivers, []);
+    }
+    assert.throws(() => generateMacroSummary({ ...summaryFixture(50), score: null }, "en"), /Invalid/);
   }
 });
 

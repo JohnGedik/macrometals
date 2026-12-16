@@ -211,7 +211,24 @@ export function MacroIndicators({ cards, config, locale, macroScore, contextCard
   const officialHoldings = cards.find((card) => card.id === "etf-holdings");
   const weeklyHoldings = contextCards.find((card) => card.id === weeklyHoldingsId);
   const positionedCards = officialHoldings && weeklyHoldings
-    ? cards.map((card) => card.id === officialHoldings.id ? { ...weeklyHoldings, group: officialHoldings.group } : card)
+    ? cards.map((card) => card.id === officialHoldings.id
+      ? {
+          ...officialHoldings,
+          id: officialHoldings.id,
+          name: weeklyHoldings.name,
+          value: weeklyHoldings.value,
+          trend: weeklyHoldings.trend,
+          trendLabel: weeklyHoldings.trendLabel,
+          impact: weeklyHoldings.impact,
+          impactLabel: weeklyHoldings.impactLabel,
+          previousValue: weeklyHoldings.previousValue,
+          yoyChange: weeklyHoldings.yoyChange,
+          chart: weeklyHoldings.chart,
+          subject: weeklyHoldings.subject,
+          explanation: weeklyHoldings.explanation,
+          group: config.commodity === "silver" ? "tier1" as const : officialHoldings.group,
+        }
+      : card)
     : cards;
   const positionedContextCards = officialHoldings && weeklyHoldings
     ? contextCards.map((card) => card.id === weeklyHoldings.id ? { ...officialHoldings, group: "context" as const } : card)

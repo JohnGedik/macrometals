@@ -26,7 +26,7 @@ type SourceDefinition = {
   aggregation?: NonNullable<Observation["provenance"]>["aggregation"];
 };
 const sources: Record<ScoreSource, SourceDefinition> = {
-  dxy: { source: "Federal Reserve Board via FRED · Nominal Broad U.S. Dollar Index (DTWEXBGS)", url: "https://fred.stlouisfed.org/series/DTWEXBGS", seriesId: "DTWEXBGS", provider: "fred", frequency: "daily", measurement: "index", normalizedUnit: "index points", maxAgeDays: 14 },
+  dxy: { source: "Federal Reserve Board via FRED · U.S. Dollar Index (DTWEXBGS)", url: "https://fred.stlouisfed.org/series/DTWEXBGS", seriesId: "DTWEXBGS", provider: "fred", frequency: "daily", measurement: "index", normalizedUnit: "index points", maxAgeDays: 14 },
   "real-yields": { source: "FRED / U.S. Treasury · DFII10", url: "https://fred.stlouisfed.org/series/DFII10", seriesId: "DFII10", provider: "fred", frequency: "daily", measurement: "rate", normalizedUnit: "percent", maxAgeDays: 14 },
   "breakeven-5y": { source: "FRED · T5YIE", url: "https://fred.stlouisfed.org/series/T5YIE", seriesId: "T5YIE", provider: "fred", frequency: "daily", measurement: "rate", normalizedUnit: "percent", maxAgeDays: 14 },
   "breakeven-10y": { source: "FRED / Federal Reserve Bank of St. Louis · T10YIE", url: "https://fred.stlouisfed.org/series/T10YIE", seriesId: "T10YIE", provider: "fred", frequency: "daily", measurement: "rate", normalizedUnit: "percent", maxAgeDays: 14 },
