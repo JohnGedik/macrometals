@@ -26,6 +26,7 @@ export async function SiteFooter() {
           <Link href={path("/")}>{t.latest} <ArrowUpRight size={14} /></Link>
           <Link href={path("/about")}>{t.about} <ArrowUpRight size={14} /></Link>
           <Link href={path("/profile")}>{t.profile} <ArrowUpRight size={14} /></Link>
+          <a href="mailto:support@macrometals.io">{t.contact} <ArrowUpRight size={14} /></a>
         </nav>
       </div>
       <div className="footer-bottom">

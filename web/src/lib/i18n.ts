@@ -191,6 +191,7 @@ const messageMaps = {
       latest: "Latest",
       about: "About",
       profile: "Profile",
+      contact: "Contact us",
       disclaimer: "Independent research. Not investment advice.",
     },
     newsletter: {
@@ -932,6 +933,7 @@ const messageMaps = {
       latest: "Son analizler",
       about: "Hakkında",
       profile: "Profil",
+      contact: "Bize ulaşın",
       disclaimer: "Bağımsız araştırma. Yatırım tavsiyesi değildir.",
     },
     newsletter: {
@@ -1754,6 +1756,7 @@ export const messages: Record<Locale, any> = {
       latest: "Últimos",
       about: "Acerca de",
       profile: "Perfil",
+      contact: "Contáctanos",
       disclaimer: "Investigación independiente. No constituye asesoramiento de inversión.",
     },
     newsletter: {
