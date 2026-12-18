@@ -1605,6 +1605,7 @@ textarea:focus-visible {
 .model-performance-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; min-width: 0; }
 .model-performance-heading h4 { margin: 0; color: var(--paper-light); font-size: 12px; }
 .model-performance-title-row a { margin: 0; color: var(--yellow); font-size: 10px; font-weight: 700; text-decoration: underline; }
+.model-performance .model-performance-note { margin: 6px 0 0; color: #b7c1b9; font-size: 10px; line-height: 1.4; }
 .model-performance-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .model-performance-horizon { min-width: 0; padding: 9px 8px; border: 1px solid #53675b; background: rgb(255 255 255 / 3%); }
 .model-performance-horizon h5 { margin: 0; color: var(--yellow); font-size: 11px; letter-spacing: .05em; }

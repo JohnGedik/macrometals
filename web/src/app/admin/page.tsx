@@ -6,6 +6,7 @@ import { getAllAnalystEstimates, type AnalystCommodity, type AnalystEstimate } f
 import { isSiteAdmin } from "@/lib/admin";
 import { getAllLiveNews, liveNewsSurfaces, type LiveNewsItem } from "@/lib/live-news";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getPerformanceJobHealth, getPerformanceSystemProgress } from "@/lib/model-performance-health";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -103,7 +104,7 @@ export default async function AdminPage({
   if (!user) redirect("/login");
   if (!isSiteAdmin(user)) redirect("/");
 
-  const [{ data: reports, error }, params, estimates, liveNews] = await Promise.all([
+  const [{ data: reports, error }, params, estimates, liveNews, performanceHealth, performanceProgress] = await Promise.all([
     supabase.from("community_reports")
       .select("id, reporter_id, target_type, target_id, reason, created_at, resolution")
       .eq("resolution", "pending")
@@ -111,6 +112,14 @@ export default async function AdminPage({
     searchParams,
     getAllAnalystEstimates(),
     getAllLiveNews(),
+    getPerformanceJobHealth().catch((healthError) => {
+      console.error("Could not load performance administration health", healthError instanceof Error ? healthError.message : "Unknown error");
+      return null;
+    }),
+    getPerformanceSystemProgress().catch((progressError) => {
+      console.error("Could not load performance administration progress", progressError instanceof Error ? progressError.message : "Unknown error");
+      return null;
+    }),
   ]);
   if (error) throw new Error("Could not load moderation reports.");
 
@@ -142,6 +151,24 @@ export default async function AdminPage({
     <section className="community-page content-width admin-page">
       <div className="section-kicker"><span className="eyebrow">Site administration</span><span className="kicker-line" /></div>
       <h1>Moderation queue</h1>
+      <section aria-labelledby="performance-health-title">
+        <h2 id="performance-health-title">Model performance job</h2>
+        {!performanceHealth ? <p role="alert">Health unavailable. Check the database configuration and migrations.</p>
+          : !performanceHealth.job ? <p role="alert">No job has been recorded.</p>
+          : <>
+            <p role="status">{performanceHealth.healthy ? "Healthy" : "Needs attention"} ·
+              Last run: {performanceHealth.job.started_at} · {performanceHealth.job.status} ·
+              Snapshot date: {performanceHealth.job.snapshot_date}</p>
+            <p>System snapshots: {performanceHealth.job.system_results.map(({ metal, status }) => `${metal}: ${status}`).join(" · ") || "not completed"}</p>
+            <p>Snapshot failures: {performanceHealth.job.snapshot_failures ?? "unknown"} ·
+              Evaluations updated: {performanceHealth.job.evaluations_updated ?? "unknown"} ·
+              Recent unresolved 7D results: {performanceHealth.pending}</p>
+          </>}
+        {!performanceProgress ? <p role="alert">Snapshot progress unavailable.</p> :
+          <ul>{performanceProgress.map((item) => <li key={item.metal}>
+            {item.metal}: last valid score and price {item.lastSnapshot ?? "none"}; latest 7D evaluated prediction {item.lastEvaluatedPrediction ?? "none"}.
+          </li>)}</ul>}
+      </section>
       <p className="muted-copy">Review reports, remove inappropriate community content, or dismiss reports. Deleted content cannot be restored here.</p>
       {params.error && !params.error.includes("estimate") && params.error !== "failed" && <p className="form-alert error" role="alert">The moderation action could not be completed.</p>}
       {params.notice === "resolved" && <p className="form-alert success" role="status">Report resolved.</p>}

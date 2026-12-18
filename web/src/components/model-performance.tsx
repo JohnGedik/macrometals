@@ -25,6 +25,10 @@ export function ModelPerformance({
     average_forward_return: null,
     average_return_after_bullish_signals: null,
     average_return_after_bearish_signals: null,
+    neutral_accuracy_percentage: null,
+    first_prediction_date: null,
+    last_prediction_date: null,
+    status: "unavailable" as const,
   });
   const number = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", {
     maximumFractionDigits: 1,
@@ -38,6 +42,7 @@ export function ModelPerformance({
         <h4 id={`${id}-performance-title`}>{t.performanceTitle}</h4>
         {action}
       </div>
+      <p className="model-performance-note">{t.performanceBenchmarkExplanation}</p>
     </div>
     <div className="model-performance-grid">
       {completeMetrics.map((metric) => <article className="model-performance-horizon" key={metric.horizon_days}>
@@ -46,9 +51,16 @@ export function ModelPerformance({
           <span>{t.performanceAccuracy}</span>
           <strong>{accuracy(metric.accuracy_percentage)}</strong>
         </div>
+        {metrics.length > 0 && metric.status !== "available" &&
+          <p className="model-performance-note" role="status">{t.performanceStatus[metric.status]}</p>}
+        {metric.total_predictions > 0 && metric.total_predictions < 30 &&
+          <p className="model-performance-note">{t.performanceSmallSample}</p>}
         <dl>
           <div><dt>{t.performanceEvaluated}</dt><dd>{metric.total_predictions || "--"}</dd></div>
           <div><dt>{t.performanceCorrect}</dt><dd>{metric.total_predictions ? metric.correct_predictions : "--"}</dd></div>
+          <div><dt>{t.performanceNeutralBenchmark}</dt><dd>{accuracy(metric.neutral_accuracy_percentage)}</dd></div>
+          {metric.first_prediction_date && metric.last_prediction_date &&
+            <div><dt>{t.performancePredictionDates}</dt><dd>{metric.first_prediction_date} – {metric.last_prediction_date}</dd></div>}
           <div><dt>{t.performanceAverageReturn}</dt><dd>{percent(metric.average_forward_return)}</dd></div>
           <div><dt>{t.performanceBullishReturn}</dt><dd>{percent(metric.average_return_after_bullish_signals)}</dd></div>
           <div><dt>{t.performanceBearishReturn}</dt><dd>{percent(metric.average_return_after_bearish_signals)}</dd></div>

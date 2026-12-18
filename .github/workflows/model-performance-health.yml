@@ -1,0 +1,16 @@
+name: Model performance health
+
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production performance pipeline
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 30 https://www.macrometals.io/api/health/model-performance

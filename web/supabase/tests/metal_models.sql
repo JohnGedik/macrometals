@@ -15,6 +15,12 @@ declare
   second_id uuid;
   valid jsonb := '{"real-rates":20,"gold-seasonality":5,"dxy":20,"central-bank-purchases":15,"etf-holdings":15,"breakeven":5,"m2":10,"geopolitical-risk":5,"cot-positioning":5}';
 begin
+  if not public.valid_metal_model_weights('silver', 1,
+      '{"real-rates":20,"dxy":15,"industrial-demand":25,"solar-demand":0,"etf-holdings":10,"mine-supply":10,"breakeven":5,"cot-positioning":10,"silver-seasonality":5}')
+    or not public.valid_metal_model_weights('copper', 1,
+      '{"industrial-demand":25,"china-pmi":20,"exchange-inventories":15,"mine-supply":15,"dxy":10,"real-rates":10,"cot-positioning":5}') then
+    raise exception 'Current silver or copper model definition is rejected';
+  end if;
   insert into public.metal_models (user_id, commodity, name, weights) values (owner, 'gold', 'First', valid)
     returning id into first_id;
   insert into public.metal_models (user_id, commodity, name, weights) values (owner, 'gold', 'Second', valid)
