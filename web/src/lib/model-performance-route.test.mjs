@@ -80,9 +80,20 @@ test("public health check exposes only status and fails closed on database error
   let response = await healthCheck();
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: "healthy" });
-  state.health = async () => ({ healthy: false });
-  response = await healthCheck();
-  assert.equal(response.status, 503);
+  const pendingSamples = [{ metal: "copper", snapshotDate: "2026-12-05", reason: "outcome window elapsed" }];
+  state.health = async () => ({ healthy: false, job: { status: "succeeded" }, pending: 1, pendingSamples });
+  const originalError = console.error;
+  const messages = [];
+  console.error = (...args) => messages.push(args);
+  try {
+    response = await healthCheck();
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: "unhealthy" });
+    assert.deepEqual(messages[0][1].pendingSamples, pendingSamples);
+    assert.equal(messages[0][1].pending, 1);
+  } finally {
+    console.error = originalError;
+  }
   state.health = async () => { throw new Error("database failure"); };
   response = await healthCheck();
   assert.equal(response.status, 503);

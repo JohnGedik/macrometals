@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
-import { expectedPerformanceDate, performanceJobHealthy } from "./model-performance-health-rules.ts";
+import { expectedPerformanceDate, pendingPerformanceReason, performanceJobHealthy } from "./model-performance-health-rules.ts";
 import { performanceStatus, systemPerformanceDelayed } from "./model-performance-status.ts";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "server-only") return nextResolve("data:text/javascript,export%20%7B%7D", context);
+    if (specifier === "@/lib/model-performance") {
+      return nextResolve("data:text/javascript,export%20const%20createPerformanceAdminClient%20%3D%20async%20()%20%3D%3E%20globalThis.performanceHealthTestAdmin", context);
+    }
+    if (specifier.startsWith("@/")) return nextResolve(new URL(`${specifier.slice(2)}.ts`, new URL("../", import.meta.url)).href, context);
+    return nextResolve(specifier, context);
+  },
+});
+const { getPerformanceJobHealth } = await import("./model-performance-health.ts");
 
 test("health allows the daily job a one-hour completion window", () => {
   const before = new Date("2026-12-19T00:29:00Z");
@@ -13,6 +26,45 @@ test("health allows the daily job a one-hour completion window", () => {
   assert.equal(performanceJobHealthy({ snapshot_date: "2026-12-18", status: "failed" }, after), false);
   assert.equal(performanceJobHealthy({ snapshot_date: "2026-12-18", status: "running" }, after), false);
   assert.equal(performanceJobHealthy(null, after), false);
+});
+
+test("pending predictions distinguish expired outcome windows from evaluations still possible", () => {
+  const now = new Date("2026-12-19T02:15:00Z");
+  assert.equal(pendingPerformanceReason("2026-12-08", now), "outcome window elapsed");
+  assert.equal(pendingPerformanceReason("2026-12-09", now), "awaiting evaluation");
+});
+
+test("health preserves the total pending count while returning bounded system prediction details", async () => {
+  const calls = [];
+  globalThis.performanceHealthTestAdmin = {
+    from(table) {
+      return {
+        select() { return this; },
+        order() { return this; },
+        limit(value) { calls.push([table, value]); return this; },
+        async maybeSingle() {
+          return { data: { status: "succeeded", snapshot_date: new Date().toISOString().slice(0, 10) }, error: null };
+        },
+        async returns() {
+          return {
+            count: 21, error: null,
+            data: [{ model_id: "00000000-0000-4000-8000-000000000003", snapshot_date: "2000-01-01" }],
+          };
+        },
+      };
+    },
+  };
+  try {
+    const health = await getPerformanceJobHealth();
+    assert.equal(health.healthy, false);
+    assert.equal(health.pending, 21);
+    assert.deepEqual(health.pendingSamples, [
+      { metal: "copper", snapshotDate: "2000-01-01", reason: "outcome window elapsed" },
+    ]);
+    assert.ok(calls.some(([table, limit]) => table === "model_performance_pending_7d" && limit === 20));
+  } finally {
+    delete globalThis.performanceHealthTestAdmin;
+  }
 });
 
 test("system status reports failed, overdue and incomplete jobs without penalizing other metals", () => {

@@ -164,6 +164,10 @@ export default async function AdminPage({
               Evaluations updated: {performanceHealth.job.evaluations_updated ?? "unknown"} ·
               Recent unresolved 7D results: {performanceHealth.pending}</p>
           </>}
+        {performanceHealth && performanceHealth.pendingSamples.length > 0 &&
+          <ul>{performanceHealth.pendingSamples.map((item) => <li key={`${item.metal}-${item.snapshotDate}`}>
+            {item.metal}, prediction {item.snapshotDate}: {item.reason}.
+          </li>)}</ul>}
         {!performanceProgress ? <p role="alert">Snapshot progress unavailable.</p> :
           <ul>{performanceProgress.map((item) => <li key={item.metal}>
             {item.metal}: last valid score and price {item.lastSnapshot ?? "none"}; latest 7D evaluated prediction {item.lastEvaluatedPrediction ?? "none"}.

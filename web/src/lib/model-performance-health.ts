@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createPerformanceAdminClient } from "@/lib/model-performance";
-import { performanceJobHealthy, type PerformanceJob } from "@/lib/model-performance-health-rules";
+import { pendingPerformanceReason, performanceJobHealthy, type PerformanceJob } from "@/lib/model-performance-health-rules";
 import { systemPerformanceModelIds } from "@/lib/model-performance-registry";
 
 export type PerformanceJobDetails = PerformanceJob & {
@@ -18,12 +18,24 @@ export async function getPerformanceJobHealth() {
     admin.from("model_performance_job_runs")
       .select("snapshot_date,status,started_at,completed_at,system_results,snapshot_failures,evaluations_updated")
       .order("started_at", { ascending: false }).limit(1).maybeSingle<PerformanceJobDetails>(),
-    admin.from("model_performance_pending_7d").select("model_id", { count: "exact", head: true }),
+    admin.from("model_performance_pending_7d").select("model_id,snapshot_date", { count: "exact" })
+      .order("snapshot_date").limit(20).returns<{ model_id: string; snapshot_date: string }[]>(),
   ]);
-  if (job.error || pending.error || pending.count === null) {
-    throw new Error(`Could not load performance job health: ${job.error?.code ?? pending.error?.code ?? "missing count"}`);
+  if (job.error || pending.error || pending.count === null || !pending.data) {
+    throw new Error(`Could not load performance job health: ${job.error?.code ?? pending.error?.code ?? "missing pending data or count"}`);
   }
-  return { healthy: performanceJobHealthy(job.data, new Date()) && pending.count === 0, job: job.data, pending: pending.count };
+  const now = new Date();
+  const pendingSamples = pending.data.map(({ model_id, snapshot_date }) => ({
+    metal: Object.entries(systemPerformanceModelIds).find(([, id]) => id === model_id)?.[0] ?? "unknown",
+    snapshotDate: snapshot_date,
+    reason: pendingPerformanceReason(snapshot_date, now),
+  }));
+  return {
+    healthy: performanceJobHealthy(job.data, now) && pending.count === 0,
+    job: job.data,
+    pending: pending.count,
+    pendingSamples,
+  };
 }
 
 export async function getPerformanceSystemProgress() {

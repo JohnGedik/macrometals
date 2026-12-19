@@ -13,4 +13,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check production performance pipeline
-        run: curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 30 https://www.macrometals.io/api/health/model-performance
+        run: |
+          if ! curl --fail-with-body --silent --show-error --retry 3 --retry-delay 10 --max-time 30 \
+            --write-out '\nHTTP status: %{http_code}\n' https://www.macrometals.io/api/health/model-performance; then
+            echo "::error::Model performance health check failed. Check https://www.macrometals.io/admin and Vercel function logs for 'Model performance health is unhealthy' or 'Model performance health check failed'."
+            exit 1
+          fi
