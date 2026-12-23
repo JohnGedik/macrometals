@@ -13,7 +13,7 @@ export const geopoliticsIndicatorIds = [
 
 type GeopoliticsIndicatorId = typeof geopoliticsIndicatorIds[number];
 
-const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
+const copy = {
   en: {
     title: "Macro pressure indicators",
   },

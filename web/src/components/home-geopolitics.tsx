@@ -3,7 +3,7 @@ import { UsDebtClock } from "@/components/us-debt-clock";
 import type { Locale } from "@/lib/i18n";
 import { getUsDebtSnapshot } from "@/lib/us-debt";
 
-const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
+const copy = {
   en: {
     eyebrow: "Geopolitics",
     title: "The global risk pulse",

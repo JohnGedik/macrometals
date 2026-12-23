@@ -12,6 +12,18 @@ npm run dev
 
 Open http://localhost:3000. The journal and seeded sample articles render without Supabase credentials; authentication, member publishing, voting, comments, profile storage, and newsletter persistence require a Supabase project.
 
+## Verification
+
+With Node 26 and dependencies installed, run the CI checks from `web/`:
+
+```powershell
+npm run lint -- --max-warnings=0
+npm run test:ci
+npm run build
+```
+
+GitHub Actions runs these checks on pushes and pull requests. Configure branch protection or a ruleset to require the CI check before merging; the workflow alone does not block merges or deployments.
+
 ## Supabase setup
 
 1. Copy `web/.env.example` to `web/.env.local` and set `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project settings.

@@ -14,7 +14,8 @@
     "test:newsletter": "node --experimental-strip-types --test src/lib/newsletter-email.test.mjs",
     "test:locale": "node --experimental-strip-types --test src/lib/locale-preference.test.mjs",
     "test:performance": "node --experimental-strip-types --test src/lib/model-performance-health.test.mjs src/lib/model-performance-retry.test.mjs src/lib/model-performance-capture.test.mjs src/lib/model-performance-registry.test.mjs src/lib/model-performance-route.test.mjs",
-    "test:commodities": "node --experimental-strip-types --test src/lib/commodity-score.test.mjs src/lib/commodity-model-cache.test.mjs src/lib/copper-data.test.mjs src/lib/jodi-refinery.test.mjs src/lib/market-comparison.test.mjs src/lib/wgc-gold-parser.test.mjs src/lib/miner-model.test.mjs src/lib/miner-etf-risk.test.mjs",
+    "test:commodities": "node --experimental-strip-types --test src/lib/commodity-score.test.mjs src/lib/commodity-model-cache.test.mjs src/lib/commodity-quiz.test.mjs src/lib/copper-data.test.mjs src/lib/jodi-refinery.test.mjs src/lib/oil-inventory.test.mjs src/lib/market-comparison.test.mjs src/lib/wgc-gold-parser.test.mjs src/lib/miner-model.test.mjs src/lib/miner-etf-risk.test.mjs src/components/home-market-overview.test.mjs src/components/home-market-comparison-chart.test.mjs src/components/macro-drivers.test.mjs src/components/release-calendar.test.mjs",
+    "test:ci": "npm run test:commodities && npm run test:performance && npm run test:articles && npm run test:newsletter && npm run test:locale",
     "import:china-premiums": "node scripts/import-china-premiums.mjs",
     "import:wgc": "node --experimental-strip-types scripts/import-wgc-gold-workbooks.mjs",
     "import:silver": "node --experimental-strip-types scripts/import-silver-industrial.mjs"

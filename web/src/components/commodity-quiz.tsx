@@ -128,7 +128,7 @@ export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
   const quizLocale: QuizLocale = locale === "tr" ? "tr" : "en";
   const t = copy[locale === "tr" || locale === "es" ? locale : "en"];
   const dateKey = commodityQuizDate();
-  const questions = useMemo(() => dailyCommodityQuiz(dateKey, quizLocale), [dateKey, quizLocale]);
+  const questions = useMemo(() => dailyCommodityQuiz(dateKey), [dateKey]);
   const [record, setRecord] = useState<QuizRecord>(emptyRecord);
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);

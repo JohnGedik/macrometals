@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { UsDebtSnapshot } from "@/lib/us-debt";
 import type { Locale } from "@/lib/i18n";
 
-const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
+const copy = {
   en: {
     eyebrow: "Live macro monitor",
     title: "US Debt Clock",

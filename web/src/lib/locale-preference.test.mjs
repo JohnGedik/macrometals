@@ -11,6 +11,7 @@ const aliases = registerHooks({
   },
 });
 const { localeFromAcceptLanguage } = await import("./locale-preference.ts");
+const { messages } = await import("./i18n.ts");
 aliases.deregister();
 
 test("localeFromAcceptLanguage uses the highest-quality supported language", () => {
@@ -25,4 +26,11 @@ test("localeFromAcceptLanguage falls back to English", () => {
   assert.equal(localeFromAcceptLanguage("de-DE,fr;q=0.8"), "en");
   assert.equal(localeFromAcceptLanguage("tr;q=0, en;q=invalid"), "en");
   assert.equal(localeFromAcceptLanguage("*"), "en");
+});
+
+test("language selection labels are available in every locale", () => {
+  for (const locale of ["en", "tr", "es"]) {
+    assert.ok(messages[locale].newsletter.spanish);
+    assert.ok(messages[locale].editor.spanishVersion);
+  }
 });

@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 import { getLiveNews, normalizeLiveNewsMarkdown, type LiveNewsSurface } from "@/lib/live-news";
 import type { Locale } from "@/lib/i18n";
 
-const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
+const copy = {
   en: { title: "Live News", empty: "No live news is currently available for this section." },
   tr: { title: "Canlı Haberler", empty: "Bu bölüm için şu anda canlı haber bulunmuyor." },
 } as const;

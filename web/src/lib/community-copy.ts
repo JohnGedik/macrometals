@@ -1,6 +1,4 @@
-import type { Locale } from "@/lib/i18n";
-
-export const communityCopy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
+const copy = {
   en: {
     library: "My Library", myArticles: "My articles", drafts: "Drafts", published: "Published",
     savedArticles: "Saved articles", noDrafts: "You have no drafts yet.", noPublished: "You have not published any articles yet.",
@@ -41,4 +39,4 @@ export const communityCopy: Partial<Record<Locale, any>> & { en: any; tr: any } 
   },
 } as const;
 
-Object.assign(communityCopy, { es: communityCopy.en });
+export const communityCopy = { ...copy, es: copy.en };

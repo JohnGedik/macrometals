@@ -200,10 +200,11 @@ const messageMaps = {
       preferredLanguage: "Preferred language",
       english: "English",
       turkish: "Turkish",
+      spanish: "Spanish",
       subscribe: "Subscribe",
       joining: "Joining",
       invalid: "Enter a valid email address.",
-      invalidLanguage: "Choose English or Turkish.",
+      invalidLanguage: "Choose English, Turkish, or Spanish.",
       notConfigured: "Newsletter signup is not configured yet.",
       duplicate: "You are already on the list.",
       failed: "We could not save your signup. Try again.",
@@ -320,6 +321,7 @@ const messageMaps = {
       content: "Markdown content",
       englishVersion: "English version",
       turkishVersion: "Turkish version",
+      spanishVersion: "Spanish version",
       translationOptional: "Optional. Enter the Turkish version separately. Blank Turkish fields stay blank; if the entire version is blank, readers see English.",
       category: "Category",
       tags: "Tags",
@@ -953,10 +955,11 @@ const messageMaps = {
       preferredLanguage: "Tercih edilen dil",
       english: "İngilizce",
       turkish: "Türkçe",
+      spanish: "İspanyolca",
       subscribe: "Abone ol",
       joining: "Kaydediliyor",
       invalid: "Geçerli bir e-posta adresi girin.",
-      invalidLanguage: "İngilizce veya Türkçe seçin.",
+      invalidLanguage: "İngilizce, Türkçe veya İspanyolca seçin.",
       notConfigured: "E-posta aboneliği henüz yapılandırılmadı.",
       duplicate: "Zaten e-posta listemizdesiniz.",
       failed: "Kaydınızı alamadık. Lütfen tekrar deneyin.",
@@ -1073,6 +1076,7 @@ const messageMaps = {
       content: "Markdown içeriği",
       englishVersion: "İngilizce sürüm",
       turkishVersion: "Türkçe sürüm",
+      spanishVersion: "İspanyolca sürüm",
       translationOptional: "İsteğe bağlıdır. Türkçe sürümü ayrı olarak girin. Boş Türkçe alanlar boş kalır; sürümün tamamı boşsa okurlar İngilizceyi görür.",
       category: "Kategori",
       tags: "Etiketler",
@@ -1509,7 +1513,9 @@ const messageMaps = {
   },
 } as const;
 
-export const messages: Record<Locale, any> = {
+type TranslationShape<T> = T extends string ? string : { [K in keyof T]: TranslationShape<T[K]> };
+
+export const messages: Record<Locale, TranslationShape<typeof messageMaps.en>> = {
   ...messageMaps,
   es: {
     ...messageMaps.en,

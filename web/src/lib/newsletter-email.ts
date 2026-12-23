@@ -32,7 +32,7 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#039;");
 }
 
-const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
+const copy = {
   en: {
     title: "Macro Metals daily note",
     editorial: "Editorial note",
@@ -64,8 +64,6 @@ const copy: Partial<Record<Locale, any>> & { en: any; tr: any } = {
     reason: "Macro Metals'e abone olduğunuz için bu e-postayı alıyorsunuz.",
   },
 } as const;
-
-Object.assign(copy, { es: copy.en });
 
 function localizedPath(path: string, locale: Locale) {
   return locale === "en" ? path : (path === "/" ? `/${locale}` : `/${locale}${path}`);
