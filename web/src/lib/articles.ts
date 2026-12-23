@@ -86,7 +86,12 @@ async function getMarkdownArticles(locale: Locale): Promise<Article[]> {
         const directory = join(articlesDirectory, entry.name);
         const source = await readFile(join(directory, "index.md"), "utf8");
         const article = parseMarkdownArticle(source);
-        if (locale === "en") return article;
+        const files = await readdir(directory);
+        const availableLanguages: Locale[] = ["en"];
+        if (files.includes("index.tr.md")) availableLanguages.push("tr");
+        if (files.includes("index.es.md")) availableLanguages.push("es");
+        article.availableLanguages = availableLanguages;
+        if (locale === "en" || !availableLanguages.includes(locale)) return article;
 
         let translatedSource: string;
         try {
@@ -103,7 +108,8 @@ async function getMarkdownArticles(locale: Locale): Promise<Article[]> {
           summary: translated.summary,
           body: translated.body,
           author: { ...article.author, bio: translated.author.bio },
-          availableLanguages: ["en", locale].filter((value, index, all) => all.indexOf(value) === index) as Locale[],
+          updatedAt: translated.updatedAt,
+          availableLanguages,
           language: locale,
         };
       }),
@@ -120,7 +126,7 @@ async function loadArticles(locale: Locale): Promise<Article[]> {
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }
 
-const getCachedArticles = unstable_cache(loadArticles, ["public-articles"], {
+const getCachedArticles = unstable_cache(loadArticles, ["public-articles-v2"], {
   revalidate: 300,
   tags: ["articles"],
 });
@@ -213,7 +219,7 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
     const downvotes = Number(vote?.downvotes ?? 0);
     const byLanguage = translations.get(row.id);
     const translation = byLanguage?.get(locale) ?? byLanguage?.get("en");
-    const availableLanguages = [...(byLanguage?.keys() ?? [])].sort();
+    const availableLanguages = [...new Set([row.language, ...(byLanguage?.keys() ?? [])])].sort();
     const displayedLanguage = translation?.language ?? row.language;
     return [{
       id: row.id,
@@ -240,7 +246,7 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
       category: row.category_id ? categories.get(row.category_id) : undefined,
       tags: [...new Set([...(row.category_id && categories.get(row.category_id) ? [categories.get(row.category_id)!] : []), ...(tagsByArticle.get(row.id) ?? [])])],
       language: displayedLanguage,
-      availableLanguages: availableLanguages.length ? availableLanguages : [row.language],
+      availableLanguages,
       upvotes,
       downvotes,
       score: upvotes - downvotes,

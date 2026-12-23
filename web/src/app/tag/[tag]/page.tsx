@@ -32,6 +32,28 @@ type IndicatorLoad = {
   context: ReturnType<typeof loadCommodityContext>;
 };
 type Articles = Awaited<ReturnType<typeof getArticles>>;
+const commodityDescriptions: Record<string, Record<Locale, string>> = {
+  gold: {
+    en: "Explore gold prices, real yields, the U.S. dollar, central-bank demand, and independent macro analysis.",
+    tr: "Altın fiyatlarını, reel faizleri, ABD dolarını, merkez bankası talebini ve bağımsız makro analizleri inceleyin.",
+    es: "Explore los precios del oro, los tipos reales, el dólar, la demanda de los bancos centrales y el análisis macro.",
+  },
+  silver: {
+    en: "Explore silver prices, industrial demand, real yields, and the monetary and economic forces affecting the market.",
+    tr: "Gümüş fiyatlarını, sanayi talebini, reel faizleri ve piyasayı etkileyen parasal ve ekonomik güçleri inceleyin.",
+    es: "Explore los precios de la plata, la demanda industrial, los tipos reales y los factores monetarios y económicos.",
+  },
+  copper: {
+    en: "Explore copper prices, China's manufacturing PMI, exchange inventories, mine supply, and macro analysis.",
+    tr: "Bakır fiyatlarını, Çin imalat PMI verisini, borsa stoklarını, maden arzını ve makro analizleri inceleyin.",
+    es: "Explore los precios del cobre, el PMI manufacturero chino, los inventarios, la oferta minera y el análisis macro.",
+  },
+  oil: {
+    en: "Explore oil prices, supply, demand, inventories, and the macroeconomic forces affecting energy markets.",
+    tr: "Petrol fiyatlarını, arzı, talebi, stokları ve enerji piyasalarını etkileyen makroekonomik güçleri inceleyin.",
+    es: "Explore los precios del petróleo, la oferta, la demanda, los inventarios y los factores macroeconómicos.",
+  },
+};
 
 async function CommodityMarketHeader({ data, name, title, locale }: {
   data: ReturnType<typeof getCommodityHeaderData>; name: string; title: string; locale: Locale;
@@ -127,9 +149,12 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const locale = await getLocale();
   const config = getCommodityConfiguration(decodeURIComponent(tag).toLowerCase());
   const label = config?.name[locale] ?? getTagLabel(`${title[0]?.toUpperCase()}${title.slice(1)}`, locale);
-  const description = locale === "tr"
-    ? `${label} fiyat hareketleri, makroekonomik göstergeler, kaynak verileri ve ilgili analizleri.`
-    : `${label} prices, macro indicators, source data, and related market analysis.`;
+  const genericDescription = locale === "tr"
+    ? `${label} fiyat hareketlerini, makro göstergeleri, kaynak verilerini ve ilgili analizleri inceleyin.`
+    : locale === "es"
+      ? `Explore los precios de ${label.toLocaleLowerCase("es-ES")}, los indicadores macroeconómicos, las fuentes y los análisis relacionados.`
+      : `Explore ${label.toLowerCase()} prices, macroeconomic indicators, source data, and related market analysis.`;
+  const description = config ? commodityDescriptions[config.commodity]?.[locale] ?? genericDescription : genericDescription;
   const path = config ? `/${config.commodity}` : `/tag/${encodeURIComponent(decodeURIComponent(tag).toLowerCase())}`;
   if (!config) {
     const articles = await getArticles(locale);
@@ -142,7 +167,7 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return {
     title: {
       absolute: compactMetadataText(
-        `${label} ${locale === "tr" ? "analizleri" : "analysis"} | Macro Metals Monitor`,
+        `${label} ${config ? locale === "tr" ? "fiyatları ve makro göstergeler" : locale === "es" ? "precios y análisis macro" : "prices and macro indicators" : locale === "tr" ? "analizleri" : locale === "es" ? "análisis" : "analysis"} | Macro Metals Monitor`,
         60,
       ),
     },

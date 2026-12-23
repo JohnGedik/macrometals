@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { getArticles } from "@/lib/articles";
 import { getDiscussions } from "@/lib/discussions";
-import { absoluteUrl, alternateLanguages } from "@/lib/seo";
+import { absoluteUrl, alternateLanguages, escapeXmlText, localePath } from "@/lib/seo";
 import { commoditySlugs, topicPath } from "@/lib/topic-path";
+import type { Locale } from "@/lib/i18n";
 
 const staticPages = [
   { path: "/", priority: 1, changeFrequency: "daily" as const },
@@ -19,14 +20,17 @@ const staticPages = [
   { path: "/miners/copper", priority: 0.8, changeFrequency: "weekly" as const },
   { path: "/geopolitics", priority: 0.9, changeFrequency: "daily" as const },
 ];
+const siteLocales = ["en", "tr", "es"] as const;
 
-function languages(path: string) {
-  const values = alternateLanguages(path);
-  return {
-    en: absoluteUrl(values.en),
-    tr: absoluteUrl(values.tr),
-    "x-default": absoluteUrl(values["x-default"]),
-  };
+// Next's sitemap serializer interpolates URLs without XML escaping.
+function sitemapUrl(path: string) {
+  return escapeXmlText(absoluteUrl(path));
+}
+
+function languages(path: string, locales?: readonly Locale[]) {
+  return Object.fromEntries(
+    Object.entries(alternateLanguages(path, locales)).map(([locale, url]) => [locale, sitemapUrl(url)]),
+  );
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -76,43 +80,43 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   return [
-    ...staticPages.map(({ path, ...entry }) => ({
-      url: absoluteUrl(path),
+    ...staticPages.flatMap(({ path, ...entry }) => siteLocales.map((locale) => ({
+      url: sitemapUrl(localePath(path, locale)),
       alternates: { languages: languages(path) },
       ...entry,
-    })),
-    ...articles.map((article) => {
+    }))),
+    ...articles.flatMap((article) => {
       const path = `/articles/${article.slug}`;
-      return {
-        url: absoluteUrl(path),
-        lastModified: new Date(article.updatedAt),
+      const locales = article.availableLanguages?.length ? article.availableLanguages : [article.language ?? "en"];
+      return locales.map((locale) => ({
+        url: sitemapUrl(localePath(path, locale)),
+        lastModified: locale === article.language ? new Date(article.updatedAt) : undefined,
         changeFrequency: "monthly" as const,
         priority: 0.8,
-        images: article.coverImage ? [article.coverImage] : undefined,
-        alternates: { languages: languages(path) },
-      };
+        images: article.coverImage ? [escapeXmlText(article.coverImage)] : undefined,
+        alternates: { languages: languages(path, locales) },
+      }));
     }),
-    ...[...authors.values()].map((author) => ({
-      url: absoluteUrl(author.path),
+    ...[...authors.values()].flatMap((author) => siteLocales.map((locale) => ({
+      url: sitemapUrl(localePath(author.path, locale)),
       lastModified: new Date(author.date),
       changeFrequency: "monthly" as const,
       priority: 0.5,
       alternates: { languages: languages(author.path) },
-    })),
-    ...[...topicPaths.keys()].map((path) => ({
-      url: absoluteUrl(path),
+    }))),
+    ...[...topicPaths.keys()].flatMap((path) => siteLocales.map((locale) => ({
+      url: sitemapUrl(localePath(path, locale)),
       changeFrequency: "weekly" as const,
       priority: 0.6,
       alternates: { languages: languages(path) },
-    })),
+    }))),
     ...(discussions ?? []).map((discussion) => {
       const path = `/discussions/${discussion.id}`;
       return {
-        url: absoluteUrl(path),
+        url: sitemapUrl(path),
         lastModified: new Date(discussion.created_at),
         changeFrequency: "weekly" as const,
         priority: 0.4,
-        alternates: { languages: languages(path) },
       };
     }),
   ];

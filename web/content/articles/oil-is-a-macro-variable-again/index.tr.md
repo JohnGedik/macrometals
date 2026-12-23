@@ -5,6 +5,7 @@ title: Petrol yeniden bir makro değişken
 summary: Enerji fiyatları jeopolitiği, hane bütçelerini ve enflasyon görünümünü aynı piyasada buluşturuyor.
 coverImage: "https://images.unsplash.com/photo-1516937941344-00b4e0337589?auto=format&fit=crop&w=1800&q=85"
 publishedAt: 2026-10-08T09:00:00.000Z
+updatedAt: 2026-12-22T12:00:00.000Z
 tags:
   - Oil
   - Geopolitics
@@ -323,6 +324,10 @@ Bu soruların cevapları çoğu zaman petrol fiyatının kendisinden daha değer
 
 Ve çoğu zaman ekonomide yaklaşan değişimleri, resmi verilerden çok daha önce fark eden piyasalardan biridir.
 
+## Kaynaklar ve sınırlar
+
+ABD EIA, [petrol fiyatlarını ve belirleyicilerini](https://www.eia.gov/energyexplained/oil-and-petroleum-products/prices-and-outlook.php) açıklar ve [haftalık petrol verileri](https://www.eia.gov/petroleum/supply/weekly/) yayımlar. Petrol fiyatları talep kadar arzı da yansıttığından tek başına fiyat hareketi, ekonomik büyümenin veya enflasyonun yönünü belirlemez.
+
 ## Daha geniş sinyali birlikte izleyin
 
-[Aylara göre petrol mevsimselliği rehberini](/articles/oil-seasonality-by-month), [petrol makro dashboardunu](/tag/oil) ve [bakırın büyüme sinyalini](/articles/copper-growth-electrification) birlikte inceleyin.
+[Petrol mevsimselliği rehberini](/articles/oil-seasonality-by-month), [petrol panosunu](/oil), [petrol stokları ve fiyatları rehberini](/articles/oil-inventories-and-prices) ve [bakırın büyüme sinyalini](/articles/copper-growth-electrification) birlikte inceleyin.

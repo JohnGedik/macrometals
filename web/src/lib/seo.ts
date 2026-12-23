@@ -18,24 +18,28 @@ export function serializeJsonLd(value: unknown): string {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
 
+export function escapeXmlText(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+
 export function localePath(path: string, locale: Locale): string {
   const normalized = path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`;
   return locale === "en" ? normalized : normalized === "/" ? `/${locale}` : `/${locale}${normalized}`;
 }
 
-export function alternateLanguages(path: string) {
+export function alternateLanguages(path: string, locales: readonly Locale[] = ["en", "tr", "es"]) {
+  const defaultLocale = locales.includes("en") ? "en" : locales[0] ?? "en";
   return {
-    en: path,
-    tr: localePath(path, "tr"),
-    es: localePath(path, "es"),
-    "x-default": path,
+    ...Object.fromEntries(locales.map((locale) => [locale, localePath(path, locale)])),
+    "x-default": localePath(path, defaultLocale),
   } satisfies NonNullable<Metadata["alternates"]>["languages"];
 }
 
-export function localizedAlternates(path: string, locale: Locale): Metadata["alternates"] {
+export function localizedAlternates(path: string, locale: Locale, locales?: readonly Locale[]): Metadata["alternates"] {
   return {
     canonical: localePath(path, locale),
-    languages: alternateLanguages(path),
+    languages: alternateLanguages(path, locales),
   };
 }
 

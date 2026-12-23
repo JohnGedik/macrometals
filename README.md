@@ -85,7 +85,9 @@ Each article is a Markdown document at `web/content/articles/<slug>/index.md`. Y
 
 When replacing article copy, edit below the closing `---` and keep the frontmatter. A missing `slug`, `title`, or `author` can break the homepage, article pages, and sitemap because they all read the shared article collection. After an edit, check the homepage and article in a running local site; a successful build alone does not exercise those routes.
 
-To provide a Turkish translation, add `index.tr.md` in the same article directory with matching `id`, `slug`, `tags`, and author identity. Translate the title, summary, author bio, and body. If `index.tr.md` is absent, that article displays in English while the rest of the interface remains Turkish.
+To provide a Turkish or Spanish translation, add `index.tr.md` or `index.es.md` in the same article directory with matching `id`, `slug`, `tags`, and author identity. Translate the title, summary, author bio, and body. If a translation is absent, the article displays in English while the interface remains in the selected language; its canonical URL and language metadata identify the English content. Only available translations are advertised in article language alternates.
+
+For a substantive revision, add or update the ISO timestamp `updatedAt` in the frontmatter of each revised language version. The article displays that date and uses it in structured data; leave it unchanged for a trivial edit.
 
 Members can publish Markdown articles from `/write`. Drafts are private to their author; publishing makes the article available in the Community feed and existing article routes. Voting is one vote per account per article; selecting the active direction removes the vote, and selecting the opposite direction changes it. Commenting continues to use the existing flat comment system.
 
@@ -94,6 +96,8 @@ If an older account has no profile row, saving a profile or article creates one 
 Members can save articles privately, submit short discussions by topic, vote on discussions, and reply up to three levels deep. Topic feeds show up to 100 discussions sorted by the selected order, alongside the latest available articles. A saved article that has been removed or unpublished is shown as unavailable and can be removed from the library.
 
 Reports are private and require manual review by a trusted administrator in the Supabase dashboard's `community_reports` table. Regular API roles cannot read reports; review the target type and ID, investigate the referenced content, and handle it manually. There is no moderator dashboard or automatic content removal.
+
+After deploying sitemap changes, check that `/sitemap.xml` is valid XML, then submit it in the site's verified Google Search Console property. Once data is available, review indexed pages, search queries, impressions, clicks, and click-through rates by page and language before deciding which content to improve next.
 
 ## Macro indicator methodology
 

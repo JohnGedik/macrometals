@@ -5,6 +5,7 @@ title: Copper Growth & Electrification
 summary: Explore copper's monthly seasonality and how manufacturing, inventories, and electrification can outweigh calendar patterns.
 coverImage: "https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=1800&q=85&sat=-70"
 publishedAt: 2026-10-19T09:00:00.000Z
+updatedAt: 2026-12-22T12:00:00.000Z
 tags:
   - Copper
   - Industry
@@ -111,11 +112,15 @@ Seasonality can help with timing at the margins, but it rarely drives the long-t
 
 Over time, copper prices are primarily influenced by economic growth, industrial demand, and the global transition toward a more electrified economy.
 
+## Sources and limitations
+
+The [International Copper Study Group's Copper Factbook](https://icsg.org/copper-factbook/) provides context on copper production and uses. [China's NBS releases](https://www.stats.gov.cn/english/PressRelease/) publish manufacturing survey data. Neither establishes that a particular copper price movement was caused by growth or predicts future returns.
+
 ## Keep the Bigger Picture in View
 
 Seasonal patterns can provide valuable context, but they should never be viewed in isolation.
 
-For a more complete view of the copper market, combine seasonality analysis with the [Copper Macro Dashboard](https://www.macrometals.io/copper), our analysis of [China's Growth and Electrification Trends](https://www.macrometals.io/articles/copper-growth-electrification), and our discussion of [Oil's Role as a Global Growth Signal](https://www.macrometals.io/articles/oil-is-a-macro-variable-again).
+For a more complete view, use the [copper seasonality guide](/articles/copper-seasonality-by-month), the [copper dashboard](/copper), the [China PMI and copper guide](/articles/china-pmi-and-copper), and [oil's role as a macro variable](/articles/oil-is-a-macro-variable-again).
 
 When seasonality, economic growth indicators, manufacturing activity, and supply trends begin pointing in the same direction, the signal becomes far more powerful than any seasonal pattern alone.
 

@@ -5,6 +5,7 @@ title: Oil is a macro variable again
 summary: Energy prices connect geopolitics, household budgets, and the inflation outlook in one market.
 coverImage: "https://images.unsplash.com/photo-1516937941344-00b4e0337589?auto=format&fit=crop&w=1800&q=85"
 publishedAt: 2026-10-08T09:00:00.000Z
+updatedAt: 2026-12-22T12:00:00.000Z
 tags:
   - Oil
   - Geopolitics
@@ -321,6 +322,10 @@ It is one of the clearest mirrors of the global economy.
 
 And often, it is among the first markets to detect major economic shifts long before they appear in official statistics.
 
+## Sources and limitations
+
+The U.S. EIA explains [oil prices and their drivers](https://www.eia.gov/energyexplained/oil-and-petroleum-products/prices-and-outlook.php) and publishes [weekly petroleum data](https://www.eia.gov/petroleum/supply/weekly/). Oil prices reflect supply as well as demand, so a price move alone does not establish the direction of economic growth or inflation.
+
 ## Keep the larger signal in view
 
-Read the focused [Oil Seasonality by Month guide](/articles/oil-seasonality-by-month) with the [Oil macro dashboard](/tag/oil), [gold's response to macro stress](/articles/gold-and-the-price-of-patience), and [copper's growth signal](/articles/copper-growth-electrification).
+Read the [oil seasonality guide](/articles/oil-seasonality-by-month), the [oil dashboard](/oil), the [oil inventories and prices guide](/articles/oil-inventories-and-prices), and [copper's growth signal](/articles/copper-growth-electrification).

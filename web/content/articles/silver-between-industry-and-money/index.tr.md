@@ -5,6 +5,7 @@ title: "Gümüş: sanayi ile para arasında"
 summary: Gümüşün ikili rolü, fiyat hareketlerini yararlı ama gürültülü bir makro göstergeye dönüştürüyor.
 coverImage: "https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=1800&q=85&sat=-70"
 publishedAt: 2026-10-19T09:00:00.000Z
+updatedAt: 2026-12-22T12:00:00.000Z
 tags:
   - Silver
   - Debt
@@ -272,6 +273,10 @@ Bu nedenle gümüş zaman zaman öngörülmesi zor bir varlık gibi görünür.
 
 Gerçekte ise piyasa sadece gümüşün hangi kimliğine daha fazla değer biçtiğine karar vermektedir.
 
+## Kaynaklar ve sınırlar
+
+[Silver Institute arz ve talep araştırması](https://silverinstitute.org/silver-supply-demand/), sanayi kullanımı, arz ve yatırım talebi hakkında bağlam sunar. Bu yazıdaki ekonomik yorumlar bir çerçevedir; tek bir fiyat hareketinin nedenini kanıtlamaz ve tahmin değildir.
+
 ## İki yönlü görünümü birlikte değerlendirin
 
-[Aylara göre gümüş mevsimselliği rehberini](/articles/silver-seasonality-by-month), [gümüş makro dashboardunu](/tag/silver) ve [bakırın büyüme sinyalini](/articles/copper-growth-electrification) birlikte değerlendirin.
+[Gümüş mevsimselliği rehberini](/articles/silver-seasonality-by-month), [gümüş panosunu](/silver), [altın-gümüş oranı rehberini](/articles/gold-silver-ratio-explained) ve [bakırın büyüme sinyalini](/articles/copper-growth-electrification) birlikte değerlendirin.

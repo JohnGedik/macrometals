@@ -91,7 +91,7 @@ const messageMaps = {
     home: {
       strapline: "Macro, read through the metals",
       introEyebrow: "Independent market intelligence",
-      introTitle: "Read what commodities are signalling beneath the headlines.",
+      introTitle: "Read the macro signals behind gold, silver, copper, and oil.",
       introSummary: "Gold, silver, copper, and oil interpreted through current prices, transparent macro indicators, and evidence-led analysis.",
       viewSignals: "View today's signals",
       compareMarkets: "Compare markets",
@@ -846,7 +846,7 @@ const messageMaps = {
     home: {
       strapline: "Metallerin anlattığı makroekonomi",
       introEyebrow: "Bağımsız piyasa istihbaratı",
-      introTitle: "Başlıkların ardında emtiaların verdiği sinyalleri okuyun.",
+      introTitle: "Altın, gümüş, bakır ve petrolün makro sinyallerini okuyun.",
       introSummary: "Altın, gümüş, bakır ve petrolü güncel fiyatlar, şeffaf makro göstergeler ve kanıta dayalı analizlerle yorumlayın.",
       viewSignals: "Bugünün sinyallerini gör",
       compareMarkets: "Piyasaları karşılaştır",
@@ -1543,7 +1543,7 @@ export const messages: Record<Locale, TranslationShape<typeof messageMaps.en>> =
       ...messageMaps.en.home,
       strapline: "La macro, a través de los metales",
       introEyebrow: "Inteligencia de mercado independiente",
-      introTitle: "Descubra las señales de las materias primas bajo los titulares.",
+      introTitle: "Descubra las señales macro del oro, la plata, el cobre y el petróleo.",
       introSummary: "Oro, plata, cobre y petróleo interpretados a través de precios actuales, indicadores macro transparentes y análisis basado en datos.",
       viewSignals: "Ver las señales de hoy",
       compareMarkets: "Comparar mercados",

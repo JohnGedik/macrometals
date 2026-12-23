@@ -5,6 +5,7 @@ title: Silver, between industry and money
 summary: The dual identity of silver makes its price action a useful, if noisy, macro cross-check.
 coverImage: "https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=1800&q=85&sat=-70"
 publishedAt: 2026-10-19T09:00:00.000Z
+updatedAt: 2026-12-22T12:00:00.000Z
 tags:
   - Silver
   - Debt
@@ -244,6 +245,10 @@ In reality, the market is constantly deciding which part of silver's identity ma
 
 The investors who understand that relationship are often better positioned to interpret major moves before they become obvious.
 
+## Sources and limitations
+
+The [Silver Institute's supply and demand research](https://silverinstitute.org/silver-supply-demand/) offers context on industrial uses, supply and investment demand. The economic interpretations in this article are a framework, not proof of what caused an individual price movement or a forecast.
+
 ## Keep the two-sided picture in view
 
-Read the focused [Silver Seasonality by Month guide](/articles/silver-seasonality-by-month) with the [Silver macro dashboard](/tag/silver), the [gold-silver ratio analysis](/articles/silver-between-industry-and-money), and [copper's growth signal](/articles/copper-growth-electrification).
+Read the [silver seasonality guide](/articles/silver-seasonality-by-month), the [silver dashboard](/silver), the [gold–silver ratio guide](/articles/gold-silver-ratio-explained), and [copper's growth signal](/articles/copper-growth-electrification).

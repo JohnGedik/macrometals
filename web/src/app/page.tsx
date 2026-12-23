@@ -25,10 +25,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: locale === "tr"
       ? "Macro Metals Monitor | Piyasaların sinyallerini okuyun"
-      : "Macro Metals Monitor | Read the signal",
+      : locale === "es"
+        ? "Macro Metals Monitor | Lea las señales del mercado"
+        : "Macro Metals Monitor | Read the signal",
     description: locale === "tr"
       ? "Altın, gümüş, bakır ve petrolü gerçek göstergeler ve kaynaklarla birlikte değerlendiren bağımsız makro analiz."
-      : "Independent macro analysis of gold, silver, copper, and oil through market indicators and verified sources.",
+      : locale === "es"
+        ? "Análisis macro independiente del oro, la plata, el cobre y el petróleo con indicadores de mercado y fuentes."
+        : "Independent macro analysis of gold, silver, copper, and oil through market indicators and verified sources.",
     alternates: localizedAlternates("/", locale),
   };
 }

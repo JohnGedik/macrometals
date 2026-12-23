@@ -5,6 +5,7 @@ title: Bakır, büyüme ve elektrifikasyon
 summary: Doktor Bakır, küresel büyüme ve elektrifikasyon hakkında ne söylüyor?
 coverImage: "https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=1800&q=85&sat=-70"
 publishedAt: 2026-10-19T09:00:00.000Z
+updatedAt: 2026-12-22T12:00:00.000Z
 tags:
   - Copper
   - Industry
@@ -262,6 +263,10 @@ Eğer altın para sistemine duyulan güvenin göstergesiyse, bakır ekonomik bü
 
 Bu nedenle altın ve bakır birlikte incelendiğinde küresel ekonomi hakkında çok daha kapsamlı bir resim ortaya çıkar.
 
+## Kaynaklar ve sınırlar
+
+[Uluslararası Bakır Çalışma Grubu'nun Copper Factbook yayını](https://icsg.org/copper-factbook/) bakır üretimi ve kullanımı hakkında bağlam sunar. [Çin NBS yayınları](https://www.stats.gov.cn/english/PressRelease/) imalat anketi verilerini içerir. Bu kaynaklar, belirli bir bakır fiyat hareketinin büyümeden kaynaklandığını kanıtlamaz veya gelecekteki getiriyi öngörmez.
+
 ## Büyüme ve arzı birlikte izleyin
 
-[Aylara göre bakır mevsimselliği rehberini](/articles/copper-seasonality-by-month), [bakır makro dashboardunu](/tag/copper) ve [petrolün büyüme sinyalini](/articles/oil-is-a-macro-variable-again) birlikte okuyun.
+[Bakır mevsimselliği rehberini](/articles/copper-seasonality-by-month), [bakır panosunu](/copper), [Çin PMI ve bakır rehberini](/articles/china-pmi-and-copper) ve [makro değişken olarak petrolü](/articles/oil-is-a-macro-variable-again) birlikte okuyun.

@@ -27,11 +27,14 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const locale = await getLocale();
   const article = await getArticleBySlug(slug, locale);
   if (!article) return { title: messages[locale].generic.articleNotFound };
-  const url = localePath(`/articles/${article.slug}`, locale);
+  const contentLocale = article.language ?? locale;
+  const url = localePath(`/articles/${article.slug}`, contentLocale);
 
-  const fallbackDescription = locale === "tr"
+  const fallbackDescription = contentLocale === "tr"
     ? "Bağlantıları, piyasa verilerini ve bağımsız makro araştırmayı birlikte inceleyin."
-    : "Explore the relationships, market data, and independent macro research behind this analysis.";
+    : contentLocale === "es"
+      ? "Explore las relaciones, los datos de mercado y el análisis macroeconómico independiente."
+      : "Explore the relationships, market data, and independent macro research behind this analysis.";
   const summary = article.summary.trim();
   const description = article.summary.trim().length < 70
     ? `${summary ? `${summary.replace(/[.!?]?$/, ".")} ` : ""}${fallbackDescription}`
@@ -39,12 +42,15 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return {
     title: { absolute: compactMetadataText(`${article.title} | Macro Metals Monitor`, 60) },
     description: compactMetadataText(description, 155),
-    alternates: localizedAlternates(`/articles/${article.slug}`, locale),
+    alternates: localizedAlternates(`/articles/${article.slug}`, contentLocale, article.availableLanguages),
     openGraph: {
       type: "article",
       title: article.title,
       description: article.summary,
       url,
+      locale: contentLocale === "tr" ? "tr_TR" : contentLocale === "es" ? "es_ES" : "en_US",
+      alternateLocale: (article.availableLanguages ?? []).filter((language) => language !== contentLocale)
+        .map((language) => language === "tr" ? "tr_TR" : language === "es" ? "es_ES" : "en_US"),
       publishedTime: article.publishedAt,
       images: article.coverImage ? [{ url: article.coverImage, width: 1800, height: 1200, alt: article.title }] : undefined,
     },
@@ -72,8 +78,8 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
     image: article.coverImage ? [article.coverImage] : undefined,
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,
-    mainEntityOfPage: absoluteUrl(localePath(`/articles/${article.slug}`, locale)),
-    inLanguage: locale,
+    mainEntityOfPage: absoluteUrl(localePath(`/articles/${article.slug}`, article.language ?? locale)),
+    inLanguage: article.language ?? locale,
     author: {
       "@type": "Person",
       name: article.author.displayName,
@@ -148,9 +154,9 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
         {article.coverImage && <Image className="article-hero-image" src={article.coverImage} alt={article.title} fill unoptimized sizes="100vw" priority />}
         <div className="article-hero-content content-width">
           <div className="tag-row">{article.tags.map((tag) => <Link key={tag} href={topicPath(tag)}>{getTagLabel(tag, locale)}</Link>)}</div>
-          <h1>{article.title}</h1>
-          <p className="article-deck">{article.summary}</p>
-          <div className="article-author-line"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} /><div><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link><span>{new Date(article.publishedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })} · {Math.max(1, Math.ceil(article.body.trim().split(/\s+/).length / 225))} {t.readingTime}</span></div></div>
+          <h1 lang={article.language}>{article.title}</h1>
+          <p className="article-deck" lang={article.language}>{article.summary}</p>
+          <div className="article-author-line"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} /><div><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link><span>{new Date(article.publishedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}{Date.parse(article.updatedAt) > Date.parse(article.publishedAt) && <> · {locale === "tr" ? "Güncellendi" : locale === "es" ? "Actualizado" : "Updated"} {new Date(article.updatedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</>} · {Math.max(1, Math.ceil(article.body.trim().split(/\s+/).length / 225))} {t.readingTime}</span></div></div>
         </div>
       </header>
       <div className="article-body-layout content-width">
@@ -167,7 +173,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
             <ReportControl type="article" id={article.id} path={`/articles/${article.slug}`} signedIn={!!currentUserId} locale={locale} />
           </div>
           <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={currentVote} signedIn={currentUserId !== null} locale={locale} />
-          <div className="article-prose"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
+          <div className="article-prose" lang={article.language}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
           {commodity && <aside className="article-dashboard-link">
             <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>
             <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : `Explore the ${commodityLabel} dashboard`}</h2>

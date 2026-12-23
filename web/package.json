@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:articles": "node --experimental-strip-types --test src/lib/editorial-content.test.mjs",
+    "test:articles": "node --experimental-strip-types --test src/lib/editorial-content.test.mjs src/lib/article-locales.test.mjs",
     "test:newsletter": "node --experimental-strip-types --test src/lib/newsletter-email.test.mjs",
     "test:locale": "node --experimental-strip-types --test src/lib/locale-preference.test.mjs",
     "test:performance": "node --experimental-strip-types --test src/lib/model-performance-health.test.mjs src/lib/model-performance-retry.test.mjs src/lib/model-performance-capture.test.mjs src/lib/model-performance-registry.test.mjs src/lib/model-performance-route.test.mjs",

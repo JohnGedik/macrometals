@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl, compactMetadataText, localePath, localizedAlternates } from "@/lib/seo";
+import { absoluteUrl, compactMetadataText, localePath } from "@/lib/seo";
 
 type Reply = { id: string; parent_id: string | null; author_id: string; content: string; created_at: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return {
     title: { absolute: compactMetadataText(`${data.title} | Macro Metals Monitor`, 60) },
     description: compactMetadataText(data.content, 155),
-    alternates: localizedAlternates(`/discussions/${id}`, locale),
+    alternates: { canonical: localePath(`/discussions/${id}`, locale) },
   };
 }
 
