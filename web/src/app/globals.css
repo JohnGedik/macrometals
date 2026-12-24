@@ -2963,6 +2963,62 @@ textarea:focus-visible {
   line-height: 0.99;
 }
 
+.article-speech {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 18px 0;
+  color: #fffdf5;
+}
+
+.article-speech button,
+.article-speech select {
+  min-height: 40px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 2px;
+  background: var(--forest);
+  color: #fffdf5;
+  font: inherit;
+}
+
+.article-speech button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.article-speech button:hover {
+  border-color: var(--yellow);
+}
+
+.article-speech label {
+  display: grid;
+  gap: 3px;
+  font-size: 10px;
+}
+
+.article-speech select {
+  max-width: min(250px, 80vw);
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.article-speech select:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 3px;
+}
+
+.article-speech-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
 .article-deck {
   max-width: 660px;
   margin: 0;

@@ -9,6 +9,7 @@ import { CommentSection } from "@/components/comment-section";
 import { ShareActions } from "@/components/share-actions";
 import { VoteWidget } from "@/components/vote-widget";
 import { ArticleViewTracker } from "@/components/article-view-tracker";
+import { ArticleSpeech } from "@/components/article-speech";
 import { ArticleCard } from "@/components/article-card";
 import { JsonLd } from "@/components/json-ld";
 import { CommunityNotice, ReportControl, SaveArticleControl } from "@/components/community-controls";
@@ -155,6 +156,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
         <div className="article-hero-content content-width">
           <div className="tag-row">{article.tags.map((tag) => <Link key={tag} href={topicPath(tag)}>{getTagLabel(tag, locale)}</Link>)}</div>
           <h1 lang={article.language}>{article.title}</h1>
+          <ArticleSpeech key={`${article.id}-${article.language ?? locale}-${locale}`} bodyId="article-body" language={article.language ?? locale} locale={locale} />
           <p className="article-deck" lang={article.language}>{article.summary}</p>
           <div className="article-author-line"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} /><div><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link><span>{new Date(article.publishedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}{Date.parse(article.updatedAt) > Date.parse(article.publishedAt) && <> · {locale === "tr" ? "Güncellendi" : locale === "es" ? "Actualizado" : "Updated"} {new Date(article.updatedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</>} · {Math.max(1, Math.ceil(article.body.trim().split(/\s+/).length / 225))} {t.readingTime}</span></div></div>
         </div>
@@ -173,7 +175,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
             <ReportControl type="article" id={article.id} path={`/articles/${article.slug}`} signedIn={!!currentUserId} locale={locale} />
           </div>
           <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={currentVote} signedIn={currentUserId !== null} locale={locale} />
-          <div className="article-prose" lang={article.language}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
+          <div id="article-body" className="article-prose" lang={article.language}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
           {commodity && <aside className="article-dashboard-link">
             <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>
             <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : `Explore the ${commodityLabel} dashboard`}</h2>
