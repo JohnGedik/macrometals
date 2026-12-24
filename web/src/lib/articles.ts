@@ -132,7 +132,7 @@ async function loadArticles(locale: Locale): Promise<Article[]> {
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }
 
-const getCachedArticles = unstable_cache(loadArticles, ["public-articles-v3"], {
+const getCachedArticles = unstable_cache(loadArticles, ["public-articles-v4"], {
   revalidate: 300,
   tags: ["articles"],
 });

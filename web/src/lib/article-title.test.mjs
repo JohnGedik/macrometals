@@ -39,3 +39,22 @@ test("title text preserves image descriptions, escapes and paragraph boundaries"
   assert.match(html, /A \*literal\* chart/);
   assert.doesNotMatch(html, /<img|<p/);
 });
+
+test("bullet lists render as heading-safe list items and stay separated in plain text", () => {
+  const markdown = "Market outlook:\n- **Gold** rises\n- Silver follows\n  - Copper too";
+  assert.equal(articleTitleText(markdown), "Market outlook: Gold rises Silver follows Copper too");
+  const html = renderToStaticMarkup(createElement(ArticleTitle, { markdown }));
+  assert.equal((html.match(/role="listitem"/g) ?? []).length, 3);
+  assert.equal((html.match(/role="list"/g) ?? []).length, 2);
+  assert.match(html, /<strong>Gold<\/strong> rises/);
+  assert.doesNotMatch(html, /<ul|<li/);
+});
+
+test("numbered title lists preserve their starting number and plain-text spacing", () => {
+  const markdown = "3. First\n4. Second";
+  assert.equal(articleTitleText(markdown), "First Second");
+  const html = renderToStaticMarkup(createElement(ArticleTitle, { markdown }));
+  assert.match(html, /article-title-list-ordered/);
+  assert.match(html, /counter-reset:list-item 2/);
+  assert.equal((html.match(/role="listitem"/g) ?? []).length, 2);
+});

@@ -2963,6 +2963,20 @@ textarea:focus-visible {
   line-height: 0.99;
 }
 
+.article-title-list {
+  display: block;
+  padding-inline-start: 1.25em;
+}
+
+.article-title-list-item {
+  display: list-item;
+  list-style-type: disc;
+}
+
+.article-title-list-ordered > .article-title-list-item {
+  list-style-type: decimal;
+}
+
 .article-speech {
   display: flex;
   flex-wrap: wrap;

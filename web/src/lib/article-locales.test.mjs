@@ -89,10 +89,10 @@ test("community articles include the original language alongside translations", 
 
 test("community titles retain Markdown for display and expose plain text for metadata", async () => {
   const original = row.title;
-  row.title = "**Gold** and [rates](https://example.com)";
+  row.title = "**Gold**\n- [rates](https://example.com)\n- Silver";
   try {
     const article = await getArticleBySlug(row.slug, "tr");
-    assert.equal(article.title, "Gold and rates");
+    assert.equal(article.title, "Gold rates Silver");
     assert.equal(article.titleMarkdown, row.title);
   } finally {
     row.title = original;
