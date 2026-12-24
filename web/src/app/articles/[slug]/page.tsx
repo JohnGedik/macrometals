@@ -10,6 +10,7 @@ import { ShareActions } from "@/components/share-actions";
 import { VoteWidget } from "@/components/vote-widget";
 import { ArticleViewTracker } from "@/components/article-view-tracker";
 import { ArticleSpeech } from "@/components/article-speech";
+import { ArticleTitle } from "@/components/article-title";
 import { ArticleCard } from "@/components/article-card";
 import { JsonLd } from "@/components/json-ld";
 import { CommunityNotice, ReportControl, SaveArticleControl } from "@/components/community-controls";
@@ -155,7 +156,7 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
         {article.coverImage && <Image className="article-hero-image" src={article.coverImage} alt={article.title} fill unoptimized sizes="100vw" priority />}
         <div className="article-hero-content content-width">
           <div className="tag-row">{article.tags.map((tag) => <Link key={tag} href={topicPath(tag)}>{getTagLabel(tag, locale)}</Link>)}</div>
-          <h1 lang={article.language}>{article.title}</h1>
+          <h1 lang={article.language}><ArticleTitle markdown={article.titleMarkdown ?? article.title} /></h1>
           <ArticleSpeech key={`${article.id}-${article.language ?? locale}-${locale}`} bodyId="article-body" language={article.language ?? locale} locale={locale} />
           <p className="article-deck" lang={article.language}>{article.summary}</p>
           <div className="article-author-line"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} /><div><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link><span>{new Date(article.publishedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}{Date.parse(article.updatedAt) > Date.parse(article.publishedAt) && <> · {locale === "tr" ? "Güncellendi" : locale === "es" ? "Actualizado" : "Updated"} {new Date(article.updatedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</>} · {Math.max(1, Math.ceil(article.body.trim().split(/\s+/).length / 225))} {t.readingTime}</span></div></div>

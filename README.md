@@ -89,7 +89,7 @@ To provide a Turkish or Spanish translation, add `index.tr.md` or `index.es.md` 
 
 For a substantive revision, add or update the ISO timestamp `updatedAt` in the frontmatter of each revised language version. The article displays that date and uses it in structured data; leave it unchanged for a trivial edit.
 
-Members can publish Markdown articles from `/write`. Drafts are private to their author; publishing makes the article available in the Community feed and existing article routes. Voting is one vote per account per article; selecting the active direction removes the vote, and selecting the opposite direction changes it. Commenting continues to use the existing flat comment system.
+Members can publish Markdown articles from `/write`. Titles support inline Markdown formatting (such as bold and italics); links display as text in titles, and metadata uses the plain-text title. Drafts are private to their author; publishing makes the article available in the Community feed and existing article routes. Voting is one vote per account per article; selecting the active direction removes the vote, and selecting the opposite direction changes it. Commenting continues to use the existing flat comment system.
 
 If an older account has no profile row, saving a profile or article creates one for that signed-in account. Article submission errors leave the editor content in place so the member can retry; if the session expires, sign in in a separate tab before retrying.
 

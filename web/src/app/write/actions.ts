@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ensureProfile } from "@/lib/ensure-profile";
 import { readArticleTranslations } from "@/lib/article-translations";
+import { articleTitleText } from "@/lib/article-title";
 
 const allowedLanguages = new Set(["en", "tr"]);
 const tagSlug = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -33,8 +34,9 @@ export async function saveArticleAction(formData: FormData) {
   const intent = String(formData.get("intent") ?? "draft");
   const published = intent === "publish";
 
-  if (!title || title.length > 140 || !summary || summary.length > 300 || !content || content.length > 100000
+  if (!articleTitleText(title) || title.length > 140 || !summary || summary.length > 300 || !content || content.length > 100000
     || translations.some((translation) => translation.title.length > 140
+      || (translation.title && !articleTitleText(translation.title))
       || translation.summary.length > 300 || translation.content.length > 100000
       || !allowedLanguages.has(translation.language)) || tags.some((tag) => tag.length > 40)) {
     return { error: "invalid" as const };
@@ -54,7 +56,8 @@ export async function saveArticleAction(formData: FormData) {
     publishedAt = existingArticle.published_at;
   }
 
-  let slug = articleSlug(title);
+  const plainTitle = articleTitleText(title);
+  let slug = articleSlug(plainTitle);
   const suffix = user.id.slice(0, 6);
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const { data: collision, error } = await supabase.from("articles").select("id").eq("slug", slug).maybeSingle();
@@ -63,7 +66,7 @@ export async function saveArticleAction(formData: FormData) {
       return { error: "save" as const };
     }
     if (!collision || collision.id === articleId) break;
-    slug = `${articleSlug(title).slice(0, 92)}-${suffix}${attempt ? `-${attempt}` : ""}`;
+    slug = `${articleSlug(plainTitle).slice(0, 92)}-${suffix}${attempt ? `-${attempt}` : ""}`;
   }
 
   const { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("slug", categorySlug).maybeSingle();

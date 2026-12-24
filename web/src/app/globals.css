@@ -4008,7 +4008,7 @@ textarea:focus-visible {
 
 .community-sort select,
 .community-editor input,
-.community-editor > textarea,
+.article-language-version > textarea,
 .community-editor select {
   width: 100%;
   min-width: 0;

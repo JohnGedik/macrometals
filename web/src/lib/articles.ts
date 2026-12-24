@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getTagLabel, type Locale } from "@/lib/i18n";
 import { unstable_cache } from "next/cache";
+import { articleTitleText } from "@/lib/article-title";
 
 export type Author = {
   id?: string;
@@ -19,6 +20,7 @@ export type Article = {
   id: string;
   slug: string;
   title: string;
+  titleMarkdown?: string;
   summary: string;
   body: string;
   coverImage: string;
@@ -38,6 +40,10 @@ export type Article = {
 };
 
 type ArticleMetadata = Omit<Article, "body">;
+
+function withPlainTitle(article: Article): Article {
+  return { ...article, titleMarkdown: article.title, title: articleTitleText(article.title) };
+}
 
 function isoDate(value: unknown, field: string): string {
   const date = value instanceof Date ? value : new Date(String(value));
@@ -122,11 +128,11 @@ async function loadArticles(locale: Locale): Promise<Article[]> {
   const [editorial, community] = await Promise.all([getMarkdownArticles(locale), getCommunityArticles(locale)]);
   const bySlug = new Map(community.map((article) => [article.slug, article]));
   for (const article of editorial) bySlug.set(article.slug, article);
-  const articles = [...bySlug.values()];
+  const articles = [...bySlug.values()].map(withPlainTitle);
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }
 
-const getCachedArticles = unstable_cache(loadArticles, ["public-articles-v2"], {
+const getCachedArticles = unstable_cache(loadArticles, ["public-articles-v3"], {
   revalidate: 300,
   tags: ["articles"],
 });
@@ -258,7 +264,7 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
 
 export async function getArticleBySlug(slug: string, locale: Locale = "en") {
   return (await getArticles(locale)).find((article) => article.slug === slug)
-    ?? (await getCommunityArticles(locale, slug))[0] ?? null;
+    ?? ((await getCommunityArticles(locale, slug)).map(withPlainTitle)[0] ?? null);
 }
 
 export async function getAuthorBySlug(slug: string, locale: Locale = "en") {

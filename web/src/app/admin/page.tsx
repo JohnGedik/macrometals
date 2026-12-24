@@ -7,6 +7,7 @@ import { isSiteAdmin } from "@/lib/admin";
 import { getAllLiveNews, liveNewsSurfaces, type LiveNewsItem } from "@/lib/live-news";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPerformanceJobHealth, getPerformanceSystemProgress } from "@/lib/model-performance-health";
+import { articleTitleText } from "@/lib/article-title";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -142,7 +143,7 @@ export default async function AdminPage({
   ]);
   const reporters = new Map((reporterResult.data ?? []).map((profile) => [profile.id, profile]));
   const content = new Map<string, ModerationContent>([
-    ...(articleResult.data ?? []).map((item): [string, ModerationContent] => [item.id, { title: item.title, body: item.body, href: `/articles/${item.slug}` }]),
+    ...(articleResult.data ?? []).map((item): [string, ModerationContent] => [item.id, { title: articleTitleText(item.title), body: item.body, href: `/articles/${item.slug}` }]),
     ...(discussionResult.data ?? []).map((item): [string, ModerationContent] => [item.id, { title: item.title, body: item.content, href: `/discussions/${item.id}` }]),
     ...(replyResult.data ?? []).map((item): [string, ModerationContent] => [item.id, { title: "Discussion reply", body: item.content, href: `/discussions/${item.post_id}` }]),
   ]);

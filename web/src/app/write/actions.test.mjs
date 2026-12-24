@@ -52,7 +52,7 @@ test("publishing saves Turkish title and content with an empty summary", async (
     article_id: "article-id",
     intent: "publish",
     category: "macro",
-    title_en: "English title",
+    title_en: "**English** [title](https://example.com)",
     summary_en: "English summary",
     content_markdown_en: "English content",
     title_tr: "Turkish title",
@@ -61,6 +61,7 @@ test("publishing saves Turkish title and content with an empty summary", async (
 
   assert.deepEqual(await saveArticleAction(form), { redirectTo: "/articles/english-title" });
   assert.equal(saved.article.published, true);
+  assert.equal(saved.article.title, "**English** [title](https://example.com)");
   assert.equal(saved.article.published_at, "2026-01-01T00:00:00Z");
   assert.deepEqual(saved.translations.find((row) => row.language === "tr"), {
     article_id: "article-id",
@@ -111,4 +112,14 @@ test("publishing retains a Turkish version with only a summary", async () => {
     body: "",
     content_markdown: "",
   });
+});
+
+test("publishing rejects a title with no visible Markdown text", async () => {
+  client = { auth: { getUser: async () => ({ data: { user: { id: "author-id" } } }) } };
+  const form = new FormData();
+  form.set("title_en", "[](https://example.com)");
+  form.set("summary_en", "Summary");
+  form.set("content_markdown_en", "Content");
+
+  assert.deepEqual(await saveArticleAction(form), { error: "invalid" });
 });

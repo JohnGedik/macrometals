@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:articles": "node --experimental-strip-types --test src/lib/editorial-content.test.mjs src/lib/article-locales.test.mjs src/lib/article-speech.test.mjs",
+    "test:articles": "node --experimental-strip-types --experimental-test-module-mocks --test src/lib/editorial-content.test.mjs src/lib/article-locales.test.mjs src/lib/article-speech.test.mjs src/lib/article-title.test.mjs src/app/write/actions.test.mjs",
     "test:newsletter": "node --experimental-strip-types --test src/lib/newsletter-email.test.mjs",
     "test:locale": "node --experimental-strip-types --test src/lib/locale-preference.test.mjs",
     "test:performance": "node --experimental-strip-types --test src/lib/model-performance-health.test.mjs src/lib/model-performance-retry.test.mjs src/lib/model-performance-capture.test.mjs src/lib/model-performance-registry.test.mjs src/lib/model-performance-route.test.mjs",
@@ -32,6 +32,7 @@
     "exceljs": "^4.4.0",
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.70.0",
+    "mdast-util-to-string": "^4.0.0",
     "next": "16.4.5",
     "pdfjs-dist": "^5.7.284",
     "react": "19.3.0",
@@ -39,7 +40,9 @@
     "react-markdown": "^10.1.0",
     "recharts": "^3.10.1",
     "remark-gfm": "^4.0.1",
-    "server-only": "^0.0.1"
+    "remark-parse": "^11.0.0",
+    "server-only": "^0.0.1",
+    "unified": "^11.0.5"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

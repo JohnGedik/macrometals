@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
+import { ArticleTitle } from "@/components/article-title";
 import { saveProfileAction } from "@/app/profile/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getLocale } from "@/lib/locale";
@@ -76,7 +77,7 @@ export default async function ProfilePage({
       </div>
       <section className="profile-drafts">
         <div className="section-heading"><div><p className="eyebrow">{t.account}</p><h2>{t.drafts}</h2></div></div>
-        {drafts?.length ? <ul>{drafts.map((draft) => <li key={draft.id}><Link href={`/write/${draft.slug}`}>{draft.title}</Link><span>{new Date(draft.updated_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span></li>)}</ul> : <p className="muted-copy">{locale === "tr" ? "Henüz taslak yok." : "No drafts yet."}</p>}
+        {drafts?.length ? <ul>{drafts.map((draft) => <li key={draft.id}><Link href={`/write/${draft.slug}`}><ArticleTitle markdown={draft.title} /></Link><span>{new Date(draft.updated_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span></li>)}</ul> : <p className="muted-copy">{locale === "tr" ? "Henüz taslak yok." : "No drafts yet."}</p>}
       </section>
     </section>
   );

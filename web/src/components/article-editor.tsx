@@ -94,7 +94,7 @@ export function ArticleEditor({
             {(language === "tr" || language === "es") && <p className="muted-copy">{t.translationOptional}</p>}
             <input type="hidden" name={`content_markdown_${language}`} value={translations[language].content} />
             <label htmlFor={`article-title-${language}`}>{t.articleTitle}</label>
-            <input id={`article-title-${language}`} name={`title_${language}`} value={translations[language].title} onChange={(event) => setTranslations((current) => ({ ...current, [language]: { ...current[language], title: event.target.value } }))} maxLength={140} required={language === "en"} />
+            <textarea id={`article-title-${language}`} name={`title_${language}`} value={translations[language].title} onChange={(event) => setTranslations((current) => ({ ...current, [language]: { ...current[language], title: event.target.value } }))} maxLength={140} rows={2} required={language === "en"} />
             <label htmlFor={`article-summary-${language}`}>{t.summary}</label>
             <textarea id={`article-summary-${language}`} name={`summary_${language}`} value={translations[language].summary} onChange={(event) => setTranslations((current) => ({ ...current, [language]: { ...current[language], summary: event.target.value } }))} maxLength={300} rows={3} required={language === "en"} />
             <label>{t.content}</label>
