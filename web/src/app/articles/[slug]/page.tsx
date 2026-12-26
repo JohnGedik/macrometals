@@ -178,10 +178,10 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
           <VoteWidget articleId={article.id} slug={article.slug} upvotes={article.upvotes ?? 0} downvotes={article.downvotes ?? 0} userVote={currentVote} signedIn={currentUserId !== null} locale={locale} />
           <div id="article-body" className="article-prose" lang={article.language}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: "h2" }}>{article.body}</ReactMarkdown></div>
           {commodity && <aside className="article-dashboard-link">
-            <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : "Live context"}</p>
-            <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : `Explore the ${commodityLabel} dashboard`}</h2>
-            <p>{locale === "tr" ? "Bu analizi fiyat, makro gösterge ve kaynak sağlık verileriyle birlikte inceleyin." : "Read this analysis alongside prices, macro indicators, and source-health details."}</p>
-            <Link className="text-link" href={`/${commodity}`}>{locale === "tr" ? "Dashboardu aç" : "Open the dashboard"} <span>→</span></Link>
+            <p className="eyebrow">{locale === "tr" ? "Canlı bağlam" : locale === "es" ? "Contexto en vivo" : "Live context"}</p>
+            <h2>{locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : locale === "es" ? `Explora el panel de ${commodityLabel}` : `Explore the ${commodityLabel} dashboard`}</h2>
+            <p>{locale === "tr" ? "Bu analizi fiyat, makro gösterge ve kaynak sağlık verileriyle birlikte inceleyin." : locale === "es" ? "Lee este análisis junto con precios, indicadores macroeconómicos y detalles sobre la calidad de las fuentes." : "Read this analysis alongside prices, macro indicators, and source-health details."}</p>
+            <Link className="text-link" href={localePath(`/${commodity}`, locale)}>{locale === "tr" ? "Dashboardu aç" : locale === "es" ? "Abrir el panel" : "Open the dashboard"} <span>→</span></Link>
           </aside>}
           <div className="article-author-card"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} size="large" /><div><span className="eyebrow">{t.writtenBy}</span><h2><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link></h2><p>{article.author.bio}</p></div></div>
           <CommentSection articleId={article.id} articleSlug={article.slug} comments={comments} currentUserId={currentUserId} locale={locale} />
