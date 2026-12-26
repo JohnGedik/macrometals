@@ -41,6 +41,11 @@ The homepage Commodity Brain leaderboard requires the `web/supabase/migrations/2
 migration. Signed-in users' validated best daily scores are stored with RLS; public leaderboard output only includes profile
 names, usernames, avatars, points, perfect days, and streaks.
 
+Live news is managed in the admin page and assigned to individual sections. An empty section is distinct from a failed read.
+For news, leaderboard, and stored market-data read failures, server logs include a sanitized failure kind, safe error code,
+HTTP status, and elapsed milliseconds where available. `timeout` and `aborted` identify messages reported by the client;
+they do not by themselves establish whether Supabase or the network caused the delay. Raw error details and credentials are not logged.
+
 Profile and comment ownership is enforced by row-level security. Avatar uploads are limited to the signed-in user's storage folder. Newsletter addresses can be inserted but are not readable through the public API.
 
 The daily newsletter runs at 12:00 UTC through `/api/cron/daily-newsletter`, protected by `CRON_SECRET`.

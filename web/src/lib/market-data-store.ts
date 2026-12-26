@@ -3,6 +3,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { Observation } from "@/lib/commodity-score";
+import { supabaseFailureDiagnostics } from "@/lib/supabase/diagnostics";
 
 type StoreMetadata = {
   provider: string;
@@ -69,21 +70,28 @@ export function marketDataStoreConfigured() {
 
 export async function readStoredMarketSeries<T>(seriesId: string): Promise<StoredSeries<T> | null> {
   if (!marketDataStoreConfigured()) return null;
+  const startedAt = performance.now();
   try {
     const { createAdminClient } = await import("@supabase/server/core");
-    const { data, error } = await createAdminClient()
+    const { data, error, status } = await createAdminClient()
       .from("market_data_series")
       .select("state,refreshed_at")
       .eq("series_id", seriesId)
       .abortSignal(AbortSignal.timeout(1_000))
       .maybeSingle();
-    if (error) throw new Error(`Stored market data is unavailable: ${error.code}`);
+    if (error) {
+      console.error("Stored market data read failed", { seriesId, ...supabaseFailureDiagnostics(error, status, startedAt) });
+      return null;
+    }
     if (!data || !data.state || typeof data.state !== "object") return null;
     const refreshedAt = Date.parse(data.refreshed_at) / 1000;
-    if (!Number.isFinite(refreshedAt)) throw new Error("Stored market data has an invalid refresh time");
+    if (!Number.isFinite(refreshedAt)) {
+      console.error("Stored market data read failed", { seriesId, kind: "invalid-refresh-time" });
+      return null;
+    }
     return { state: data.state as T, refreshedAt };
   } catch (error) {
-    console.error("Stored market data read failed", { seriesId, error: error instanceof Error ? error.message : "Unknown error" });
+    console.error("Stored market data read failed", { seriesId, ...supabaseFailureDiagnostics(error, undefined, startedAt) });
     return null;
   }
 }

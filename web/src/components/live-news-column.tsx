@@ -4,14 +4,16 @@ import { getLiveNews, normalizeLiveNewsMarkdown, type LiveNewsSurface } from "@/
 import type { Locale } from "@/lib/i18n";
 
 const copy = {
-  en: { title: "Live News", empty: "No live news is currently available for this section." },
-  tr: { title: "Canlı Haberler", empty: "Bu bölüm için şu anda canlı haber bulunmuyor." },
+  en: { title: "Live News", empty: "No live news is currently available for this section.", unavailable: "Live news is temporarily unavailable. Please try again later." },
+  tr: { title: "Canlı Haberler", empty: "Bu bölüm için şu anda canlı haber bulunmuyor.", unavailable: "Canlı haberlere şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin." },
+  es: { title: "Noticias en directo", empty: "No hay noticias disponibles para esta sección en este momento.", unavailable: "Las noticias no están disponibles temporalmente. Inténtalo de nuevo más tarde." },
 } as const;
 
 export async function LiveNewsColumn({ surface, locale, limit }: { surface: LiveNewsSurface; locale: Locale; limit?: number }) {
-  const items = await getLiveNews(surface);
+  const result = await getLiveNews(surface);
+  const items = result.status === "available" ? result.items : [];
   const visibleItems = limit === undefined ? items : items.slice(0, limit);
-  const t = copy[locale === "es" ? "en" : locale];
+  const t = copy[locale];
   return <aside className="live-news-column" aria-labelledby={`live-news-${surface}-title`}>
     <div className="live-news-heading">
       <span className="live-news-dot" aria-hidden="true" />
@@ -27,6 +29,6 @@ export async function LiveNewsColumn({ surface, locale, limit }: { surface: Live
           locale === "tr" ? item.contentMarkdownTr || item.contentMarkdown : item.contentMarkdown
         )}</ReactMarkdown></div>
       </article>)}
-    </div> : <p className="live-news-empty">{t.empty}</p>}
+    </div> : <p className="live-news-empty">{result.status === "unavailable" ? t.unavailable : t.empty}</p>}
   </aside>;
 }

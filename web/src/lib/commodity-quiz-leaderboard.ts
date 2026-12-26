@@ -1,4 +1,5 @@
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
+import { supabaseFailureDiagnostics } from "@/lib/supabase/diagnostics";
 
 export type CommodityQuizLeader = {
   username: string;
@@ -24,13 +25,17 @@ export async function loadCommodityQuizLeaderboard(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
 ): Promise<{ leaders: CommodityQuizLeader[]; signedIn: boolean }> {
   if (!supabase) return { leaders: [], signedIn: false };
+  const startedAt = performance.now();
   const [leaderboard, auth] = await Promise.all([
-    supabase.rpc("get_commodity_quiz_leaderboard").returns<CommodityQuizLeader[]>(),
+    (async () => {
+      const result = await supabase.rpc("get_commodity_quiz_leaderboard").returns<CommodityQuizLeader[]>();
+      if (result.error) {
+        console.error("Could not load Commodity Brain leaderboard", supabaseFailureDiagnostics(result.error, result.status, startedAt));
+      }
+      return result;
+    })(),
     supabase.auth.getUser(),
   ]);
-  if (leaderboard.error) {
-    console.error("Could not load Commodity Brain leaderboard", leaderboard.error.code);
-  }
   const data: unknown = leaderboard.data;
   return {
     leaders: Array.isArray(data) ? data.filter(isCommodityQuizLeader) : [],

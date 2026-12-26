@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { supabaseFailureDiagnostics } from "@/lib/supabase/diagnostics";
 
 export const liveNewsSurfaces = ["home", "gold", "silver", "copper", "oil", "geopolitics"] as const;
 export type LiveNewsSurface = (typeof liveNewsSurfaces)[number];
@@ -55,20 +56,31 @@ function fromRow(row: LiveNewsRow): LiveNewsItem {
 
 const selection = "id, title, content_markdown, title_tr, content_markdown_tr, surfaces, sort_order, created_at, updated_at";
 
-export async function getLiveNews(surface: LiveNewsSurface): Promise<LiveNewsItem[]> {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return [];
-  const { data, error } = await supabase.from("live_news")
-    .select(selection)
-    .contains("surfaces", [surface])
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false })
-    .limit(6);
-  if (error) {
-    console.error("Could not load live news", surface, error.code);
-    return [];
+export async function getLiveNews(surface: LiveNewsSurface): Promise<
+  { status: "available"; items: LiveNewsItem[] } | { status: "unavailable" }
+> {
+  const startedAt = performance.now();
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) {
+      console.error("Could not load live news", { surface, kind: "not-configured" });
+      return { status: "unavailable" };
+    }
+    const { data, error, status } = await supabase.from("live_news")
+      .select(selection)
+      .contains("surfaces", [surface])
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(6);
+    if (error) {
+      console.error("Could not load live news", { surface, ...supabaseFailureDiagnostics(error, status, startedAt) });
+      return { status: "unavailable" };
+    }
+    return { status: "available", items: (data ?? []).map((row) => fromRow(row as LiveNewsRow)) };
+  } catch (error) {
+    console.error("Could not load live news", { surface, ...supabaseFailureDiagnostics(error, undefined, startedAt) });
+    return { status: "unavailable" };
   }
-  return (data ?? []).map((row) => fromRow(row as LiveNewsRow));
 }
 
 export async function getAllLiveNews(): Promise<LiveNewsItem[]> {
