@@ -45,8 +45,8 @@ Live news is managed in the admin page and assigned to individual sections. An e
 For news, leaderboard, and stored market-data read failures, server logs include a sanitized failure kind, safe error code,
 HTTP status, and elapsed milliseconds where available. `timeout` and `aborted` identify messages reported by the client;
 they do not by themselves establish whether Supabase or the network caused the delay. Raw error details and credentials are not logged.
-Public news and homepage leaderboard reads allow six seconds for the database request; the separate stored market-data
-read retains its one-second deadline. Other server-client database requests retain the 2.5-second default.
+Public news and homepage leaderboard reads allow six seconds for the database request; stored market-data reads allow
+2.5 seconds. Other server-client database requests retain the 2.5-second default.
 
 Profile and comment ownership is enforced by row-level security. Avatar uploads are limited to the signed-in user's storage folder. Newsletter addresses can be inserted but are not readable through the public API.
 
@@ -221,6 +221,8 @@ The manual importer writes `web/data/china-premiums.json` with aligned daily inp
 The application does not poll market-data sources on a timer. An authorized source notification adapter sends `POST /api/cron/market-data/{commodity}` with `Authorization: Bearer $CRON_SECRET` as soon as a release becomes available; `/api/cron/market-data` refreshes all commodities when a shared update arrives. Yahoo, FRED, CFTC, GPR, NBS, SHFE, ICSG, EIA, JODI and China premium observations are captured in Supabase at their highest available reporting frequency. The handler is idempotent, so duplicate notifications are safe.
 
 Normal page requests read persisted series instead of contacting upstream providers. Yahoo market quotes refresh on demand after one minute, and China premiums refresh on demand after fifteen minutes. The persisted value remains the fallback if either refresh fails. Process-memory and Next.js derived caches retain their last successful value indefinitely; a completed update event immediately expires the `market-data` cache tag so the next request waits for the replacement snapshot. If a source refresh fails, the previous persisted value remains available and its `refreshed_at` timestamp is unchanged.
+
+When a stored-series read fails, that process temporarily skips request-triggered bootstrap writes for that series rather than treating the failure as proof the series is absent. A subsequent successful read, including a confirmed missing row, re-enables bootstrapping. Authorized refresh events can still write; the guard is process-local, not a distributed circuit breaker.
 
 Apply `web/supabase/migrations/20261204180000_market_data_observation_store.sql` before accepting events. The server requires `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; set `CRON_SECRET` only on the server. Captures are idempotent by series and observation timestamp, so reruns update corrected values without duplicating unchanged history. The latest parsed source state is stored for fast dashboard reads, while normalized observations provide reusable historical storage.
 

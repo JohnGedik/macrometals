@@ -19,6 +19,7 @@ type StoredSeries<T> = {
 
 const refreshScope = new AsyncLocalStorage<boolean>();
 const bootstrapCaptures = new Set<Promise<unknown>>();
+const failedStoredReads = new Set<string>();
 const captureQueue: Array<() => void> = [];
 let activeCaptures = 0;
 
@@ -77,20 +78,32 @@ export async function readStoredMarketSeries<T>(seriesId: string): Promise<Store
       .from("market_data_series")
       .select("state,refreshed_at")
       .eq("series_id", seriesId)
-      .abortSignal(AbortSignal.timeout(1_000))
+      .abortSignal(AbortSignal.timeout(2_500))
       .maybeSingle();
     if (error) {
+      failedStoredReads.add(seriesId);
       console.error("Stored market data read failed", { seriesId, ...supabaseFailureDiagnostics(error, status, startedAt) });
       return null;
     }
-    if (!data || !data.state || typeof data.state !== "object") return null;
+    if (!data) {
+      failedStoredReads.delete(seriesId);
+      return null;
+    }
+    if (!data.state || typeof data.state !== "object") {
+      failedStoredReads.add(seriesId);
+      console.error("Stored market data read failed", { seriesId, kind: "invalid-state" });
+      return null;
+    }
     const refreshedAt = Date.parse(data.refreshed_at) / 1000;
     if (!Number.isFinite(refreshedAt)) {
+      failedStoredReads.add(seriesId);
       console.error("Stored market data read failed", { seriesId, kind: "invalid-refresh-time" });
       return null;
     }
+    failedStoredReads.delete(seriesId);
     return { state: data.state as T, refreshedAt };
   } catch (error) {
+    failedStoredReads.add(seriesId);
     console.error("Stored market data read failed", { seriesId, ...supabaseFailureDiagnostics(error, undefined, startedAt) });
     return null;
   }
@@ -102,7 +115,8 @@ export async function captureMarketSeries<T extends { points: readonly Observati
   state: T,
   options: { bootstrap?: boolean } = {},
 ) {
-  return enqueueCapture(() => captureMarketSeriesNow(seriesId, metadata, state, options));
+  const isRefresh = refreshingMarketData();
+  return enqueueCapture(() => captureMarketSeriesNow(seriesId, metadata, state, options, isRefresh));
 }
 
 async function captureMarketSeriesNow<T extends { points: readonly Observation[] }>(
@@ -110,13 +124,18 @@ async function captureMarketSeriesNow<T extends { points: readonly Observation[]
   metadata: StoreMetadata,
   state: T,
   options: { bootstrap?: boolean },
+  isRefresh: boolean,
 ) {
-  if (!refreshingMarketData() && !options.bootstrap) {
+  if (!isRefresh && !options.bootstrap) {
     return {
       changedObservations: 0,
       checksum: semanticChecksum(state),
       skipped: true as const,
     };
+  }
+  if (!isRefresh && options.bootstrap && failedStoredReads.has(seriesId)) {
+    console.warn("Skipping market data bootstrap after failed stored read", { seriesId });
+    return { changedObservations: 0, checksum: semanticChecksum(state), skipped: true as const };
   }
   const serialized = serializeState(state);
   const checksum = semanticChecksum(state);
@@ -153,7 +172,7 @@ async function captureMarketSeriesNow<T extends { points: readonly Observation[]
           : undefined),
       error: error instanceof Error ? error.message : "Unknown error",
     });
-    if (options.bootstrap && !refreshingMarketData()) {
+    if (options.bootstrap && !isRefresh) {
       return { changedObservations: 0, checksum, skipped: false as const };
     }
     throw new MarketDataCaptureError(`Could not capture ${seriesId}`, {
