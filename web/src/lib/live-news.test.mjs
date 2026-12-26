@@ -6,7 +6,11 @@ const stateKey = Symbol.for("macrometals.test.live-news");
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "@/lib/supabase/server") {
-      const source = "export const createSupabaseServerClient = () => globalThis[Symbol.for('macrometals.test.live-news')].client;";
+      const source = `export const createSupabaseServerClient = options => {
+        const state = globalThis[Symbol.for('macrometals.test.live-news')];
+        state.options = options;
+        return state.client;
+      };`;
       return nextResolve(`data:text/javascript,${encodeURIComponent(source)}`, context);
     }
     if (specifier.startsWith("@/")) return nextResolve(new URL(`${specifier.slice(2)}.ts`, new URL("../", import.meta.url)).href, context);
@@ -37,6 +41,7 @@ test("distinguishes empty news from a failed database read", async () => {
   try {
     globalThis[stateKey] = { client: clientFor({ data: [], error: null, status: 200 }) };
     assert.deepEqual(await getLiveNews("home"), { status: "available", items: [] });
+    assert.deepEqual(globalThis[stateKey].options, { dbTimeoutMs: 6000 });
     const row = {
       id: "1", title: "Headline", content_markdown: "Text", title_tr: null, content_markdown_tr: null,
       surfaces: ["home"], sort_order: 0, created_at: "2026-01-01", updated_at: "2026-01-02",

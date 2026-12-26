@@ -13,6 +13,7 @@ import { getArticles } from "@/lib/articles";
 import { getTagLabel, messages, type Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SUPABASE_CONTENT_READ_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { LiveNewsColumn } from "@/components/live-news-column";
 import { topicPath } from "@/lib/topic-path";
 import { localizedAlternates } from "@/lib/seo";
@@ -136,7 +137,7 @@ async function HomeArticles({ locale }: { locale: Locale }) {
 }
 
 async function HomeQuiz({ locale }: { locale: Locale }) {
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient({ dbTimeoutMs: SUPABASE_CONTENT_READ_TIMEOUT_MS });
   const leaderboard = await loadCommodityQuizLeaderboard(supabase);
   return <CommodityQuiz locale={locale} leaders={leaderboard.leaders} signedIn={leaderboard.signedIn} />;
 }

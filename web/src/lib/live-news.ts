@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseFailureDiagnostics } from "@/lib/supabase/diagnostics";
+import { SUPABASE_CONTENT_READ_TIMEOUT_MS } from "@/lib/supabase/fetch";
 
 export const liveNewsSurfaces = ["home", "gold", "silver", "copper", "oil", "geopolitics"] as const;
 export type LiveNewsSurface = (typeof liveNewsSurfaces)[number];
@@ -61,7 +62,7 @@ export async function getLiveNews(surface: LiveNewsSurface): Promise<
 > {
   const startedAt = performance.now();
   try {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseServerClient({ dbTimeoutMs: SUPABASE_CONTENT_READ_TIMEOUT_MS });
     if (!supabase) {
       console.error("Could not load live news", { surface, kind: "not-configured" });
       return { status: "unavailable" };

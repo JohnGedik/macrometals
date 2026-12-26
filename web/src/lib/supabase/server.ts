@@ -1,8 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { fetchWithTimeout } from "@/lib/supabase/fetch";
+import { createFetchWithTimeout } from "@/lib/supabase/fetch";
 
-export async function createSupabaseServerClient() {
+export async function createSupabaseServerClient({ dbTimeoutMs = 2_500 }: { dbTimeoutMs?: number } = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
@@ -13,8 +13,8 @@ export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
 
   return createServerClient(url, key, {
-    db: { timeout: 2_500, retry: false },
-    global: { fetch: fetchWithTimeout },
+    db: { timeout: dbTimeoutMs, retry: false },
+    global: { fetch: createFetchWithTimeout(dbTimeoutMs + 500) },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (cookiesToSet) => {

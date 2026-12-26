@@ -45,6 +45,8 @@ Live news is managed in the admin page and assigned to individual sections. An e
 For news, leaderboard, and stored market-data read failures, server logs include a sanitized failure kind, safe error code,
 HTTP status, and elapsed milliseconds where available. `timeout` and `aborted` identify messages reported by the client;
 they do not by themselves establish whether Supabase or the network caused the delay. Raw error details and credentials are not logged.
+Public news and homepage leaderboard reads allow six seconds for the database request; the separate stored market-data
+read retains its one-second deadline. Other server-client database requests retain the 2.5-second default.
 
 Profile and comment ownership is enforced by row-level security. Avatar uploads are limited to the signed-in user's storage folder. Newsletter addresses can be inserted but are not readable through the public API.
 
