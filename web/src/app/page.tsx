@@ -73,7 +73,7 @@ export default async function HomePage() {
               <HomeArticles locale={locale} />
             </Suspense>
             <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
-              <LiveNewsColumn surface="home" locale={locale} limit={6} />
+              <LiveNewsColumn surface="home" locale={locale} limit={3} />
             </Suspense>
           </div>
         </section>
