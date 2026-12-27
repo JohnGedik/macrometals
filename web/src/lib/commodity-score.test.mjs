@@ -3,7 +3,7 @@ import test from "node:test";
 import { registerHooks } from "node:module";
 import { calculatePriceRelationship, classifyPriceRelationship } from "./price-relationship.ts";
 import { estimateEtfHoldings, estimateGoldEtfHoldings } from "./gold-etf-estimate.ts";
-import { validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
+import { metalModelCommodities, validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
 
 process.env.SOURCE_ARCHIVE_ENABLED = "false";
 process.env.YAHOO_FINANCE_AUTOMATED_ACCESS_CONFIRMED = "true";
@@ -93,7 +93,7 @@ const researchPolicy = { mode: "research", minimumCoverage: 0, requiredIndicator
 test("Spanish commodity cards remain translated with older cached snapshots", () => {
   for (const config of Object.values(commodityConfigurations)) {
     const model = presentCommodityModel(config, "es");
-    assert.equal(model.config.name.es, { gold: "Oro", silver: "Plata", copper: "Cobre", oil: "Petróleo" }[config.commodity]);
+    assert.equal(model.config.name.es, { gold: "Oro", silver: "Plata", copper: "Cobre", oil: "Petróleo", usd: "USD" }[config.commodity]);
     assert.ok(model.config.methodology.es.title);
     assert.ok(model.config.indicators.every((indicator) => indicator.name.es !== indicator.name.en && indicator.explanation.es !== indicator.explanation.en));
     assert.ok(model.cards.every((card) => card.name && card.explanation && card.chart.unit !== undefined));
@@ -135,6 +135,7 @@ test("Spanish commodity cards remain translated with older cached snapshots", ()
 
 test("Spanish executive summaries translate cached tones and generated narratives for all commodities", () => {
   for (const config of Object.values(commodityConfigurations)) {
+    if (config.commodity === "usd") continue;
     const cached = JSON.parse(JSON.stringify(config));
     cached.summaryTone.es = cached.summaryTone.en;
     const dashboard = presentCommodityModel({ ...cached, scoringPolicy: researchPolicy }, "es");
@@ -202,8 +203,81 @@ test("commodity cache rights key changes when an input's permission changes", ()
   }
 });
 
-test("Metal Model edits preserve the exact 100% total and requested weight across all four dashboards", () => {
-  for (const config of Object.values(commodityConfigurations)) {
+test("USD score uses the broad dollar index and U.S. real yield only, and requires both", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const config = commodityConfigurations.usd;
+  const sourced = {
+    kind: "sourced",
+    status: "fresh",
+    source: "test",
+    frequency: "daily",
+    observedAt: now,
+    checkedAt: now,
+  };
+  const populated = {
+    ...config,
+    indicators: config.indicators.map((indicator) => ({
+      ...indicator,
+      dataHealth: sourced,
+      observations: [
+        { time: now - 365 * 86400, value: indicator.id === "dxy" ? 100 : 1.5 },
+        { time: now, value: indicator.id === "dxy" ? 103 : 1.2 },
+      ],
+    })),
+  };
+  assert.deepEqual(config.indicators.map(({ id }) => id), ["dxy", "real-rates"]);
+  assert.deepEqual(config.scoreSources, { dxy: "dxy", "real-rates": "real-yields" });
+  assert.deepEqual(config.scoringPolicy.requiredIndicators, ["dxy", "real-rates"]);
+  assert.equal(scoreCommodity(populated).coverage, 100);
+  assert.equal(scoreCommodity(populated).score, 60);
+
+  const missingRealYield = {
+    ...populated,
+    indicators: populated.indicators.map((indicator) => indicator.id === "real-rates"
+      ? { ...indicator, observations: [], dataHealth: { ...sourced, status: "unavailable", observedAt: null } }
+      : indicator),
+  };
+  assert.equal(scoreCommodity(missingRealYield).coverage, 60);
+  assert.equal(scoreCommodity(missingRealYield).score, null);
+});
+
+test("USD headline and home market move use the gated FRED broad index, not a Yahoo quote", async () => {
+  const originalFetch = globalThis.fetch;
+  const previousFlag = process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED;
+  let fredRequests = 0;
+  let yahooRequests = 0;
+  process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = "true";
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    if (url.hostname === "api.stlouisfed.org") {
+      fredRequests++;
+      return fredResponse("DTWEXBGS", [["2026-12-23", 119], ["2026-12-24", 120]]);
+    }
+    yahooRequests++;
+    return Response.json({ chart: { result: [] } });
+  };
+  try {
+    const header = await getCommodityHeaderData(commodityConfigurations.usd);
+    const move = await getCommodityMarketMove(commodityConfigurations.usd);
+    assert.equal(header.unit, "index");
+    assert.equal(header.price, 120);
+    assert.equal(header.high52Week, 120);
+    assert.equal(header.low52Week, 119);
+    assert.ok(Math.abs(header.dailyChange - (120 - 119) / 119 * 100) < 1e-10);
+    assert.equal(move.price, 120);
+    assert.equal(move.observedAt, header.observedAt);
+    assert.equal(fredRequests, 1);
+    assert.equal(yahooRequests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousFlag === undefined) delete process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED;
+    else process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = previousFlag;
+  }
+});
+
+test("Metal Model edits preserve the exact 100% total and requested weight across supported dashboards", () => {
+  for (const commodity of metalModelCommodities) {
+    const config = commodityConfigurations[commodity];
     let weights = config.weights;
     const ids = config.indicators.map(({ id }) => id);
     for (const id of ids) {
@@ -502,7 +576,7 @@ test("Silver system weights remove solar double-counting and preserve COT weight
   assert.equal(indicator.scoreTransformCap, 50);
 });
 
-test("registered public commodities approve only explicitly cleared factors", () => {
+test("registered public dashboards approve only explicitly cleared factors", () => {
   for (const config of Object.values(commodityConfigurations)) {
     const result = scoreCommodity(config);
     assert.equal(result.policy.mode, "sourced-only");
@@ -513,7 +587,8 @@ test("registered public commodities approve only explicitly cleared factors", ()
       ? ["gold-seasonality", "real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2", "geopolitical-risk", "cot-positioning"]
       : config.commodity === "silver" ? ["silver-seasonality", "industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"]
       : config.commodity === "copper" ? ["industrial-demand", "china-pmi", "exchange-inventories", "mine-supply", "dxy", "real-rates", "cot-positioning"]
-      : ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "refinery-runs", "dxy", "geopolitical-risk", "cot-positioning"]);
+      : config.commodity === "oil" ? ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "refinery-runs", "dxy", "geopolitical-risk", "cot-positioning"]
+      : ["dxy", "real-rates"]);
     assert.equal(result.score === null, config.commodity !== "silver");
     assert.equal(result.coverage, ["gold", "silver"].includes(config.commodity) ? 5 : 0);
     assert.ok(result.indicators.filter((indicator) => !["gold-seasonality", "silver-seasonality"].includes(indicator.id)).every((indicator) => indicator.score === null));
@@ -1422,7 +1497,7 @@ test("ratio freshness cannot be established by fresh quote metadata over stale a
     return Response.json({ chart: { result: [{ meta: { regularMarketPrice: 110, regularMarketTime: now, exchangeTimezoneName: "America/New_York" }, timestamp, indicators: { quote: [{ close: [100, 110] }] } }] } });
   };
   try {
-    const ids = { gold: ["gold-sp", "gold-oil", "gold-silver"], silver: ["gold-silver"], copper: ["copper-gold"], oil: ["oil-gold-ratio"] };
+    const ids = { gold: ["gold-sp", "gold-oil", "gold-silver"], silver: ["gold-silver"], copper: ["copper-gold"], oil: ["oil-gold-ratio"], usd: [] };
     for (const [commodity, config] of Object.entries(commodityConfigurations)) {
       const dashboard = await getMacroIndicators({ ...config, scoreSources: undefined }, "en");
       for (const id of ids[commodity]) {
@@ -2220,6 +2295,10 @@ test("research-only annual adapters provide YoY without invented shorter periods
 test("explicit research mode scores sample inputs and signed contributions", () => {
   const expected = { copper: 70, oil: 65 };
   for (const [commodity, config] of Object.entries(commodityConfigurations)) {
+    if (commodity === "usd") {
+      assert.equal(scoreCommodity({ ...config, scoringPolicy: researchPolicy }).score, null);
+      continue;
+    }
     const result = scoreCommodity({ ...config, scoringPolicy: researchPolicy });
     if (commodity === "gold") {
       const priorWeights = { ...config.weights, "real-rates": 25, "gold-seasonality": 0 };
@@ -2314,6 +2393,7 @@ test("all commodity narratives use actual score drivers without external calls",
   globalThis.fetch = async () => { throw new Error("Narratives must not fetch external services"); };
   try {
     for (const config of Object.values(commodityConfigurations)) {
+      if (config.commodity === "usd") continue;
       for (const locale of ["en", "tr"]) {
         const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, locale);
         const input = {
@@ -2357,6 +2437,11 @@ test("active indicators count valid weighted scores, including neutral and zero 
 
 test("explicit research summaries can use each commodity's configured indicators", async () => {
   for (const config of Object.values(commodityConfigurations)) {
+    if (config.commodity === "usd") {
+      const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, "en");
+      assert.ok(dashboard.cards.every((card) => card.factorScore === null));
+      continue;
+    }
     const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, "en");
     const input = {
       indicatorScores: dashboard.cards.map((card) => ({ id: card.id, name: card.name, score: card.factorScore, trend: card.trend })),

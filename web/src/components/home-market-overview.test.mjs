@@ -43,42 +43,43 @@ globalThis[valuesKey] = {
   silver: { price: 30.75, dailyChange: -2.5, observedAt },
   copper: { price: 4.1234, dailyChange: 0, observedAt },
   oil: { price: null, dailyChange: null, observedAt: null },
+  usd: { price: 119.25, dailyChange: -0.5, observedAt },
 };
 const calculatedAt = Date.parse("2026-12-05T12:15:00Z");
-globalThis[modelsKey] = Object.fromEntries(["gold", "silver", "copper", "oil"].map((commodity, index) => [commodity, {
+globalThis[modelsKey] = Object.fromEntries(["gold", "silver", "copper", "oil", "usd"].map((commodity, index) => [commodity, {
   calculatedAt,
   summary: index === 0
     ? { score: null, status: "unavailable", statusLabel: "Unavailable", classification: "", positiveDrivers: [], negativeDrivers: [], effectiveCoverage: 0 }
     : { score: 60, status: "bullish", statusLabel: "Bullish", classification: "Supportive", positiveDrivers: [{ name: "Demand", contribution: 5 }], negativeDrivers: [{ name: "Dollar", contribution: -8 }], effectiveCoverage: 75 },
 }]));
 
-test("market overview combines the existing quote and cached score for each commodity", async () => {
+test("market overview combines each market value and cached score", async () => {
   globalThis[callsKey] = { quotes: [], models: [] };
   const $ = load(renderToStaticMarkup(await HomeMarketOverview({ locale: "en" })));
   assert.equal($("h2").text(), "Prices & macro scores");
-  assert.deepEqual($(".home-market-move-heading h3").map((_, el) => $(el).text()).get(), ["Gold", "Silver", "Copper", "Oil"]);
-  assert.deepEqual($(".home-market-move").map((_, el) => $(el).attr("href")).get(), ["/gold", "/silver", "/copper", "/oil"]);
-  assert.deepEqual($(".home-market-move-price strong").map((_, el) => $(el).text()).get(), ["$2,500.50 / oz", "$30.75 / oz", "$4.123 / lb", "Price unavailable"]);
-  assert.deepEqual($(".home-market-move-change").map((_, el) => $(el).text()).get(), ["+1.25%", "-2.50%", "0.00%", "Change unavailable"]);
-  assert.deepEqual($(".home-macro-score-value").map((_, el) => $(el).text()).get(), ["—", "60/100", "60/100", "60/100"]);
+  assert.deepEqual($(".home-market-move-heading h3").map((_, el) => $(el).text()).get(), ["Gold", "Silver", "Copper", "Oil", "USD"]);
+  assert.deepEqual($(".home-market-move").map((_, el) => $(el).attr("href")).get(), ["/gold", "/silver", "/copper", "/oil", "/usd"]);
+  assert.deepEqual($(".home-market-move-price strong").map((_, el) => $(el).text()).get(), ["$2,500.50 / oz", "$30.75 / oz", "$4.123 / lb", "Price unavailable", "119.25 index points"]);
+  assert.deepEqual($(".home-market-move-change").map((_, el) => $(el).text()).get(), ["+1.25%", "-2.50%", "0.00%", "Change unavailable", "-0.50%"]);
+  assert.deepEqual($(".home-macro-score-value").map((_, el) => $(el).text()).get(), ["—", "60/100", "60/100", "60/100", "60/100"]);
   assert.match($(".home-score-context").eq(1).text(), /75%/);
   assert.match($(".home-score-context").eq(1).text(), /Dollar/);
   assert.match($(".home-market-move-price .home-market-move-time").first().text(), /Dec 4, 2026.*20:30.*UTC/);
   assert.match($(".home-market-move-score .home-market-move-time").first().text(), /Dec 5, 2026.*12:15.*UTC/);
-  assert.equal($(".home-market-move-price .home-market-move-time").last().text(), "Observation time unavailable");
+  assert.equal($(".home-market-move-price .home-market-move-time").eq(3).text(), "Observation time unavailable");
   assert.match($(".home-market-moves-note").text(), /previous session close/);
   assert.doesNotMatch($(".home-market-moves-note").text(), /Yahoo Finance|Weighted macro signals/);
-  assert.deepEqual(globalThis[callsKey].quotes, ["gold", "silver", "copper", "oil"]);
-  assert.deepEqual(globalThis[callsKey].models, ["gold", "silver", "copper", "oil"].map((commodity) => [commodity, "en"]));
+  assert.deepEqual(globalThis[callsKey].quotes, ["gold", "silver", "copper", "oil", "usd"]);
+  assert.deepEqual(globalThis[callsKey].models, ["gold", "silver", "copper", "oil", "usd"].map((commodity) => [commodity, "en"]));
 });
 
 test("market overview is localized in Turkish", async () => {
   globalThis[callsKey] = { quotes: [], models: [] };
   const $ = load(renderToStaticMarkup(await HomeMarketOverview({ locale: "tr" })));
   assert.equal($("h2").text(), "Fiyatlar ve makro puanlar");
-  assert.deepEqual($(".home-market-move-heading h3").map((_, el) => $(el).text()).get(), ["Altın", "Gümüş", "Bakır", "Petrol"]);
+  assert.deepEqual($(".home-market-move-heading h3").map((_, el) => $(el).text()).get(), ["Altın", "Gümüş", "Bakır", "Petrol", "ABD Doları"]);
   assert.equal($(".home-market-move-price strong").first().text(), "$2.500,50 / oz");
   assert.equal($(".home-market-move-change").first().text(), "+1,25%");
-  assert.equal($(".home-market-move-change").last().text(), "Değişim mevcut değil");
+  assert.equal($(".home-market-move-change").eq(3).text(), "Değişim mevcut değil");
   assert.doesNotMatch($(".home-market-moves-note").text(), /Yahoo Finance|Ağırlıklı makro sinyaller/);
 });

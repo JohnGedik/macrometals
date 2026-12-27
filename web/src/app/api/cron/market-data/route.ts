@@ -7,7 +7,7 @@ import { revalidateTag } from "next/cache";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const commodities = ["gold", "silver", "copper", "oil"] as const;
+const commodities = ["gold", "silver", "copper", "oil", "usd"] as const;
 
 async function refresh(request: Request) {
   const secret = process.env.CRON_SECRET;

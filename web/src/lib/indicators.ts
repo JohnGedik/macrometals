@@ -17,7 +17,7 @@ import { wgcCentralBankCountryObservations, wgcEtfSeriesId, wgcObservationFeeds 
 import { silverIndustrialFeed, silverSolarFeed, silverMineFeed, silverEtpFeed } from "@/lib/silver-industrial-observations";
 import { cftcGoldCotApiUrl, cftcGoldCotSourceUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
 import { silverEtpSeriesId } from "@/lib/silver-industrial-parser";
-import { gprDownloadUrl, gprSeriesId, parseDailyGprRows } from "@/lib/gpr";
+import { gprDownloadUrl, gprSeriesId, gprSourceUrl, parseDailyGprRows } from "@/lib/gpr";
 import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDependency } from "@/lib/derived-data";
 import { getEiaOilFeeds } from "@/lib/eia-oil";
 import { getChinaPmiFeed, getCopperFeeds } from "@/lib/copper-data";
@@ -322,6 +322,21 @@ async function loadMarketSeries(symbol: string, interval = "1wk", range = "5y", 
   }
 
 export async function getCommodityMarketMove(config: CommodityConfiguration) {
+  if (config.commodity === "usd") {
+    const series = await getFredSeries("DTWEXBGS");
+    const latest = series?.points.at(-1);
+    const checkedAt = Date.now() / 1000;
+    const fresh = latest !== undefined && checkedAt >= latest.time && checkedAt - latest.time <= 14 * 86400;
+    const previous = series?.points.at(-2);
+    const dailyChange = fresh && previous && latest.time - previous.time <= 7 * 86400 && previous.value !== 0
+      ? ((latest.value - previous.value) / Math.abs(previous.value)) * 100
+      : null;
+    return {
+      price: fresh ? latest.value : null,
+      dailyChange: dailyChange !== null && Number.isFinite(dailyChange) ? dailyChange : null,
+      observedAt: fresh ? latest.time : null,
+    };
+  }
   const series = await getMarketComparisonSeries(config.market.symbol);
   const dailyChange = series ? quoteDailyChange(series) : null;
   const observedAt = series?.hasLiveQuote ? series.currentTime ?? null : series?.points.at(-1)?.time ?? null;
@@ -951,7 +966,7 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
     [...requestedSources].some((source) => source.startsWith("eia-oil-")) ? getEiaOilFeeds() : Promise.resolve({}),
     [...requestedSources].some((source) => source.startsWith("copper-") || source === "china-pmi") ? getCopperFeeds() : Promise.resolve({}),
     requestedSources.has("jodi-refinery") ? getJodiRefineryFeed() : Promise.resolve(null),
-    getMarketSeries(config.market.symbol, "1d", "5y"),
+    config.commodity === "usd" ? Promise.resolve(null) : getMarketSeries(config.market.symbol, "1d", "5y"),
     config.commodity === "silver" ? getMarketSeries("SLV", "1d", "5y") : Promise.resolve(null),
   ]);
   const checkedAt = Date.now() / 1000;
@@ -1026,7 +1041,9 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
       };
     })()
     : resolvedConfig;
-  return presentCommodityModel(withPriceRelationships(calculationConfig, market?.points ?? []), locale);
+  return presentCommodityModel(config.commodity === "usd"
+    ? calculationConfig
+    : withPriceRelationships(calculationConfig, market?.points ?? []), locale);
 }
 
 function contextDataHealth(card: IndicatorCardData, commodity: string): IndicatorDataHealth {
@@ -1106,8 +1123,52 @@ async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): P
     });
 }
 
-async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil", locale: Locale, loadRealYields: typeof getRealYieldSeries) {
+async function getUsdContextIndicators(locale: Locale) {
+  const series = await getGprSeries();
+  const checkedAt = Date.now() / 1000;
+  const latest = series?.points.at(-1);
+  const rights = getSourceRights("gpr", gprSeriesId);
+  const fresh = latest !== undefined && checkedAt >= latest.time && checkedAt - latest.time <= 7 * 86400;
+  const change = percentageChange(series?.points ?? null);
   const t = messages[locale].macro;
+  const card = makeCard(
+    locale,
+    "usd",
+    "usd-gpr-context",
+    t.usdGprContextName,
+    fresh && latest ? `${number(latest.value, locale, 1)} ${t.indexPoints}` : "—",
+    fresh ? trend(change, 10) : "unavailable",
+    fresh ? "neutral" : "unavailable",
+    t.usdGprContextExplanation,
+    {
+      group: "context",
+      chart: {
+        points: fresh && series ? lastYearPoints(series.points) : [],
+        unit: t.indexPoints,
+        digits: 1,
+        label: t.lastYear,
+        zeroBaseline: false,
+      },
+      dataHealth: {
+        kind: "sourced",
+        status: !rights.allowed || !latest ? "unavailable" : fresh ? "fresh" : "stale",
+        source: "Caldara and Iacoviello · Daily Recent GPR (CC BY 4.0)",
+        url: gprSourceUrl,
+        frequency: "daily",
+        observedAt: latest?.time ?? null,
+        checkedAt,
+        maxAgeDays: 7,
+        freshnessBasis: "observation-age",
+        rights: [rights.disclosure],
+      },
+    },
+  );
+  return { cards: [card], source: t.usdSource };
+}
+
+async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil" | "usd", locale: Locale, loadRealYields: typeof getRealYieldSeries) {
+  const t = messages[locale].macro;
+  if (metal === "usd") return getUsdContextIndicators(locale);
   if (metal === "oil") return getOilIndicators(locale);
   const historyRange = metal === "gold" ? "10y" : "5y";
   const [dollar, gold, silver, oil, sp500, realYields, copper, chinaPmi, gld, slv] = await Promise.all([
@@ -1544,6 +1605,36 @@ export async function getCommodityHeaderData(
   config: CommodityConfiguration,
   reportMarketErrors = false,
 ): Promise<CommodityHeaderData> {
+  if (config.commodity === "usd") {
+    const series = await getFredSeries("DTWEXBGS");
+    const points = series?.points ?? [];
+    const latest = points.at(-1);
+    const checkedAt = Date.now() / 1000;
+    const fresh = latest !== undefined && checkedAt >= latest.time && checkedAt - latest.time <= 14 * 86400;
+    const previous = points.at(-2);
+    const dailyChange = fresh && previous && latest.time - previous.time <= 7 * 86400 && previous.value !== 0
+      ? ((latest.value - previous.value) / Math.abs(previous.value)) * 100
+      : null;
+    const yearStart = latest ? latest.time - 365 * 86400 : 0;
+    const yearPoints = fresh ? points.filter((point) => point.time >= yearStart && point.time <= latest!.time) : [];
+    const yearFirst = yearPoints[0];
+    const oneYearReturn = latest && yearFirst && yearFirst.value !== 0
+      ? ((latest.value - yearFirst.value) / Math.abs(yearFirst.value)) * 100
+      : null;
+    return {
+      price: fresh ? latest.value : null,
+      chinaPremium: undefined,
+      dailyChange: dailyChange !== null && Number.isFinite(dailyChange) ? dailyChange : null,
+      oneYearReturn: oneYearReturn !== null && Number.isFinite(oneYearReturn) ? oneYearReturn : null,
+      high52Week: yearPoints.length ? Math.max(...yearPoints.map((point) => point.value)) : null,
+      low52Week: yearPoints.length ? Math.min(...yearPoints.map((point) => point.value)) : null,
+      observedAt: latest?.time ?? null,
+      unit: "index",
+      points: yearPoints,
+      history: points,
+      rights: [getSourceRights("fred", "DTWEXBGS").disclosure],
+    };
+  }
   const spec = config.market;
   const premiumSource = config.commodity === "gold"
     ? await loadChinaPremium("gold")

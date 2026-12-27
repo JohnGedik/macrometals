@@ -25,15 +25,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return {
     title: locale === "tr"
-      ? "Altın, Gümüş, Bakır ve Petrol Analizi | Macro Metals Monitor"
+      ? "Altın, Gümüş, Bakır, Petrol ve ABD Doları Analizi | Macro Metals Monitor"
       : locale === "es"
-        ? "Análisis de Oro, Plata, Cobre y Petróleo | Macro Metals Monitor"
-        : "Gold, Silver, Copper & Oil Analysis | Macro Metals Monitor",
+        ? "Análisis de Oro, Plata, Cobre, Petróleo y Dólar | Macro Metals Monitor"
+        : "Gold, Silver, Copper, Oil & U.S. Dollar Analysis | Macro Metals Monitor",
     description: locale === "tr"
-      ? "Altın, gümüş, bakır ve petrol piyasalarını fiyatlar, şeffaf makro göstergeler ve kanıta dayalı bağımsız analizle inceleyin."
+      ? "Altın, gümüş, bakır, petrol ve ABD doları piyasalarını fiyatlar, şeffaf makro göstergeler ve kanıta dayalı bağımsız analizle inceleyin."
       : locale === "es"
-        ? "Análisis macro independiente del oro, la plata, el cobre y el petróleo, con precios de mercado, indicadores transparentes y contexto basado en datos."
-        : "Independent macro analysis of gold, silver, copper, and oil, connecting market prices with transparent indicators and evidence-led research.",
+        ? "Análisis macro independiente del oro, la plata, el cobre, el petróleo y el dólar estadounidense, con niveles de mercado, indicadores transparentes y contexto basado en datos."
+        : "Independent macro analysis of gold, silver, copper, oil, and the U.S. dollar, connecting market levels with transparent indicators and evidence-led research.",
     alternates: localizedAlternates("/", locale),
   };
 }

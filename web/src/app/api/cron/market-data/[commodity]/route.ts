@@ -20,7 +20,7 @@ async function refresh(request: Request, { params }: RouteContext) {
   }
 
   const { commodity } = await params;
-  if (!["gold", "silver", "copper", "oil"].includes(commodity)) {
+  if (!["gold", "silver", "copper", "oil", "usd"].includes(commodity)) {
     return Response.json({ error: "Unknown commodity" }, {
       status: 404, headers: { "Cache-Control": "no-store" },
     });

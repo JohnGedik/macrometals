@@ -68,7 +68,7 @@ The owner reports email approvals covering a 15-minute server-side cache of the 
 
 ## Required Feed Coverage
 
-This inventory covers the configured Gold, Silver, Copper, and Oil macro factors and their existing/planned market-context inputs. Candidate sources are not confirmed live feeds. For every pending record, the exact grant, attribution wording/link, effective and expiry/review dates, and reviewer/owner remain to be recorded. No permission flag, adapter, or score approval is enabled by adding a record.
+This inventory covers the configured Gold, Silver, Copper, Oil, and USD dashboard factors and their existing/planned market-context inputs. Candidate sources are not confirmed live feeds. For every pending record, the exact grant, attribution wording/link, effective and expiry/review dates, and reviewer/owner remain to be recorded. No permission flag, adapter, or score approval is enabled by adding a record.
 
 | Dashboard | Required input | Register record(s) |
 | --- | --- | --- |
@@ -81,6 +81,7 @@ This inventory covers the configured Gold, Silver, Copper, and Oil macro factors
 | Copper | Real rates; broad-dollar factor | FRED-DFII10-PUBLIC; FRED-DTWEXBGS-PUBLIC |
 | Oil | Global demand; global supply; OECD commercial inventories; OPEC spare capacity; global refinery throughput | OIL-GLOBAL-DEMAND; OIL-GLOBAL-SUPPLY; OIL-OECD-COMMERCIAL-INVENTORIES; OIL-OPEC-SPARE-CAPACITY; OIL-GLOBAL-REFINERY-THROUGHPUT |
 | Oil | Dollar factor; geopolitical risk; WTI positioning; weekly U.S. crude inventory context; futures curve | FRED-DTWEXBGS-PUBLIC for the broad-dollar factor; GPR-CALDARA-IACOVIELLO; CFTC-COT-WTI; EIA-WCESTUS1; WTI-FUTURES-CURVE |
+| USD | Broad-dollar momentum; U.S. real-yield change; geopolitical-risk context (not scored) | FRED-DTWEXBGS-PUBLIC; FRED-DFII10-PUBLIC; GPR-CALDARA-IACOVIELLO |
 | Shared market context | Gold, Silver, Copper, WTI, and Brent futures; ICE DXY; S&P 500 | YAHOO-AUTOMATION and MARKET-DISTRIBUTION for GC=F, SI=F, HG=F, CL=F, BZ=F, DX-Y.NYB, and ^GSPC; instrument-specific scope must be covered |
 | Gold price alternatives | Stooq XAUUSD; LBMA Gold Price AM/PM | STOOQ-XAUUSD-QUOTE; IBA-LBMA-GOLD-PRICE; these are alternatives, not extra mandatory feeds |
 | Derived context | Price momentum, returns, ratios, stress measures, and correlations | Applicable underlying price/rate/dollar records above; PRICE-RELATIONSHIPS evidence is derived from aligned histories. Document aligned dates, transformations, sample count and windows; no independent raw feed is implied |
