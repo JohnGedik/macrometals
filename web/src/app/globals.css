@@ -3040,6 +3040,23 @@ textarea:focus-visible {
   font-size: 15px;
 }
 
+.article-hero-dashboard-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 0 16px;
+  background: var(--yellow);
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.article-hero-dashboard-link:hover {
+  background: var(--paper-light);
+}
+
 .article-author-line {
   display: flex;
   align-items: center;

@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:articles": "node --experimental-strip-types --experimental-test-module-mocks --test src/lib/editorial-content.test.mjs src/lib/article-locales.test.mjs src/lib/article-speech.test.mjs src/lib/article-title.test.mjs src/app/write/actions.test.mjs",
+    "test:articles": "node --experimental-strip-types --experimental-test-module-mocks --test src/lib/editorial-content.test.mjs src/lib/article-locales.test.mjs src/lib/article-speech.test.mjs src/lib/article-title.test.mjs src/app/write/actions.test.mjs src/lib/article-page.test.mjs",
     "test:newsletter": "node --experimental-strip-types --test src/lib/newsletter-email.test.mjs",
     "test:locale": "node --experimental-strip-types --test src/lib/locale-preference.test.mjs",
     "test:diagnostics": "node --experimental-strip-types --test src/lib/supabase/diagnostics.test.mjs src/lib/supabase/server.test.mjs src/lib/live-news.test.mjs src/lib/commodity-quiz-leaderboard.test.mjs src/lib/market-data-store.test.mjs",

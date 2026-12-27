@@ -159,6 +159,9 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
           <h1 lang={article.language}><ArticleTitle markdown={article.titleMarkdown ?? article.title} /></h1>
           <ArticleSpeech key={`${article.id}-${article.language ?? locale}-${locale}`} bodyId="article-body" language={article.language ?? locale} locale={locale} />
           <p className="article-deck" lang={article.language}>{article.summary}</p>
+          {commodity && <Link className="article-hero-dashboard-link" href={localePath(`/${commodity}`, locale)} prefetch={false}>
+            {locale === "tr" ? `${commodityLabel} dashboardunu keşfedin` : locale === "es" ? `Explora el panel de ${commodityLabel}` : `Explore the ${commodityLabel} dashboard`} <span aria-hidden="true">→</span>
+          </Link>}
           <div className="article-author-line"><Avatar name={article.author.displayName} imageUrl={article.author.avatarUrl} /><div><Link href={article.author.username ? `/profile/${article.author.username}` : `/author/${article.author.slug}`}>{article.author.displayName}</Link><span>{new Date(article.publishedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}{Date.parse(article.updatedAt) > Date.parse(article.publishedAt) && <> · {locale === "tr" ? "Güncellendi" : locale === "es" ? "Actualizado" : "Updated"} {new Date(article.updatedAt).toLocaleDateString(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</>} · {Math.max(1, Math.ceil(article.body.trim().split(/\s+/).length / 225))} {t.readingTime}</span></div></div>
         </div>
       </header>
