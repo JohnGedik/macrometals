@@ -18,6 +18,8 @@ import { LiveNewsColumn } from "@/components/live-news-column";
 import { topicPath } from "@/lib/topic-path";
 import { localizedAlternates } from "@/lib/seo";
 import { ReturningReaderActivities } from "@/components/returning-reader-activities";
+import { UsDebtClock } from "@/components/us-debt-clock";
+import { getUsDebtSnapshot, type UsDebtSnapshot } from "@/lib/us-debt";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -41,6 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const locale = await getLocale();
   const t = messages[locale].home;
+  const debtSnapshot = getUsDebtSnapshot();
 
   return (
     <>
@@ -51,11 +54,12 @@ export default async function HomePage() {
           <h1 id="home-title">{t.introTitle}</h1>
         </div>
         <div className="home-intro-summary">
-          <p>{t.introSummary}</p>
           <div className="home-intro-actions">
-            <Link className="button-primary" href="#market-overview">{t.viewSignals} <ArrowDownRight size={16} /></Link>
             <Link className="home-intro-secondary" href="#market-context">{t.compareMarkets} <ArrowUpRight size={15} /></Link>
           </div>
+          <Suspense fallback={<div className="home-debt-loading" role="status">{locale === "tr" ? "Borç saati yükleniyor." : locale === "es" ? "Cargando el reloj de deuda." : "Loading debt clock."}</div>}>
+            <HomeDebtClock snapshot={debtSnapshot} locale={locale} />
+          </Suspense>
         </div>
       </section>
       <ReturningReaderActivities locale={locale} />
@@ -93,7 +97,7 @@ export default async function HomePage() {
               <span className="home-secondary-action">{t.exploreRisk}</span>
             </summary>
             <Suspense fallback={<MacroDataLoading className="home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
-              <HomeGeopolitics locale={locale} />
+              <HomeGeopolitics locale={locale} debtSnapshot={debtSnapshot} />
             </Suspense>
           </details>
         </div>
@@ -124,6 +128,10 @@ export default async function HomePage() {
       </section>
     </>
   );
+}
+
+async function HomeDebtClock({ snapshot, locale }: { snapshot: Promise<UsDebtSnapshot | null>; locale: Locale }) {
+  return <UsDebtClock snapshot={await snapshot} locale={locale} compact />;
 }
 
 async function HomeArticles({ locale }: { locale: Locale }) {

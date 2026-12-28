@@ -1,7 +1,7 @@
 import { GeopoliticsIndicatorGrid, loadGeopoliticsIndicators } from "@/components/geopolitics-indicators";
 import { UsDebtClock } from "@/components/us-debt-clock";
 import type { Locale } from "@/lib/i18n";
-import { getUsDebtSnapshot } from "@/lib/us-debt";
+import type { UsDebtSnapshot } from "@/lib/us-debt";
 
 const copy = {
   en: {
@@ -14,9 +14,9 @@ const copy = {
   },
 } as const;
 
-export async function HomeGeopolitics({ locale }: { locale: Locale }) {
-  const [debtSnapshot, cards] = await Promise.all([
-    getUsDebtSnapshot(),
+export async function HomeGeopolitics({ locale, debtSnapshot }: { locale: Locale; debtSnapshot: Promise<UsDebtSnapshot | null> }) {
+  const [snapshot, cards] = await Promise.all([
+    debtSnapshot,
     loadGeopoliticsIndicators(locale, ["geopolitical-risk", "real-rates"]),
   ]);
   const t = copy[locale === "es" ? "en" : locale];
@@ -26,7 +26,7 @@ export async function HomeGeopolitics({ locale }: { locale: Locale }) {
       <div className="section-heading">
         <div><p className="eyebrow">{t.eyebrow}</p><h2 id="home-geopolitics-title">{t.title}</h2></div>
       </div>
-      <UsDebtClock snapshot={debtSnapshot} locale={locale} />
+      <UsDebtClock snapshot={snapshot} locale={locale} />
       <GeopoliticsIndicatorGrid
         locale={locale}
         cards={cards}

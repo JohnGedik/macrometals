@@ -30,12 +30,18 @@ const copy = {
   },
 } as const;
 
+const compactCopy = {
+  en: { title: "U.S. Debt Clock", source: "U.S. Treasury data", unavailable: copy.en.unavailable },
+  tr: { title: "ABD Borç Saati", source: "ABD Hazine verileri", unavailable: copy.tr.unavailable },
+  es: { title: "Reloj de deuda de EE. UU.", source: "Datos del Tesoro de EE. UU.", unavailable: "Los datos de deuda del Tesoro no están disponibles temporalmente." },
+} as const;
+
 function estimateDebt(snapshot: UsDebtSnapshot) {
   const secondsElapsed = Math.max(0, (Date.now() - Date.parse(snapshot.capturedAt)) / 1000);
   return snapshot.amount + (snapshot.dailyChange / 86_400) * secondsElapsed;
 }
 
-export function UsDebtClock({ snapshot, locale }: { snapshot: UsDebtSnapshot | null; locale: Locale }) {
+export function UsDebtClock({ snapshot, locale, compact = false }: { snapshot: UsDebtSnapshot | null; locale: Locale; compact?: boolean }) {
   const t = copy[locale === "es" ? "en" : locale];
   const [amount, setAmount] = useState(() => snapshot?.amount ?? 0);
 
@@ -47,7 +53,7 @@ export function UsDebtClock({ snapshot, locale }: { snapshot: UsDebtSnapshot | n
     return () => window.clearInterval(interval);
   }, [snapshot]);
 
-  const localeName = locale === "tr" ? "tr-TR" : "en-US";
+  const localeName = locale === "tr" ? "tr-TR" : locale === "es" && compact ? "es-ES" : "en-US";
   const currency = new Intl.NumberFormat(localeName, {
     style: "currency",
     currency: "USD",
@@ -58,6 +64,21 @@ export function UsDebtClock({ snapshot, locale }: { snapshot: UsDebtSnapshot | n
     ? new Intl.DateTimeFormat(localeName, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
       .format(new Date(`${snapshot.recordDate}T00:00:00Z`))
     : null;
+
+  if (compact) {
+    const text = compactCopy[locale];
+    return (
+      <article className="home-debt-clock" aria-label={text.title}>
+        <h2>{text.title}</h2>
+        {snapshot ? <>
+          <p className="home-debt-clock-value">{currency.format(Math.round(amount))}</p>
+          <a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">
+            {text.source} · {asOf}<ExternalLink size={12} />
+          </a>
+        </> : <p className="home-debt-clock-error" role="status">{text.unavailable}</p>}
+      </article>
+    );
+  }
 
   return (
     <article className={`us-debt-clock${snapshot ? "" : " us-debt-clock--unavailable"}`}>

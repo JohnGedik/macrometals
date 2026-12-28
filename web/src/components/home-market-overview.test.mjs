@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import ts from "typescript";
@@ -37,6 +38,7 @@ registerHooks({
 });
 
 const { HomeMarketOverview } = await import("./home-market-overview.tsx");
+const { UsDebtClock } = await import("./us-debt-clock.tsx");
 const observedAt = Date.parse("2026-12-04T20:30:00Z") / 1000;
 globalThis[valuesKey] = {
   gold: { price: 2500.5, dailyChange: 1.25, observedAt },
@@ -51,6 +53,28 @@ globalThis[modelsKey] = Object.fromEntries(["gold", "silver", "copper", "oil"].m
     ? { score: null, status: "unavailable", statusLabel: "Unavailable", classification: "", positiveDrivers: [], negativeDrivers: [], effectiveCoverage: 0 }
     : { score: 60, status: "bullish", statusLabel: "Bullish", classification: "Supportive", positiveDrivers: [{ name: "Demand", contribution: 5 }], negativeDrivers: [{ name: "Dollar", contribution: -8 }], effectiveCoverage: 75 },
 }]));
+
+test("compact debt clock displays the amount and Treasury data date", () => {
+  const snapshot = {
+    amount: 38_000_000_000_000,
+    dailyChange: 1_000_000_000,
+    recordDate: "2026-12-04",
+    capturedAt: "2026-12-05T12:00:00.000Z",
+    sourceUrl: "https://fiscaldata.treasury.gov/",
+    points: [],
+  };
+  const $ = load(renderToStaticMarkup(createElement(UsDebtClock, { snapshot, locale: "en", compact: true })));
+  assert.equal($(".home-debt-clock-value").text(), "$38,000,000,000,000");
+  assert.match($(".home-debt-clock a").text(), /U.S. Treasury data.*December 4, 2026/);
+  assert.equal($(".home-debt-clock a").attr("href"), snapshot.sourceUrl);
+  assert.doesNotMatch($(".home-debt-clock").text(), /estimated|live/i);
+});
+
+test("compact debt clock reports unavailable data", () => {
+  const $ = load(renderToStaticMarkup(createElement(UsDebtClock, { snapshot: null, locale: "es", compact: true })));
+  assert.match($('[role="status"]').text(), /no están disponibles/);
+  assert.equal($(".home-debt-clock-value").length, 0);
+});
 
 test("market overview combines the existing quote and cached score for each commodity", async () => {
   globalThis[callsKey] = { quotes: [], models: [] };
