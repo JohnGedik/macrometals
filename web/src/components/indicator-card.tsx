@@ -121,7 +121,7 @@ export function IndicatorCard({ card, locale, comparisonCards }: {
       </section>}
       {card.dataHealth && <IndicatorDataHealth health={card.dataHealth} locale={locale} exclusionReason={card.scoreExclusion} />}
       <PriceRelationship commodityName={card.commodityName} indicatorName={card.name} indicatorId={card.id} correlation={card.priceCorrelation}
-        evidence={card.priceRelationshipEvidence} locale={locale} />
+        evidence={card.priceRelationshipEvidence} benchmark={card.priceRelationshipBenchmark} locale={locale} />
       {card.provenance && <p className="indicator-source">{card.provenance}</p>}
     </article>
   );

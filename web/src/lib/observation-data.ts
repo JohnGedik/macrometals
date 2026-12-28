@@ -29,6 +29,7 @@ export type FredSeriesDefinition = {
   multiplier: number;
   measurement: "stock" | "rate" | "index";
   seasonalAdjustment: "SA" | "NSA";
+  geography?: string;
 };
 
 export const fredSeriesDefinitions = {
@@ -37,6 +38,8 @@ export const fredSeriesDefinitions = {
   T10YIE: { seriesId: "T10YIE", frequency: "daily", rawUnit: "percent", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA" },
   M2SL: { seriesId: "M2SL", frequency: "monthly", rawUnit: "USD billions", normalizedUnit: "USD trillions", multiplier: 0.001, measurement: "stock", seasonalAdjustment: "SA" },
   DTWEXBGS: { seriesId: "DTWEXBGS", frequency: "daily", rawUnit: "index points (Jan 2006=100)", normalizedUnit: "index points", multiplier: 1, measurement: "index", seasonalAdjustment: "NSA" },
+  IRLTLT01USM156N: { seriesId: "IRLTLT01USM156N", frequency: "monthly", rawUnit: "percent", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA", geography: "United States" },
+  IRLTLT01DEM156N: { seriesId: "IRLTLT01DEM156N", frequency: "monthly", rawUnit: "percent", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA", geography: "Germany" },
 } satisfies Record<string, FredSeriesDefinition>;
 
 function validDate(date: string) {
@@ -93,7 +96,7 @@ export function parseFredObservations(csv: string, definition: FredSeriesDefinit
       reportingPeriod: { start, end, label: definition.frequency === "monthly" ? start.slice(0, 7) : start, frequency: definition.frequency },
       provenance: {
         provider: "FRED", seriesId: definition.seriesId, sourceUrl: `https://fred.stlouisfed.org/series/${definition.seriesId}`, sourceDate,
-        retrievedAt, publishedAt: null, vintage: null, revisionStatus: "unknown", valueType: "reported", geography: "United States",
+        retrievedAt, publishedAt: null, vintage: null, revisionStatus: "unknown", valueType: "reported", geography: definition.geography ?? "United States",
         measurement: definition.measurement, rawValue, rawUnit: definition.rawUnit, normalizedUnit: definition.normalizedUnit,
         multiplier: definition.multiplier, seasonalAdjustment: definition.seasonalAdjustment,
         aggregation: definition.frequency === "monthly" ? "monthly-average" : "daily-observation",

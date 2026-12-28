@@ -15,7 +15,7 @@ import { fredArchivePermitted, getSourceRights, type SourceRightsDisclosure } fr
 import { hydrateCommodityObservations } from "@/lib/commodity-data";
 import { wgcCentralBankCountryObservations, wgcEtfSeriesId, wgcObservationFeeds } from "@/lib/wgc-gold-observations";
 import { silverIndustrialFeed, silverSolarFeed, silverMineFeed, silverEtpFeed } from "@/lib/silver-industrial-observations";
-import { cftcGoldCotApiUrl, cftcGoldCotSourceUrl, cftcCotDefinitions, parseCftcManagedMoney } from "@/lib/cftc-cot";
+import { cftcGoldCotApiUrl, cftcGoldCotSourceUrl, cftcCotDefinitions, cftcUsdCotDefinition, parseCftcManagedMoney, parseCftcUsdPositioning } from "@/lib/cftc-cot";
 import { silverEtpSeriesId } from "@/lib/silver-industrial-parser";
 import { gprDownloadUrl, gprSeriesId, gprSourceUrl, parseDailyGprRows } from "@/lib/gpr";
 import { currentStressIndex, derivedDataHealth, stressIndexAt, type DerivedDependency } from "@/lib/derived-data";
@@ -65,6 +65,7 @@ export type IndicatorCardData = {
   effectiveWeight?: number;
   weightMultiplier?: number;
   commodityName?: string;
+  priceRelationshipBenchmark?: "usd-index";
   priceCorrelation?: number;
   priceRelationshipEvidence?: PriceRelationshipEvidence;
   dataHealth?: IndicatorDataHealth;
@@ -382,8 +383,9 @@ async function getFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Prom
 
 async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Promise<Series | null> {
   const storedSeriesId = `fred:${seriesId}`;
+  const usdRateComparison = seriesId === "IRLTLT01USM156N" || seriesId === "IRLTLT01DEM156N";
   if (!getSourceRights("fred", seriesId).allowed) return null;
-  if (!refreshingMarketData()) {
+  if (!usdRateComparison && !refreshingMarketData()) {
     const stored = await readStoredMarketSeries<Series>(storedSeriesId);
     if (stored) return stored.state;
     const cached = fredSeriesMemory.get(seriesId);
@@ -448,25 +450,53 @@ async function loadFredSeries(seriesId: keyof typeof fredSeriesDefinitions): Pro
       return null;
     }
     const [archive, release] = await Promise.all([
-      process.env.SOURCE_ARCHIVE_ENABLED === "true" && fredArchivePermitted(seriesId)
+      !usdRateComparison && process.env.SOURCE_ARCHIVE_ENABLED === "true" && fredArchivePermitted(seriesId)
         ? archiveSourceSnapshot(createSourceSnapshot(rawCsv, fredSeriesDefinitions[seriesId], capturedAt))
         : Promise.resolve({ status: "disabled" as const }),
       seriesId === "M2SL" ? getH6ReleaseEvidence(points.at(-1)!) : Promise.resolve(undefined),
     ]);
     const series = { current: points.at(-1)!.value, currentTime: points.at(-1)!.time, points, archive, release };
-    fredSeriesMemory.set(seriesId, series);
-    await captureMarketSeriesInBackground(storedSeriesId, {
-      provider: "FRED",
-      frequency: fredSeriesDefinitions[seriesId].frequency,
-      unit: fredSeriesDefinitions[seriesId].normalizedUnit,
-      sourceUrl: `https://fred.stlouisfed.org/series/${seriesId}`,
-    }, series);
+    if (!usdRateComparison) {
+      fredSeriesMemory.set(seriesId, series);
+      await captureMarketSeriesInBackground(storedSeriesId, {
+        provider: "FRED",
+        frequency: fredSeriesDefinitions[seriesId].frequency,
+        unit: fredSeriesDefinitions[seriesId].normalizedUnit,
+        sourceUrl: `https://fred.stlouisfed.org/series/${seriesId}`,
+      }, series);
+    }
     return series;
   } catch (error) {
     if (error instanceof MarketDataCaptureError) throw error;
     console.error("FRED API request failed", { seriesId });
     return null;
   }
+}
+
+async function getUsdPositioningSeries(): Promise<Series | null> {
+  if (!getSourceRights("cftc", cftcUsdCotDefinition.seriesId).allowed) return null;
+  const url = new URL(cftcUsdCotDefinition.sourceUrl);
+  url.search = new URLSearchParams({
+    "$select": "report_date_as_yyyy_mm_dd,cftc_contract_market_code,lev_money_positions_long,lev_money_positions_short",
+    "$where": `cftc_contract_market_code='${cftcUsdCotDefinition.contractCode}'`,
+    "$order": "report_date_as_yyyy_mm_dd DESC",
+    "$limit": "650",
+  }).toString();
+  let failure = "unknown error";
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const points = parseCftcUsdPositioning(await response.json());
+      const latest = points.at(-1);
+      if (!latest) throw new Error("invalid or empty response");
+      return { current: latest.value, currentTime: latest.time, points };
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "unknown error";
+    }
+  }
+  console.error("CFTC USD index positioning request failed", { error: failure });
+  return null;
 }
 
 async function getCftcCotSeries(commodity: keyof typeof cftcCotDefinitions): Promise<Series | null> {
@@ -841,6 +871,7 @@ function makeCard(
 function presentCommodityCard(card: IndicatorCardData, config: CommodityConfiguration, locale: Locale) {
   const research = config.scoringPolicy?.mode === "research";
   const labeled = { ...card, commodityName: config.name[locale],
+    ...(config.commodity === "usd" ? { priceRelationshipBenchmark: "usd-index" as const } : {}),
     priceCorrelation: config.priceRelationships?.[card.id] ?? card.priceCorrelation,
     priceRelationshipEvidence: config.priceRelationshipEvidence?.[card.id] ?? card.priceRelationshipEvidence };
   return research ? labeled : hideUnverifiedSampleCard(labeled, locale);
@@ -852,12 +883,14 @@ function withPriceRelationships(
 ): CommodityConfiguration {
   const relationships: Record<string, number> = {};
   const evidence: Record<string, PriceRelationshipEvidence> = {};
+  const usdPriceTimes = config.commodity === "usd" ? new Set(pricePoints.map((point) => point.time)) : null;
   for (const indicator of config.indicators) {
     if (indicator.dataHealth?.kind !== "sourced"
         || indicator.dataHealth.status === "unavailable"
+        || (usdPriceTimes && (indicator.id === "dxy" || indicator.dataHealth.status !== "fresh"))
         || !indicator.observations?.length) continue;
     const result = calculatePriceRelationship(
-      indicator.observations,
+      usdPriceTimes ? indicator.observations.filter((point) => usdPriceTimes.has(point.time)) : indicator.observations,
       pricePoints,
       indicator.changeKind === "percentage" ? "percentage" : "difference",
     );
@@ -1041,9 +1074,10 @@ async function loadMacroScore(config: CommodityConfiguration, locale: Locale,
       };
     })()
     : resolvedConfig;
-  return presentCommodityModel(config.commodity === "usd"
-    ? calculationConfig
-    : withPriceRelationships(calculationConfig, market?.points ?? []), locale);
+  const latestDollar = dxy?.points.at(-1);
+  const dollarFresh = latestDollar && checkedAt >= latestDollar.time && checkedAt - latestDollar.time <= 14 * 86400;
+  const pricePoints = config.commodity === "usd" ? (dollarFresh ? dxy?.points ?? [] : []) : market?.points ?? [];
+  return presentCommodityModel(withPriceRelationships(calculationConfig, pricePoints), locale);
 }
 
 function contextDataHealth(card: IndicatorCardData, commodity: string): IndicatorDataHealth {
@@ -1124,11 +1158,16 @@ async function chinaPremiumCard(locale: Locale, commodity: "gold" | "silver"): P
 }
 
 async function getUsdContextIndicators(locale: Locale) {
-  const series = await getGprSeries();
+  const [series, dollar, usYields, germanYields, positioning] = await Promise.all([
+    getGprSeries(), getFredSeries("DTWEXBGS"), getFredSeries("IRLTLT01USM156N"),
+    getFredSeries("IRLTLT01DEM156N"), getUsdPositioningSeries(),
+  ]);
   const checkedAt = Date.now() / 1000;
   const latest = series?.points.at(-1);
+  const latestDollar = dollar?.points.at(-1);
   const rights = getSourceRights("gpr", gprSeriesId);
   const fresh = latest !== undefined && checkedAt >= latest.time && checkedAt - latest.time <= 7 * 86400;
+  const dollarFresh = latestDollar !== undefined && checkedAt >= latestDollar.time && checkedAt - latestDollar.time <= 14 * 86400;
   const change = percentageChange(series?.points ?? null);
   const t = messages[locale].macro;
   const card = makeCard(
@@ -1163,7 +1202,70 @@ async function getUsdContextIndicators(locale: Locale) {
       },
     },
   );
-  return { cards: [card], source: t.usdSource };
+  const pricePoints = dollarFresh ? dollar?.points ?? [] : [];
+  const priceTimes = new Set(pricePoints.map((point) => point.time));
+  const relationship = fresh
+    ? calculatePriceRelationship((card.chart?.points ?? []).filter((point) => priceTimes.has(point.time)), pricePoints, "percentage")
+    : null;
+  const usRights = getSourceRights("fred", "IRLTLT01USM156N");
+  const germanRights = getSourceRights("fred", "IRLTLT01DEM156N");
+  const positionRights = getSourceRights("cftc", cftcUsdCotDefinition.seriesId);
+  const usByTime = new Map((usYields?.points ?? []).map((point) => [point.time, point]));
+  const spreads = (germanYields?.points ?? []).flatMap((point) => {
+    const usPoint = usByTime.get(point.time);
+    return usPoint ? [{ time: point.time, value: usPoint.value - point.value, reportingPeriod: point.reportingPeriod }] : [];
+  });
+  const latestSpread = spreads.at(-1);
+  const spreadFresh = latestSpread !== undefined && monthlyPeriodIsRecent(latestSpread, checkedAt, 2);
+  const spreadChange = spreadFresh ? periodChange(spreads) : null;
+  const spreadCard = makeCard(locale, "usd", "usd-yield-gap", t.usdYieldGapName,
+    spreadFresh ? `${number(latestSpread.value, locale, 2)} pp` : "—",
+    trend(spreadChange, 0.1), spreadFresh ? "neutral" : "unavailable", t.usdYieldGapExplanation, {
+      group: "context",
+      chart: { points: spreadFresh ? lastYearPoints(spreads) : [], unit: " pp", digits: 2, label: t.usdMonthlyAverage, zeroBaseline: true },
+      dataHealth: {
+        kind: "sourced", status: !latestSpread ? "unavailable" : spreadFresh ? "fresh" : "stale",
+        source: "OECD · Monthly 10-year government bond yields, United States and Germany, via FRED",
+        url: "https://fred.stlouisfed.org/series/IRLTLT01DEM156N",
+        frequency: "monthly", observedAt: latestSpread?.time ?? null, checkedAt, maxLagMonths: 2,
+        reportingPeriod: latestSpread?.reportingPeriod, freshnessBasis: "reporting-lag",
+        rights: [usRights.disclosure, germanRights.disclosure],
+      },
+    });
+  const positionLatest = positioning?.points.at(-1);
+  const positionFresh = positionLatest !== undefined && checkedAt >= positionLatest.time && checkedAt - positionLatest.time <= 14 * 86400;
+  const positionChange = positionFresh ? periodChange(positioning?.points ?? null) : null;
+  const positionCard = makeCard(locale, "usd", "usd-cftc-position", t.usdPositionName,
+    positionFresh ? `${number(positionLatest.value, locale, 1)}${t.usdPositionUnit}` : "—",
+    trend(positionChange, 1), positionFresh ? "neutral" : "unavailable", t.usdPositionExplanation, {
+      group: "context",
+      chart: { points: positionFresh ? lastYearPoints(positioning?.points ?? []) : [], unit: t.usdPositionUnit, digits: 1, label: t.usdWeeklyHistory, zeroBaseline: true },
+      dataHealth: {
+        kind: "sourced", status: !positionLatest ? "unavailable" : positionFresh ? "fresh" : "stale",
+        source: "CFTC · Traders in Financial Futures, ICE U.S. Dollar Index, leveraged money",
+        url: cftcUsdCotDefinition.sourceUrl, frequency: "weekly", observedAt: positionLatest?.time ?? null,
+        checkedAt, maxAgeDays: 14, freshnessBasis: "observation-age", rights: [positionRights.disclosure],
+      },
+    });
+  const monthlyPrices = (spreadCard.chart?.points ?? []).flatMap((point) => {
+    const price = pricePoints.findLast((candidate) => candidate.time <= point.time);
+    return price && point.time - price.time <= 7 * 86400 ? [{ time: point.time, value: price.value }] : [];
+  });
+  const monthlyTimes = new Set(monthlyPrices.map((point) => point.time));
+  const spreadRelationship = calculatePriceRelationship(
+    (spreadCard.chart?.points ?? []).filter((point) => monthlyTimes.has(point.time)), monthlyPrices, "difference",
+  );
+  const positionRelationship = calculatePriceRelationship(
+    (positionCard.chart?.points ?? []).filter((point) => priceTimes.has(point.time)), pricePoints, "difference",
+  );
+  return {
+    cards: [
+      relationship ? { ...card, priceCorrelation: relationship.correlation, priceRelationshipEvidence: relationship } : card,
+      spreadRelationship ? { ...spreadCard, priceCorrelation: spreadRelationship.correlation, priceRelationshipEvidence: spreadRelationship } : spreadCard,
+      positionRelationship ? { ...positionCard, priceCorrelation: positionRelationship.correlation, priceRelationshipEvidence: positionRelationship } : positionCard,
+    ],
+    source: t.usdSource,
+  };
 }
 
 async function getContextIndicators(metal: "gold" | "silver" | "copper" | "oil" | "usd", locale: Locale, loadRealYields: typeof getRealYieldSeries) {

@@ -37,6 +37,7 @@ registerHooks({
 });
 
 const { HomeMarketOverview } = await import("./home-market-overview.tsx");
+const { PriceRelationship } = await import("./price-relationship.tsx");
 const observedAt = Date.parse("2026-12-04T20:30:00Z") / 1000;
 globalThis[valuesKey] = {
   gold: { price: 2500.5, dailyChange: 1.25, observedAt },
@@ -52,6 +53,24 @@ globalThis[modelsKey] = Object.fromEntries(["gold", "silver", "copper", "oil", "
     ? { score: null, status: "unavailable", statusLabel: "Unavailable", classification: "", positiveDrivers: [], negativeDrivers: [], effectiveCoverage: 0 }
     : { score: 60, status: "bullish", statusLabel: "Bullish", classification: "Supportive", positiveDrivers: [{ name: "Demand", contribution: 5 }], negativeDrivers: [{ name: "Dollar", contribution: -8 }], effectiveCoverage: 75 },
 }]));
+
+test("USD relationship labels identify the benchmark and avoid self-correlation", () => {
+  for (const locale of ["en", "tr", "es"]) {
+    const self = load(renderToStaticMarkup(PriceRelationship({
+      commodityName: "USD", indicatorName: "Broad index", indicatorId: "dxy", benchmark: "usd-index", locale,
+    })));
+    assert.ok(self(".price-relationship-note").text());
+    assert.equal(self(".price-relationship-correlation").length, 0);
+    const real = load(renderToStaticMarkup(PriceRelationship({
+      commodityName: "USD", indicatorName: "Real yield", indicatorId: "real-rates", benchmark: "usd-index",
+      correlation: 0.5, evidence: { observations: 5, start: 1700000000, end: 1700500000 }, locale,
+    })));
+    assert.notEqual(real("h4").text(), self(".price-relationship-note").text());
+    assert.equal(real("h4").text(), self("h4").text());
+    assert.match(real(".price-relationship-correlation").text(), /0[.,]50/);
+    assert.ok(real(".price-relationship-note").text().includes("5"));
+  }
+});
 
 test("market overview combines each market value and cached score", async () => {
   globalThis[callsKey] = { quotes: [], models: [] };
