@@ -20,15 +20,16 @@ const rows = {
     updated_at: "2026-01-02",
   }],
 };
+const requests = [];
 globalThis[Symbol.for("macrometals.test.article-locales")] = {
   from(table) {
     return {
-      select() { return this; },
-      eq() { return this; },
+      select(columns) { requests.push({ table, columns }); return this; },
+      eq(column, value) { requests.push({ table, column, value }); return this; },
       not() { return this; },
       order() { return this; },
       limit() { return this; },
-      in() { return this; },
+      in(column, values) { requests.push({ table, column, values }); return this; },
       then(resolve) { return Promise.resolve({ data: rows[table] ?? [], error: null }).then(resolve); },
     };
   },
@@ -52,7 +53,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { getArticleBySlug } = await import("./articles.ts");
+const { getArticleBySlug, getArticles, getSearchArticles, searchArticles } = await import("./articles.ts");
 hooks.deregister();
 
 test("editorial articles expose all real translations even when English is requested", async () => {
@@ -96,5 +97,41 @@ test("community titles retain Markdown for display and expose plain text for met
     assert.equal(article.titleMarkdown, row.title);
   } finally {
     row.title = original;
+  }
+});
+
+test("listings omit community bodies and detail requests load only the selected article and language", async () => {
+  requests.length = 0;
+  const summaries = await getArticles("es");
+  assert.equal("body" in summaries.find((item) => item.id === row.id), false);
+  assert.ok(requests.filter((item) => item.columns && ["articles", "article_translations"].includes(item.table))
+    .every((item) => !item.columns.split(",").map((column) => column.trim()).includes("body")));
+
+  requests.length = 0;
+  const article = await getArticleBySlug(row.slug, "es");
+  assert.equal(article.body, "Contenido");
+  assert.ok(requests.some((item) => item.table === "articles" && item.column === "id" && item.values?.join() === row.id));
+  assert.ok(requests.some((item) => item.table === "article_translations" && item.column === "language" && item.values?.join() === "es"));
+});
+
+test("search includes the selected translation's full body", async () => {
+  const articles = await getSearchArticles("es");
+  assert.equal(searchArticles(articles, "Contenido", "es").some((item) => item.id === row.id), true);
+  assert.equal(searchArticles(articles, "Türkçe içerik", "es").some((item) => item.id === row.id), false);
+});
+
+test("fallback to an original language does not substitute its translation body", async () => {
+  rows.article_translations.push({
+    article_id: row.id, language: "tr", title: "Different title", summary: "Different summary",
+    body: "Different body", updated_at: "2026-01-02",
+  });
+  try {
+    const article = await getArticleBySlug(row.slug, "en");
+    assert.equal(article.title, row.title);
+    assert.equal(article.body, row.body);
+    const results = await getSearchArticles("en");
+    assert.equal(results.find((item) => item.id === row.id).body, row.body);
+  } finally {
+    rows.article_translations.pop();
   }
 });

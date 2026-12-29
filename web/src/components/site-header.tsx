@@ -18,9 +18,12 @@ export async function SiteHeader() {
   const community = communityCopy[locale];
   const supabase = await createSupabaseServerClient();
   const hasAuthCookie = (await cookies()).getAll().some(({ name }) => name.startsWith("sb-"));
-  const { data: { user } = { user: null } } = supabase && hasAuthCookie
-    ? await supabase.auth.getUser()
-    : { data: { user: null } };
+  const claimsResult = supabase && hasAuthCookie ? await supabase.auth.getClaims() : null;
+  if (claimsResult?.error && claimsResult.error.name !== "AuthSessionMissingError") {
+    console.error("Could not verify header session", claimsResult.error.message);
+  }
+  const claims = claimsResult?.data?.claims;
+  const user = claims?.sub ? { email: typeof claims.email === "string" ? claims.email : undefined } : null;
   const admin = isSiteAdmin(user);
   const path = (value: string) => localePath(value, locale);
 

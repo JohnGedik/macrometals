@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { messages } from "@/lib/i18n";
 import { ensureProfile } from "@/lib/ensure-profile";
+import { optimizeAvatar } from "@/lib/avatar-image";
 
 export async function saveProfileAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
@@ -33,12 +34,22 @@ export async function saveProfileAction(formData: FormData) {
       redirect(`/profile?error=${encodeURIComponent(t.invalidAvatar)}`);
     }
 
-    const extension = avatar.type === "image/png" ? "png" : avatar.type === "image/webp" ? "webp" : "jpg";
-    const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+    let optimized: Buffer;
+    try {
+      optimized = await optimizeAvatar(Buffer.from(await avatar.arrayBuffer()));
+    } catch (error) {
+      console.error("Could not process avatar", error);
+      redirect(`/profile?error=${encodeURIComponent(t.invalidAvatar)}`);
+    }
+
+    const path = `${user.id}/${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await supabase.storage
       .from("avatars")
-      .upload(path, avatar, { contentType: avatar.type, cacheControl: "3600" });
-    if (uploadError) redirect(`/profile?error=${encodeURIComponent(t.uploadFailed)}`);
+      .upload(path, optimized, { contentType: "image/webp", cacheControl: "31536000" });
+    if (uploadError) {
+      console.error("Could not upload avatar", uploadError.message);
+      redirect(`/profile?error=${encodeURIComponent(t.uploadFailed)}`);
+    }
     avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   }
 

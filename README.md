@@ -86,6 +86,8 @@ The Next.js site uses `@supabase/ssr` for its cookie-based login flow. `@supabas
 
 The header's Community menu links to articles and discussions; the account menu provides access to the library and writing. Visitors can use these links and will be asked to sign in where required.
 
+To reduce Supabase egress, article listings retrieve metadata rather than article bodies; full text is loaded for article pages and search. New avatar uploads are resized to at most 512 pixels, converted to WebP, and cached for one year using unique URLs; existing avatars are unchanged. The header verifies session JWT claims, which avoids a per-request Auth call when the project uses asymmetric signing keys; sensitive actions continue to validate users with Supabase Auth. Header navigation can reflect an old session or email until its token expires. Monitor Database, Storage, and Auth separately on the Supabase organization usage page: actual savings depend on traffic and signing-key configuration.
+
 ## Writing articles
 
 Each article is a Markdown document at `web/content/articles/<slug>/index.md`. YAML frontmatter defines its `id`, `slug`, `title`, `summary`, `coverImage`, `publishedAt`, `tags`, and `author`; the document body supports standard Markdown. Keep the article `id` aligned with its row in the Supabase `articles` table so comments continue to reference the correct article.

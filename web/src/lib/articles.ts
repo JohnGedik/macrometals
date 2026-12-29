@@ -39,9 +39,10 @@ export type Article = {
   viewCount?: number;
 };
 
-type ArticleMetadata = Omit<Article, "body">;
+export type ArticleMetadata = Omit<Article, "body">;
+type ArticleListItem = ArticleMetadata & { bodyTranslationLanguage?: Locale | null };
 
-function withPlainTitle(article: Article): Article {
+function withPlainTitle<T extends ArticleMetadata>(article: T): T {
   return { ...article, titleMarkdown: article.title, title: articleTitleText(article.title) };
 }
 
@@ -124,7 +125,7 @@ async function getMarkdownArticles(locale: Locale): Promise<Article[]> {
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }
 
-async function loadArticles(locale: Locale): Promise<Article[]> {
+async function loadArticles(locale: Locale): Promise<ArticleListItem[]> {
   const [editorial, community] = await Promise.all([getMarkdownArticles(locale), getCommunityArticles(locale)]);
   const bySlug = new Map(community.map((article) => [article.slug, article]));
   for (const article of editorial) bySlug.set(article.slug, article);
@@ -132,12 +133,12 @@ async function loadArticles(locale: Locale): Promise<Article[]> {
   return articles.sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }
 
-const getCachedArticles = unstable_cache(loadArticles, ["public-articles-v4"], {
+const getCachedArticles = unstable_cache(loadArticles, ["public-article-metadata-v1"], {
   revalidate: 300,
   tags: ["articles"],
 });
 
-export async function getArticles(locale: Locale = "en"): Promise<Article[]> {
+export async function getArticles(locale: Locale = "en"): Promise<ArticleMetadata[]> {
   return getCachedArticles(locale);
 }
 
@@ -147,7 +148,6 @@ type CommunityRow = {
   slug: string;
   title: string;
   summary: string;
-  body: string;
   cover_image: string | null;
   featured_image: string | null;
   published_at: string | null;
@@ -165,17 +165,16 @@ type ArticleTranslationRow = {
   language: Locale;
   title: string;
   summary: string;
-  body: string;
   updated_at: string;
 };
 
-async function getCommunityArticles(locale: Locale = "en", slug?: string): Promise<Article[]> {
+async function getCommunityArticles(locale: Locale = "en", slug?: string): Promise<ArticleListItem[]> {
   const supabase = createSupabasePublicClient();
   if (!supabase) return [];
 
   let query = supabase
     .from("articles")
-    .select("id, author_id, slug, title, summary, body, cover_image, featured_image, published_at, created_at, updated_at, language, category_id, view_count")
+    .select("id, author_id, slug, title, summary, cover_image, featured_image, published_at, created_at, updated_at, language, category_id, view_count")
     .eq("published", true)
     .not("author_id", "is", null)
     .order("published_at", { ascending: false });
@@ -192,7 +191,7 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
     supabase.from("article_tags").select("article_id, tag_id").in("article_id", articleIds),
     categoryIds.length ? supabase.from("categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [], error: null }),
     supabase.rpc("get_article_vote_summaries", { article_ids: articleIds }),
-    supabase.from("article_translations").select("article_id, language, title, summary, body, updated_at").in("article_id", articleIds),
+    supabase.from("article_translations").select("article_id, language, title, summary, updated_at").in("article_id", articleIds),
   ]);
   if (translationResult.error) console.error("Could not load article translations", translationResult.error.code);
 
@@ -232,7 +231,6 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
       slug: row.slug,
       title: translation?.title ?? row.title,
       summary: translation?.summary ?? row.summary,
-      body: translation?.body ?? row.body,
       coverImage: row.featured_image || row.cover_image || "",
       publishedAt: new Date(row.published_at ?? row.created_at).toISOString(),
       updatedAt: new Date(
@@ -252,19 +250,76 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
       category: row.category_id ? categories.get(row.category_id) : undefined,
       tags: [...new Set([...(row.category_id && categories.get(row.category_id) ? [categories.get(row.category_id)!] : []), ...(tagsByArticle.get(row.id) ?? [])])],
       language: displayedLanguage,
+      bodyTranslationLanguage: translation?.language ?? null,
       availableLanguages,
       upvotes,
       downvotes,
       score: upvotes - downvotes,
       userVote: (Number(vote?.user_vote ?? 0) as -1 | 0 | 1),
       viewCount: Number(row.view_count ?? 0),
-    } satisfies Article];
+    } satisfies ArticleListItem];
   });
 }
 
-export async function getArticleBySlug(slug: string, locale: Locale = "en") {
-  return (await getArticles(locale)).find((article) => article.slug === slug)
-    ?? ((await getCommunityArticles(locale, slug)).map(withPlainTitle)[0] ?? null);
+async function addCommunityBodies(articles: ArticleListItem[]): Promise<Article[]> {
+  if (!articles.length) return [];
+  const supabase = createSupabasePublicClient();
+  if (!supabase) throw new Error("Supabase is not configured for community article bodies");
+  const ids = articles.map((article) => article.id);
+  const translated = articles.filter((article) => article.bodyTranslationLanguage);
+  const languages = [...new Set(translated.flatMap((article) => article.bodyTranslationLanguage ? [article.bodyTranslationLanguage] : []))];
+  const [originals, translations] = await Promise.all([
+    supabase.from("articles").select("id, body").in("id", ids).eq("published", true),
+    translated.length
+      ? supabase.from("article_translations").select("article_id, language, body")
+        .in("article_id", translated.map((article) => article.id)).in("language", languages)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (originals.error || translations.error) {
+    console.error("Could not load community article bodies", originals.error?.code ?? translations.error?.code);
+    throw new Error("Could not load community article bodies");
+  }
+  const bodyById = new Map((originals.data ?? []).map((row) => [row.id, row.body]));
+  const translatedBodies = new Map((translations.data ?? []).map((row) => [`${row.article_id}:${row.language}`, row.body]));
+  return articles.map((article) => {
+    const body = article.bodyTranslationLanguage
+      ? translatedBodies.get(`${article.id}:${article.bodyTranslationLanguage}`)
+      : bodyById.get(article.id);
+    if (typeof body !== "string") throw new Error(`Missing community article body: ${article.id}`);
+    return { ...article, body };
+  });
+}
+
+const getCachedCommunityArticle = unstable_cache(async (slug: string, locale: Locale) => {
+  const article = (await getCommunityArticles(locale, slug)).map(withPlainTitle)[0];
+  if (!article) return null;
+  return (await addCommunityBodies([article]))[0];
+}, ["public-community-article-v1"], { revalidate: 300, tags: ["articles"] });
+
+export async function getArticleBySlug(slug: string, locale: Locale = "en"): Promise<Article | null> {
+  const article = (await getArticles(locale)).find((item) => item.slug === slug);
+  if (article && !article.authorId) {
+    return (await getMarkdownArticles(locale)).map(withPlainTitle).find((item) => item.slug === slug) ?? null;
+  }
+  return getCachedCommunityArticle(slug, locale);
+}
+
+const getCachedSearchArticles = unstable_cache(async (locale: Locale): Promise<Article[]> => {
+  const summaries = await loadArticles(locale);
+  const editorial = await getMarkdownArticles(locale);
+  const fullArticles = new Map([
+    ...editorial.map(withPlainTitle),
+    ...await addCommunityBodies(summaries.filter((article) => article.authorId)),
+  ].map((article) => [article.slug, article]));
+  return summaries.map((article) => {
+    const full = fullArticles.get(article.slug);
+    if (!full) throw new Error(`Missing article for search: ${article.slug}`);
+    return full;
+  });
+}, ["public-article-search-v1"], { revalidate: 300, tags: ["articles"] });
+
+export async function getSearchArticles(locale: Locale = "en"): Promise<Article[]> {
+  return getCachedSearchArticles(locale);
 }
 
 export async function getAuthorBySlug(slug: string, locale: Locale = "en") {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { ArticleCard } from "@/components/article-card";
-import { getArticles, searchArticles } from "@/lib/articles";
+import { getSearchArticles, searchArticles } from "@/lib/articles";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/i18n";
 import { localizedAlternates } from "@/lib/seo";
@@ -23,7 +23,7 @@ export default async function SearchPage({
   const { q = "" } = await searchParams;
   const locale = await getLocale();
   const t = messages[locale].search;
-  const articles = searchArticles(await getArticles(locale), q, locale);
+  const articles = q.trim() ? searchArticles(await getSearchArticles(locale), q, locale) : [];
 
   return (
     <section className="listing-page content-width">

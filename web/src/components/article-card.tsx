@@ -1,12 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
-import type { Article } from "@/lib/articles";
+import type { ArticleMetadata } from "@/lib/articles";
 import { getTagLabel, messages, type Locale } from "@/lib/i18n";
 import { topicPath } from "@/lib/topic-path";
 import { ArticleTitle } from "@/components/article-title";
 
-export function ArticleCard({ article, index, locale = "en" }: { article: Article; index: number; locale?: Locale }) {
+export function ArticleCard({ article, index, locale = "en" }: { article: ArticleMetadata; index: number; locale?: Locale }) {
   const t = messages[locale].article;
   const topicHref = (tag: string) => tag.toLowerCase() === "geopolitics"
     ? "/geopolitics"
