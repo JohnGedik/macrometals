@@ -1161,7 +1161,7 @@ test("Gold dashboard uses the approved CFTC COT feed as a sourced score factor",
   process.env.CFTC_COT_GOLD_PUBLIC_USE_CONFIRMED = "true";
   const latestDate = new Date();
   latestDate.setUTCHours(0, 0, 0, 0);
-  latestDate.setUTCDate(latestDate.getUTCDate() - (latestDate.getUTCDay() + 5) % 7);
+  latestDate.setUTCDate(latestDate.getUTCDate() - (latestDate.getUTCDay() + 5) % 7 - 7);
   const priorDate = new Date(latestDate);
   priorDate.setUTCDate(priorDate.getUTCDate() - 371);
   const formatDate = (date) => date.toISOString().slice(0, 10);
