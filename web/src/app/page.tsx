@@ -63,7 +63,6 @@ export default async function HomePage() {
           </Suspense>
         </div>
       </section>
-      <ReturningReaderActivities locale={locale} />
       <div className="home-dashboard-sections">
         <Suspense fallback={<MacroDataLoading className="content-width home-dashboard-loading" message={t.loadingMarketOverview} />}>
           <HomeMarketOverview locale={locale} />
@@ -103,6 +102,7 @@ export default async function HomePage() {
           </details>
         </div>
       </div>
+      <ReturningReaderActivities locale={locale} />
       <details className="home-quiz-disclosure content-width" id="daily-market-quiz">
         <summary>
           <span><span className="eyebrow">{t.dailyQuizEyebrow}</span><strong>{t.dailyQuizTitle}</strong></span>

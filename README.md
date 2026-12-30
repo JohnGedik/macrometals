@@ -35,6 +35,8 @@ For email sign-in, request a fresh link and open it in the same browser and site
 
 To enable English/Turkish AI translation in the article editor, set the server-only `OPENAI_API_KEY` in `web/.env.local` and in Vercel. `OPENAI_TRANSLATION_MODEL` is optional and defaults to `gpt-4.1-mini`. Authors can generate either language from the completed other version, then review and edit it before publishing. Major analyst price estimates are maintained manually from the site admin page and do not use the OpenAI API.
 
+Saving partially filled Spanish article translations requires the `20261230150000_optional_spanish_translation_fields.sql` migration.
+
 The `20261202210000_article_moderation_and_publish_limit.sql` migration enables the `/admin` moderation queue for the `john.gedik@gmail.com` account. The admin can dismiss reports or permanently remove reported articles and discussion content. The same migration enforces a database-backed limit of three newly published articles per author per UTC day; drafts remain unlimited.
 
 The homepage Commodity Brain leaderboard requires the `web/supabase/migrations/20261202000000_commodity_quiz_leaderboard.sql`
@@ -50,11 +52,15 @@ Public news and homepage leaderboard reads allow six seconds for the database re
 
 Profile and comment ownership is enforced by row-level security. Avatar uploads are limited to the signed-in user's storage folder. Newsletter addresses can be inserted but are not readable through the public API.
 
-The daily newsletter runs at 12:00 UTC through `/api/cron/daily-newsletter`, protected by `CRON_SECRET`.
-It includes optional `NEWSLETTER_EDITORIAL_NOTE` and `NEWSLETTER_EDITORIAL_NOTE_TR` overrides, the four macro
+The daily newsletter is scheduled Monday through Friday at 8:00 a.m. Eastern Time through
+`/api/cron/daily-newsletter`, protected by `CRON_SECRET`. Vercel Schedules adjusts for daylight saving
+time and may start the job within its jitter window (one minute on Pro, 15 minutes on Hobby).
+It includes optional `NEWSLETTER_EDITORIAL_NOTE`, `NEWSLETTER_EDITORIAL_NOTE_TR`, and `NEWSLETTER_EDITORIAL_NOTE_ES` overrides, the four macro
 dashboard scores and their leading drivers, and the latest three published analyses. Configure `RESEND_API_KEY`
-and a verified `NEWSLETTER_FROM_EMAIL` sender in Vercel; each recipient receives an individual English or
-Turkish message based on their selected preference, with a database-backed unsubscribe link.
+and a verified `NEWSLETTER_FROM_EMAIL` sender in Vercel; each recipient receives an individual English,
+Turkish, or Spanish message based on their selected preference, with a database-backed unsubscribe link.
+Each commodity's executive summary uses the same localized market, score, driver, and weekly-change
+logic as its dashboard; unpublished scores display the same withheld message.
 Apply the migrations in order before deploying newsletter signup or enabling the job, including
 `20261208190000_newsletter_delivery.sql`, `20261211190000_newsletter_preferred_language.sql`, and
 `20261213000000_add_spanish_localization.sql`. The language preference migration is required for
@@ -64,8 +70,10 @@ Supabase Table Editor or query `newsletter_subscribers`; public and authenticate
 cannot read addresses.
 
 For a safe first send, keep `NEWSLETTER_DELIVERY_MODE=test` and set `NEWSLETTER_TEST_RECIPIENT`.
-In this mode the cron builds the real digest but sends only one message, tagged `[TEST]`, and does not
-read the subscriber table. Change the mode to `live` only after verifying the received email.
+In this mode the cron builds the real digest and sends it only to the comma-separated addresses in
+`NEWSLETTER_TEST_RECIPIENT`, tagged `[TEST]`, and does not read the subscriber table. Add a locale
+suffix for language testing, for example `owner@example.com:tr,other@example.com:es`; plain addresses
+default to English. Change the mode to `live` only after verifying the received email.
 
 The Next.js site uses `@supabase/ssr` for its cookie-based login flow. `@supabase/server` is available for custom API handlers that need verified JWTs and an RLS-scoped Supabase client; it does not replace `@supabase/ssr`. For those handlers, configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_JWKS_URL` in local `.env.local` and Vercel. `SUPABASE_SECRET_KEY` is optional and must remain server-only; it bypasses RLS and is not required for normal user authentication.
 

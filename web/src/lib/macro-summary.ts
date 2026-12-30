@@ -1,5 +1,8 @@
 import { messages, type Locale } from "@/lib/i18n";
 import { classifyScoreStatus } from "@/lib/commodity-score";
+import type { CommodityConfiguration } from "@/lib/commodity-score";
+import type { CommodityHeaderData, IndicatorCardData, MacroScoreSummary } from "@/lib/indicators";
+import { calculateCommodityChanges, commodityChangesInput, rankCommodityChanges } from "@/lib/commodity-changes";
 
 export type SummaryTrend = "up" | "down" | "flat" | "unavailable";
 export type SummaryIndicator = { id: string; name: string; score: number; trend: SummaryTrend };
@@ -22,6 +25,88 @@ export type MacroSummaryResult = {
   positiveDrivers: string[];
   negativeDrivers: string[];
 };
+
+export function buildCommodityExecutiveSummary(
+  model: { config: CommodityConfiguration; cards: IndicatorCardData[]; summary: MacroScoreSummary },
+  market: CommodityHeaderData | null,
+  locale: Locale,
+) {
+  const { config, cards, summary: macroScore } = model;
+  const t = messages[locale].macro;
+  const title = t.executiveTitle.replace("{commodity}", config.name[locale]);
+  if (macroScore.score === null) return { kind: "withheld" as const, title, message: t.summaryWithheld };
+  if (!market) throw new Error(`Missing market data for ${config.commodity} executive summary`);
+
+  const spanishUnits: Record<string, string> = { oz: "onza", lb: "libra", bbl: "barril" };
+  const unit = market.unit ? ` USD/${locale === "es" ? spanishUnits[market.unit] ?? market.unit : market.unit}` : "";
+  const numberLocale = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
+  const number = (value: number, minimumFractionDigits = 0, maximumFractionDigits = 2) =>
+    value.toLocaleString(numberLocale, { minimumFractionDigits, maximumFractionDigits });
+  const price = market.price === null ? null : `${number(market.price)}${unit}`;
+  const daily = market.dailyChange === null ? null : `${market.dailyChange >= 0 ? "+" : ""}${number(market.dailyChange, 2, 2)}%`;
+  const yearly = market.oneYearReturn === null ? null : `${market.oneYearReturn >= 0 ? "+" : ""}${number(market.oneYearReturn, 2, 2)}%`;
+  const lead = t.executiveLead.replace("{commodity}", config.name[locale])
+    .replace("{price}", price ?? t.executivePriceUnavailable)
+    .replace("{daily}", daily ?? "—").replace("{yearly}", yearly ?? "—");
+  const listFormat = new Intl.ListFormat(numberLocale, { style: "long", type: "conjunction" });
+  const driverList = (drivers: typeof macroScore.positiveDrivers, template: string) => drivers.length
+    ? template.replace("{drivers}", listFormat.format(drivers.slice(0, 3).map((driver) =>
+      `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${number(driver.contribution, 2, 2)} ${t.executivePoints}`)))
+    : "";
+  const assessment = macroScore.score >= 60 ? t.executiveRatingConstructive
+    : macroScore.score <= 40 ? t.executiveRatingPressured : t.executiveRatingBalanced;
+  const ratingDetail = t.executiveRatingDetail
+    .replace("{commodity}", config.name[locale])
+    .replace("{score}", String(macroScore.score))
+    .replace("{status}", macroScore.statusLabel)
+    .replace("{coverage}", macroScore.coverage.toFixed(0))
+    .replace("{assessment}", assessment);
+  const changesInput = commodityChangesInput(config);
+  const changes = calculateCommodityChanges(changesInput);
+  const weekly = rankCommodityChanges(changesInput, changes, "weekly");
+  const formatWeekly = (items: typeof weekly.positive) => items.slice(0, 2).map((item) => {
+    const indicator = changesInput.indicators.find((candidate) => candidate.id === item.id)!;
+    const suffix = indicator.changeKind === "percentage" ? "%" : indicator.changeKind === "points"
+      ? ` ${t.executivePercentagePoints}` : ` ${t.executiveIndexPoints}`;
+    return `${indicator.name[locale]} ${item.change >= 0 ? "+" : ""}${number(item.change, 1, 1)}${suffix}`;
+  });
+  const favorable = formatWeekly(weekly.positive);
+  const unfavorable = formatWeekly(weekly.negative);
+  const weeklyDetail = favorable.length || unfavorable.length
+    ? t.executiveWeeklyChanges
+      .replace("{supportive}", favorable.length ? listFormat.format(favorable) : t.executiveNoSupportiveMove)
+      .replace("{headwinds}", unfavorable.length ? listFormat.format(unfavorable) : t.executiveNoHeadwindMove)
+    : t.executiveWeeklyUnavailable;
+  const input: MacroSummaryInput = {
+    commodity: config.commodity,
+    commodityName: config.name[locale],
+    score: macroScore.score,
+    indicatorScores: config.indicators.map((indicator) => {
+      const card = cards.find((candidate) => candidate.id === indicator.id)!;
+      return { id: indicator.id, name: indicator.name[locale], score: card.factorScore ?? NaN, trend: card.trend };
+    }),
+    indicatorWeights: Object.fromEntries(config.indicators.map((indicator) => {
+      const card = cards.find((candidate) => candidate.id === indicator.id);
+      return [indicator.id, card?.effectiveWeight ?? config.weights[indicator.id]];
+    })),
+    topPositiveDrivers: macroScore.positiveDrivers,
+    topNegativeDrivers: macroScore.negativeDrivers,
+    tone: config.summaryTone?.[locale],
+    rules: config.scoreRules,
+  };
+  return {
+    kind: "available" as const,
+    title,
+    lead,
+    details: [
+      ratingDetail,
+      `${driverList(macroScore.positiveDrivers, t.executiveSupportingDrivers)} ${driverList(macroScore.negativeDrivers, t.executiveHeadwindDrivers)}`.trim(),
+      weeklyDetail,
+    ].filter(Boolean),
+    input,
+    result: generateMacroSummary(input, locale),
+  };
+}
 
 export function countActiveIndicators(input: Pick<MacroSummaryInput, "indicatorScores" | "indicatorWeights">): number {
   return new Set(input.indicatorScores.filter((indicator) => {

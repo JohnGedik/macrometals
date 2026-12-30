@@ -24,9 +24,9 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    console.error("Daily newsletter delivery failed",
-      error instanceof Error ? error.message : "Unknown error");
-    return Response.json({ error: "Daily newsletter delivery failed" }, {
+    const detail = error instanceof Error ? error.message : "Unknown error";
+    console.error("Daily newsletter delivery failed", detail);
+    return Response.json({ error: "Daily newsletter delivery failed", detail }, {
       status: 502,
       headers: { "Cache-Control": "no-store" },
     });

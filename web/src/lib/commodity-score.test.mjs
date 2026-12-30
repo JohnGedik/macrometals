@@ -56,7 +56,8 @@ async function freshIndicators() {
   } = await import(`./indicators.ts?test=${indicatorsInstance++}`));
 }
 test.beforeEach(freshIndicators);
-const { countActiveIndicators, generateMacroSummary } = await import("./macro-summary.ts");
+const { buildCommodityExecutiveSummary, countActiveIndicators, generateMacroSummary } = await import("./macro-summary.ts");
+const { renderNewsletterHtml, renderNewsletterText } = await import("./newsletter-email.ts");
 const { messages } = await import("./i18n.ts");
 const { commoditySourceRightsKey, hydrateCommodityObservations } = await import("./commodity-data.ts");
 const { availableObservation, parseFredObservations, fredSeriesDefinitions, monthlyPeriodIsRecent, annualPeriodIsRecent, periodComparison } = await import("./observation-data.ts");
@@ -89,6 +90,34 @@ modelClientAlias.deregister();
 test.after(() => aliases.deregister());
 
 const researchPolicy = { mode: "research", minimumCoverage: 0, requiredIndicators: [], approvedIndicators: [] };
+
+test("newsletter renders the dashboard executive summary for every commodity and locale", () => {
+  const market = { price: 100, dailyChange: 1.25, oneYearReturn: -3, unit: "oz" };
+  for (const config of Object.values(commodityConfigurations)) {
+    for (const locale of ["en", "tr", "es"]) {
+      const model = presentCommodityModel({ ...config, scoringPolicy: researchPolicy }, locale);
+      const summary = buildCommodityExecutiveSummary(model, market, locale);
+      assert.equal(summary.kind, "available");
+      const lines = [summary.lead, ...summary.details, summary.result.summary];
+      assert.equal(lines.length, 5);
+      const commodity = {
+        commodity: config.commodity, name: config.name[locale], score: model.summary.score,
+        classification: model.summary.classification, coverage: model.summary.coverage,
+        positiveDrivers: [], negativeDrivers: [], executiveSummary: lines,
+      };
+      const digest = { date: "2026-12-30", editorialNote: "", articles: [], commodities: [commodity] };
+      const text = renderNewsletterText(digest, "https://example.com", "https://example.com/unsubscribe", locale);
+      const html = renderNewsletterHtml(digest, "https://example.com", "https://example.com/unsubscribe", locale);
+      for (const line of lines) {
+        assert.ok(text.includes(`• ${line}`));
+        assert.ok(html.includes(line.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;")));
+      }
+      const withheld = buildCommodityExecutiveSummary({ ...model, summary: { ...model.summary, score: null } }, null, locale);
+      assert.equal(withheld.kind, "withheld");
+      assert.equal(withheld.message, messages[locale].macro.summaryWithheld);
+    }
+  }
+});
 
 test("Spanish commodity cards remain translated with older cached snapshots", () => {
   for (const config of Object.values(commodityConfigurations)) {

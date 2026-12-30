@@ -9,6 +9,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPerformanceJobHealth, getPerformanceSystemProgress } from "@/lib/model-performance-health";
 import { articleTitleText } from "@/lib/article-title";
 import { getSiteSection, type SiteSection } from "@/lib/site-section";
+import { getNewsletterDeliveryStatus } from "@/lib/newsletter";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -63,15 +64,15 @@ function SiteSectionForm({ section }: { section: SiteSection | null }) {
   return <form className="admin-news-form" action={saveSiteSectionAction}>
     <input type="hidden" name="key" value="home-intro" />
     <label htmlFor="home-intro-markdown-en">English Markdown
-      <textarea id="home-intro-markdown-en" name="content_markdown" maxLength={12000} rows={5}
+      <textarea id="home-intro-markdown-en" name="content_markdown" maxLength={600} rows={4}
         defaultValue={section?.contentMarkdown ?? ""} placeholder={"# Read the macro signals behind gold, silver, copper, and oil."} />
     </label>
     <label htmlFor="home-intro-markdown-tr">Turkish Markdown
-      <textarea id="home-intro-markdown-tr" name="content_markdown_tr" maxLength={12000} rows={5}
+      <textarea id="home-intro-markdown-tr" name="content_markdown_tr" maxLength={600} rows={4}
         defaultValue={section?.contentMarkdownTr ?? ""} placeholder={"# Altın, gümüş, bakır ve petrolün ardındaki makro sinyalleri okuyun."} />
     </label>
     <label htmlFor="home-intro-markdown-es">Spanish Markdown
-      <textarea id="home-intro-markdown-es" name="content_markdown_es" maxLength={12000} rows={5}
+      <textarea id="home-intro-markdown-es" name="content_markdown_es" maxLength={600} rows={4}
         defaultValue={section?.contentMarkdownEs ?? ""} placeholder={"# Lea las señales macro detrás del oro, la plata, el cobre y el petróleo."} />
     </label>
     <div className="admin-news-form-actions">
@@ -127,7 +128,7 @@ export default async function AdminPage({
   if (!user) redirect("/login");
   if (!isSiteAdmin(user)) redirect("/");
 
-  const [{ data: reports, error }, params, estimates, liveNews, homeIntro, performanceHealth, performanceProgress] = await Promise.all([
+  const [{ data: reports, error }, params, estimates, liveNews, homeIntro, newsletterStatus, performanceHealth, performanceProgress] = await Promise.all([
     supabase.from("community_reports")
       .select("id, reporter_id, target_type, target_id, reason, created_at, resolution")
       .eq("resolution", "pending")
@@ -136,6 +137,7 @@ export default async function AdminPage({
     getAllAnalystEstimates(),
     getAllLiveNews(),
     getSiteSection("home-intro"),
+    getNewsletterDeliveryStatus(),
     getPerformanceJobHealth().catch((healthError) => {
       console.error("Could not load performance administration health", healthError instanceof Error ? healthError.message : "Unknown error");
       return null;
@@ -264,10 +266,21 @@ export default async function AdminPage({
           })}
         </div>
       </section>
+      <section className="admin-live-news" aria-labelledby="admin-newsletter-status-title">
+        <div className="section-kicker"><span className="eyebrow">Email delivery</span><span className="kicker-line" /></div>
+        <h2 id="admin-newsletter-status-title">Daily newsletter</h2>
+        <p className="muted-copy">Configured delivery mode: <strong>{newsletterStatus.mode}</strong>. Active subscribers: <strong>{newsletterStatus.mode === "live" ? newsletterStatus.activeSubscribers : "hidden in test mode"}</strong>.</p>
+        <ul>
+          <li>Resend API key: {newsletterStatus.configured.resendApiKey ? "configured" : "missing"}</li>
+          <li>Verified sender: {newsletterStatus.configured.fromEmail ? "configured" : "missing"}</li>
+          <li>Cron secret: {newsletterStatus.configured.cronSecret ? "configured" : "missing"}</li>
+          <li>Test recipient: {newsletterStatus.configured.testRecipient ? "configured" : "missing"}</li>
+        </ul>
+      </section>
       <section className="admin-live-news" aria-labelledby="admin-site-section-title">
         <div className="section-kicker"><span className="eyebrow">Site content</span><span className="kicker-line" /></div>
         <h2 id="admin-site-section-title">Top section</h2>
-        <p className="muted-copy">Replace the home-page heading with a localized Markdown block. Leave a language blank to use English.</p>
+        <p className="muted-copy">Use a short localized Markdown headline with an optional one- or two-line summary (600 characters maximum). Leave a language blank to use English.</p>
         <div className="admin-news-add">
           <SiteSectionForm section={homeIntro} />
         </div>

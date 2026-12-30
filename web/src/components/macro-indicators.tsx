@@ -4,7 +4,8 @@ import { messages, type Locale } from "@/lib/i18n";
 import { IndicatorCard } from "@/components/indicator-card";
 import { MacroDrivers } from "@/components/macro-drivers";
 import type { CommodityConfiguration } from "@/lib/commodity-score";
-import { calculateCommodityChanges, commodityChangesInput, rankCommodityChanges } from "@/lib/commodity-changes";
+import { buildCommodityExecutiveSummary } from "@/lib/macro-summary";
+import { commodityChangesInput } from "@/lib/commodity-changes";
 import { WhatsChangedCard } from "@/components/whats-changed-card";
 import { MacroSummaryCard, MacroSummaryLayout } from "@/components/macro-summary-card";
 import { DriverInsightsTabs } from "@/components/driver-insights-tabs";
@@ -114,84 +115,24 @@ export async function CommodityExecutiveSummary({ model, header, locale }: {
     locale: Locale;
 }) {
     const [result, market] = await Promise.all([model, header]);
-    const { config, cards, summary: macroScore } = result;
+    const { config, summary: macroScore } = result;
     const t = messages[locale].macro;
-    const title = t.executiveTitle.replace("{commodity}", config.name[locale]);
-    if (macroScore.score === null) {
+    const executive = buildCommodityExecutiveSummary(result, market, locale);
+    if (executive.kind === "withheld") {
       return <MacroSummaryLayout commodity={config.commodity} locale={locale}>
         <section className="macro-summary-card macro-summary-withheld" aria-labelledby={`${config.commodity}-macro-summary-title`}>
-          <h3 id={`${config.commodity}-macro-summary-title`}>{title}</h3>
-          <p className="macro-summary-text">{t.summaryWithheld}</p>
+          <h3 id={`${config.commodity}-macro-summary-title`}>{executive.title}</h3>
+          <p className="macro-summary-text">{executive.message}</p>
         </section>
       </MacroSummaryLayout>;
     }
-    const spanishUnits: Record<string, string> = { oz: "onza", lb: "libra", bbl: "barril" };
-    const unit = market.unit ? ` USD/${locale === "es" ? spanishUnits[market.unit] ?? market.unit : market.unit}` : "";
-    const numberLocale = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
-    const number = (value: number, minimumFractionDigits = 0, maximumFractionDigits = 2) =>
-      value.toLocaleString(numberLocale, { minimumFractionDigits, maximumFractionDigits });
-    const price = market.price === null ? null : `${number(market.price)}${unit}`;
-    const daily = market.dailyChange === null ? null : `${market.dailyChange >= 0 ? "+" : ""}${number(market.dailyChange, 2, 2)}%`;
-    const yearly = market.oneYearReturn === null ? null : `${market.oneYearReturn >= 0 ? "+" : ""}${number(market.oneYearReturn, 2, 2)}%`;
-    const lead = t.executiveLead.replace("{commodity}", config.name[locale])
-      .replace("{price}", price ?? t.executivePriceUnavailable)
-      .replace("{daily}", daily ?? "—").replace("{yearly}", yearly ?? "—");
-    const listFormat = new Intl.ListFormat(numberLocale, { style: "long", type: "conjunction" });
-    const driverList = (drivers: typeof macroScore.positiveDrivers, template: string) => drivers.length
-      ? template.replace("{drivers}", listFormat.format(drivers.slice(0, 3).map((driver) =>
-        `${driver.name} ${driver.contribution >= 0 ? "+" : ""}${number(driver.contribution, 2, 2)} ${t.executivePoints}`)))
-      : "";
-    const assessment = macroScore.score >= 60 ? t.executiveRatingConstructive
-      : macroScore.score <= 40 ? t.executiveRatingPressured : t.executiveRatingBalanced;
-    const ratingDetail = t.executiveRatingDetail
-      .replace("{commodity}", config.name[locale])
-      .replace("{score}", String(macroScore.score))
-      .replace("{status}", macroScore.statusLabel)
-      .replace("{coverage}", macroScore.coverage.toFixed(0))
-      .replace("{assessment}", assessment);
-    const changesInput = commodityChangesInput(config);
-    const changes = calculateCommodityChanges(changesInput);
-    const weekly = rankCommodityChanges(changesInput, changes, "weekly");
-    const formatWeekly = (items: typeof weekly.positive) => items.slice(0, 2).map((item) => {
-      const indicator = changesInput.indicators.find((candidate) => candidate.id === item.id)!;
-      const suffix = indicator.changeKind === "percentage" ? "%" : indicator.changeKind === "points"
-        ? ` ${t.executivePercentagePoints}`
-        : ` ${t.executiveIndexPoints}`;
-      return `${indicator.name[locale]} ${item.change >= 0 ? "+" : ""}${number(item.change, 1, 1)}${suffix}`;
-    });
-    const favorable = formatWeekly(weekly.positive);
-    const unfavorable = formatWeekly(weekly.negative);
-    const weeklyDetail = favorable.length || unfavorable.length
-      ? t.executiveWeeklyChanges
-        .replace("{supportive}", favorable.length ? listFormat.format(favorable) : t.executiveNoSupportiveMove)
-        .replace("{headwinds}", unfavorable.length ? listFormat.format(unfavorable) : t.executiveNoHeadwindMove)
-      : t.executiveWeeklyUnavailable;
     return <MacroSummaryCard
-      title={title}
-      lead={lead}
+      title={executive.title}
+      lead={executive.lead}
       summaryLocale={locale}
-      details={[
-        ratingDetail,
-        `${driverList(macroScore.positiveDrivers, t.executiveSupportingDrivers)} ${driverList(macroScore.negativeDrivers, t.executiveHeadwindDrivers)}`.trim(),
-        weeklyDetail,
-      ].filter(Boolean)}
-      input={{
-        commodity: config.commodity,
-        commodityName: config.name[locale],
-        score: macroScore.score,
-        indicatorScores: config.indicators.map((indicator) => {
-          const card = cards.find((candidate) => candidate.id === indicator.id)!;
-          return { id: indicator.id, name: indicator.name[locale], score: card.factorScore ?? NaN, trend: card.trend };
-        }),
-        indicatorWeights: Object.fromEntries(config.indicators.map((indicator) => {
-          const card = cards.find((candidate) => candidate.id === indicator.id);
-          return [indicator.id, card?.effectiveWeight ?? config.weights[indicator.id]];
-        })),
-        topPositiveDrivers: macroScore.positiveDrivers,
-        topNegativeDrivers: macroScore.negativeDrivers,
-        tone: config.summaryTone?.[locale],
-        rules: config.scoreRules,
-      }}
+      details={executive.details}
+      input={executive.input}
+      result={executive.result}
       locale={locale}
       isSample={macroScore.dataMix.sampleWeight > 0}
       dataNote={macroScore.release.mode === "sourced-only" ? t.sourcedOnlySummaryNote : config.scoreSources ? t.mixedSummaryNote : undefined}

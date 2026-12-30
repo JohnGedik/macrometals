@@ -39,12 +39,14 @@ export async function WritePage({ slug, searchParams }: { slug?: string; searchP
     };
     const english = byLanguage.get("en") ?? (fallback.language === "en" ? fallback : null);
     const turkish = byLanguage.get("tr") ?? (fallback.language === "tr" ? fallback : null);
+    const spanish = byLanguage.get("es");
     values = {
       id: article.id,
       published: article.published,
       translations: {
         en: english ? { title: english.title, summary: english.summary, content: english.body } : undefined,
         tr: turkish ? { title: turkish.title, summary: turkish.summary, content: turkish.body } : undefined,
+        es: spanish ? { title: spanish.title, summary: spanish.summary, content: spanish.body } : undefined,
       },
       category: category?.slug,
       tags: (tagResult?.data ?? []).map((tag) => tag.name),

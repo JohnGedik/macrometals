@@ -25,6 +25,16 @@ begin
     raise exception 'Partial Turkish translation did not persist';
   end if;
 
+  insert into public.article_translations (article_id, language, title, summary, body, content_markdown)
+  values (test_article_id, 'es', '', 'Resumen español', '', '');
+  if not exists (
+    select 1 from public.article_translations t
+    where t.article_id = test_article_id and t.language = 'es'
+      and t.title = '' and t.summary = 'Resumen español' and t.body = ''
+  ) then
+    raise exception 'Partial Spanish translation did not persist';
+  end if;
+
   begin
     insert into public.article_translations (article_id, language, title, summary, body, content_markdown)
     values (test_article_id, 'en', '', 'English summary', 'English body', 'English body');

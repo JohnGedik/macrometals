@@ -73,17 +73,20 @@ test("publishing saves Turkish title and content with an empty summary", async (
   });
 });
 
-test("publishing retains a Turkish version with only a summary", async () => {
+test("publishing retains partial Turkish and Spanish translations", async () => {
   let savedTranslations;
-  let deletedTranslation = false;
+  const deletedTranslations = [];
   client = {
     auth: { getUser: async () => ({ data: { user: { id: "author-id" } } }) },
     from(table) {
       return {
         select() { return this; },
-        eq() { return this; },
+        eq(column, value) {
+          if (table === "article_translations" && column === "language") deletedTranslations.push(value);
+          return this;
+        },
         update() { return this; },
-        delete() { if (table === "article_translations") deletedTranslation = true; return this; },
+        delete() { return this; },
         async maybeSingle() {
           return { data: { id: table === "categories" ? "category-id" : "article-id" }, error: null };
         },
@@ -100,10 +103,11 @@ test("publishing retains a Turkish version with only a summary", async () => {
     summary_en: "English summary",
     content_markdown_en: "English content",
     summary_tr: "Turkish summary",
+    summary_es: "Spanish summary",
   })) form.set(key, value);
 
   assert.deepEqual(await saveArticleAction(form), { redirectTo: "/articles/english-title" });
-  assert.equal(deletedTranslation, false);
+  assert.deepEqual(deletedTranslations, []);
   assert.deepEqual(savedTranslations.find((row) => row.language === "tr"), {
     article_id: "article-id",
     language: "tr",
@@ -112,6 +116,65 @@ test("publishing retains a Turkish version with only a summary", async () => {
     body: "",
     content_markdown: "",
   });
+  assert.deepEqual(savedTranslations.find((row) => row.language === "es"), {
+    article_id: "article-id",
+    language: "es",
+    title: "",
+    summary: "Spanish summary",
+    body: "",
+    content_markdown: "",
+  });
+});
+
+test("saving a full Spanish translation and clearing it on a later save", async () => {
+  let savedTranslations;
+  const deletedTranslations = [];
+  client = {
+    auth: { getUser: async () => ({ data: { user: { id: "author-id" } } }) },
+    from(table) {
+      return {
+        select() { return this; },
+        eq(column, value) {
+          if (table === "article_translations" && column === "language") deletedTranslations.push(value);
+          return this;
+        },
+        update() { return this; },
+        delete() { return this; },
+        async maybeSingle() {
+          return { data: { id: table === "categories" ? "category-id" : "article-id" }, error: null };
+        },
+        async upsert(rows) { savedTranslations = rows; return { error: null }; },
+      };
+    },
+  };
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    article_id: "article-id",
+    category: "macro",
+    title_en: "English title",
+    summary_en: "English summary",
+    content_markdown_en: "English content",
+    title_es: "Título español",
+    summary_es: "Resumen español",
+    content_markdown_es: "Contenido español",
+  })) form.set(key, value);
+
+  assert.deepEqual(await saveArticleAction(form), { redirectTo: "/write/english-title?saved=1" });
+  assert.deepEqual(savedTranslations.find((row) => row.language === "es"), {
+    article_id: "article-id",
+    language: "es",
+    title: "Título español",
+    summary: "Resumen español",
+    body: "Contenido español",
+    content_markdown: "Contenido español",
+  });
+  assert.deepEqual(deletedTranslations, ["tr"]);
+
+  for (const field of ["title_es", "summary_es", "content_markdown_es"]) form.set(field, "");
+  deletedTranslations.length = 0;
+  assert.deepEqual(await saveArticleAction(form), { redirectTo: "/write/english-title?saved=1" });
+  assert.deepEqual(deletedTranslations, ["tr", "es"]);
+  assert.equal(savedTranslations.some((row) => row.language === "es"), false);
 });
 
 test("publishing rejects a title with no visible Markdown text", async () => {

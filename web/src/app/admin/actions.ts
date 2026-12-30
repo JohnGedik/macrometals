@@ -21,8 +21,8 @@ export async function saveSiteSectionAction(formData: FormData) {
   const contentMarkdown = String(formData.get("content_markdown") ?? "").trim();
   const contentMarkdownTr = String(formData.get("content_markdown_tr") ?? "").trim();
   const contentMarkdownEs = String(formData.get("content_markdown_es") ?? "").trim();
-  if (!["home-intro"].includes(key) || contentMarkdown.length > 12000
-    || contentMarkdownTr.length > 12000 || contentMarkdownEs.length > 12000) {
+  if (!["home-intro"].includes(key) || contentMarkdown.length > 600
+    || contentMarkdownTr.length > 600 || contentMarkdownEs.length > 600) {
     redirect("/admin?section=site-sections&error=invalid-section");
   }
 

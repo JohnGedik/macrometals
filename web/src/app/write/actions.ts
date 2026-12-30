@@ -7,7 +7,7 @@ import { ensureProfile } from "@/lib/ensure-profile";
 import { readArticleTranslations } from "@/lib/article-translations";
 import { articleTitleText } from "@/lib/article-title";
 
-const allowedLanguages = new Set(["en", "tr"]);
+const allowedLanguages = new Set(["en", "tr", "es"]);
 const tagSlug = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 function articleSlug(value: string) {
@@ -23,7 +23,7 @@ export async function saveArticleAction(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "auth" as const };
 
-  const { english, turkish, translations } = readArticleTranslations(formData);
+  const { english, turkish, spanish, translations } = readArticleTranslations(formData);
   const title = english.title;
   const summary = english.summary;
   const content = english.content;
@@ -125,12 +125,14 @@ export async function saveArticleAction(formData: FormData) {
     console.error("Could not save article translations", translationsError.code);
     return { error: "save" as const };
   }
-  if (!turkish.title && !turkish.summary && !turkish.content) {
-    const { error: deleteTranslationError } = await supabase.from("article_translations")
-      .delete().eq("article_id", savedId).eq("language", "tr");
-    if (deleteTranslationError) {
-      console.error("Could not remove article translation", deleteTranslationError.code);
-      return { error: "save" as const };
+  for (const translation of [turkish, spanish]) {
+    if (!translation.title && !translation.summary && !translation.content) {
+      const { error: deleteTranslationError } = await supabase.from("article_translations")
+        .delete().eq("article_id", savedId).eq("language", translation.language);
+      if (deleteTranslationError) {
+        console.error("Could not remove article translation", deleteTranslationError.code);
+        return { error: "save" as const };
+      }
     }
   }
 
