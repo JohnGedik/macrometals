@@ -16,6 +16,38 @@ function targetTable(type: string) {
   return "discussion_replies";
 }
 
+export async function saveSiteSectionAction(formData: FormData) {
+  const key = String(formData.get("key") ?? "").trim();
+  const contentMarkdown = String(formData.get("content_markdown") ?? "").trim();
+  const contentMarkdownTr = String(formData.get("content_markdown_tr") ?? "").trim();
+  const contentMarkdownEs = String(formData.get("content_markdown_es") ?? "").trim();
+  if (!["home-intro"].includes(key) || contentMarkdown.length > 12000
+    || contentMarkdownTr.length > 12000 || contentMarkdownEs.length > 12000) {
+    redirect("/admin?section=site-sections&error=invalid-section");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect("/admin?section=site-sections&error=section-save-failed");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!isSiteAdmin(user)) redirect("/");
+
+  const values = {
+    key,
+    content_markdown: contentMarkdown,
+    content_markdown_tr: contentMarkdownTr,
+    content_markdown_es: contentMarkdownEs,
+    updated_at: new Date().toISOString(),
+  };
+  const result = await supabase.from("site_sections").upsert(values, { onConflict: "key" }).select("key").maybeSingle();
+  if (result.error || !result.data) {
+    console.error("Admin could not save site section", result.error?.code ?? "missing-row");
+    redirect("/admin?section=site-sections&error=section-save-failed");
+  }
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect("/admin?section=site-sections&notice=section-saved");
+}
+
 export async function moderateReportAction(formData: FormData) {
   const reportId = String(formData.get("report_id") ?? "");
   const targetType = String(formData.get("target_type") ?? "");

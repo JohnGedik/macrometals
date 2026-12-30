@@ -422,6 +422,28 @@ textarea:focus-visible {
   letter-spacing: -.025em;
 }
 
+.home-intro-markdown {
+  max-width: 700px;
+  margin-top: 12px;
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.home-intro-markdown > :first-child { margin-top: 0; }
+.home-intro-markdown > :last-child { margin-bottom: 0; }
+.home-intro-markdown h1,
+.home-intro-markdown h2,
+.home-intro-markdown h3 {
+  margin: 0;
+  font-family: inherit;
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -.025em;
+}
+.home-intro-markdown h1 { font-size: clamp(40px, 5vw, 66px); }
+.home-intro-markdown h2 { font-size: clamp(34px, 4.2vw, 56px); }
+.home-intro-markdown h3 { font-size: clamp(28px, 3.5vw, 48px); }
+.home-intro-markdown p { margin: 12px 0 0; line-height: 1.35; }
+
 .home-intro-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4765,6 +4787,7 @@ textarea:focus-visible {
     padding: 24px 0 36px;
   }
   .home-intro h1 { font-size: clamp(39px, 10vw, 54px); }
+  .home-intro-markdown h1 { font-size: clamp(39px, 10vw, 54px); }
 
   .latest-section,
   .related-section {

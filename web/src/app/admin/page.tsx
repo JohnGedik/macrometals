@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { deleteAnalystEstimateAction, deleteLiveNewsAction, moderateReportAction, saveAnalystEstimateAction, saveLiveNewsAction } from "@/app/admin/actions";
+import { deleteAnalystEstimateAction, deleteLiveNewsAction, moderateReportAction, saveAnalystEstimateAction, saveLiveNewsAction, saveSiteSectionAction } from "@/app/admin/actions";
 import { getAllAnalystEstimates, type AnalystCommodity, type AnalystEstimate } from "@/lib/analyst-estimates";
 import { isSiteAdmin } from "@/lib/admin";
 import { getAllLiveNews, liveNewsSurfaces, type LiveNewsItem } from "@/lib/live-news";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPerformanceJobHealth, getPerformanceSystemProgress } from "@/lib/model-performance-health";
 import { articleTitleText } from "@/lib/article-title";
+import { getSiteSection, type SiteSection } from "@/lib/site-section";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -54,6 +55,27 @@ function EstimateForm({ commodity, estimate }: { commodity: AnalystCommodity; es
     </label>
     <div className="admin-estimate-form-actions">
       <button className="button-primary" type="submit">{estimate ? "Save changes" : "Add estimate"}</button>
+    </div>
+  </form>;
+}
+
+function SiteSectionForm({ section }: { section: SiteSection | null }) {
+  return <form className="admin-news-form" action={saveSiteSectionAction}>
+    <input type="hidden" name="key" value="home-intro" />
+    <label htmlFor="home-intro-markdown-en">English Markdown
+      <textarea id="home-intro-markdown-en" name="content_markdown" maxLength={12000} rows={5}
+        defaultValue={section?.contentMarkdown ?? ""} placeholder={"# Read the macro signals behind gold, silver, copper, and oil."} />
+    </label>
+    <label htmlFor="home-intro-markdown-tr">Turkish Markdown
+      <textarea id="home-intro-markdown-tr" name="content_markdown_tr" maxLength={12000} rows={5}
+        defaultValue={section?.contentMarkdownTr ?? ""} placeholder={"# Altın, gümüş, bakır ve petrolün ardındaki makro sinyalleri okuyun."} />
+    </label>
+    <label htmlFor="home-intro-markdown-es">Spanish Markdown
+      <textarea id="home-intro-markdown-es" name="content_markdown_es" maxLength={12000} rows={5}
+        defaultValue={section?.contentMarkdownEs ?? ""} placeholder={"# Lea las señales macro detrás del oro, la plata, el cobre y el petróleo."} />
+    </label>
+    <div className="admin-news-form-actions">
+      <button className="button-primary" type="submit">Save top section</button>
     </div>
   </form>;
 }
@@ -105,7 +127,7 @@ export default async function AdminPage({
   if (!user) redirect("/login");
   if (!isSiteAdmin(user)) redirect("/");
 
-  const [{ data: reports, error }, params, estimates, liveNews, performanceHealth, performanceProgress] = await Promise.all([
+  const [{ data: reports, error }, params, estimates, liveNews, homeIntro, performanceHealth, performanceProgress] = await Promise.all([
     supabase.from("community_reports")
       .select("id, reporter_id, target_type, target_id, reason, created_at, resolution")
       .eq("resolution", "pending")
@@ -113,6 +135,7 @@ export default async function AdminPage({
     searchParams,
     getAllAnalystEstimates(),
     getAllLiveNews(),
+    getSiteSection("home-intro"),
     getPerformanceJobHealth().catch((healthError) => {
       console.error("Could not load performance administration health", healthError instanceof Error ? healthError.message : "Unknown error");
       return null;
@@ -181,6 +204,8 @@ export default async function AdminPage({
       {params.notice?.startsWith("estimate-") && <p className="form-alert success" role="status">Analyst estimates updated.</p>}
       {params.error?.includes("news") && <p className="form-alert error" role="alert">The live news action could not be completed.</p>}
       {params.notice?.startsWith("news-") && <p className="form-alert success" role="status">Live news updated.</p>}
+      {params.error?.includes("section") && <p className="form-alert error" role="alert">The top section could not be saved. Apply the latest Supabase migration and try again.</p>}
+      {params.notice === "section-saved" && <p className="form-alert success" role="status">Top section updated.</p>}
       <div className="admin-report-summary">
         <strong>{pending.length}</strong>
         <span>pending {pending.length === 1 ? "report" : "reports"}</span>
@@ -237,6 +262,14 @@ export default async function AdminPage({
               </details>
             </section>;
           })}
+        </div>
+      </section>
+      <section className="admin-live-news" aria-labelledby="admin-site-section-title">
+        <div className="section-kicker"><span className="eyebrow">Site content</span><span className="kicker-line" /></div>
+        <h2 id="admin-site-section-title">Top section</h2>
+        <p className="muted-copy">Replace the home-page heading with a localized Markdown block. Leave a language blank to use English.</p>
+        <div className="admin-news-add">
+          <SiteSectionForm section={homeIntro} />
         </div>
       </section>
       <section className="admin-live-news" aria-labelledby="admin-live-news-title">

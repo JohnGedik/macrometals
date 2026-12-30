@@ -20,6 +20,7 @@ import { localizedAlternates } from "@/lib/seo";
 import { ReturningReaderActivities } from "@/components/returning-reader-activities";
 import { UsDebtClock } from "@/components/us-debt-clock";
 import { getUsDebtSnapshot, type UsDebtSnapshot } from "@/lib/us-debt";
+import { HomeIntroSection } from "@/components/home-intro-section";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -51,7 +52,7 @@ export default async function HomePage() {
       <section className="home-intro content-width" aria-labelledby="home-title">
         <div>
           <p className="eyebrow">{t.introEyebrow}</p>
-          <h1 id="home-title">{t.introTitle}</h1>
+          <HomeIntroSection locale={locale} fallback={t.introTitle} />
         </div>
         <div className="home-intro-summary">
           <div className="home-intro-actions">
