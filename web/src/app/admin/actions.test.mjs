@@ -46,17 +46,17 @@ function form() {
   return data;
 }
 
-test("top section saves 5,000 characters for each language", async () => {
+test("top section saves 5,200 characters for each language", async () => {
   const data = form();
-  for (const field of fields) data.set(field, "a".repeat(5000));
+  for (const field of fields) data.set(field, "a".repeat(5200));
   await assert.rejects(saveSiteSectionAction(data), /notice=section-saved/);
-  for (const field of fields) assert.equal(saved[field].length, 5000);
+  for (const field of fields) assert.equal(saved[field].length, 5200);
 });
 
-test("top section rejects more than 5,000 characters in each language", async () => {
+test("top section rejects more than 5,200 characters in each language", async () => {
   for (const field of fields) {
     const data = form();
-    data.set(field, "a".repeat(5001));
+    data.set(field, "a".repeat(5201));
     saved = undefined;
     await assert.rejects(saveSiteSectionAction(data), /error=invalid-section/);
     assert.equal(saved, undefined);

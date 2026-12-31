@@ -43,7 +43,7 @@ The homepage Commodity Brain leaderboard requires the `web/supabase/migrations/2
 migration. Signed-in users' validated best daily scores are stored with RLS; public leaderboard output only includes profile
 names, usernames, avatars, points, perfect days, and streaks.
 
-The admin page's Top section accepts up to 5,000 Markdown characters per language for the homepage and newsletter.
+The admin page's Top section accepts up to 5,200 Markdown characters per language for the homepage and newsletter.
 Live news is managed in the admin page and assigned to individual sections. An empty section is distinct from a failed read.
 For news, leaderboard, and stored market-data read failures, server logs include a sanitized failure kind, safe error code,
 HTTP status, and elapsed milliseconds where available. `timeout` and `aborted` identify messages reported by the client;

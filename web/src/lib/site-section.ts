@@ -3,7 +3,7 @@ import { SUPABASE_CONTENT_READ_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import type { Locale } from "@/lib/i18n";
 import { hideExpiredTopSectionGreeting } from "@/lib/new-year";
 
-export const SITE_SECTION_MAX_LENGTH = 5000;
+export const SITE_SECTION_MAX_LENGTH = 5200;
 
 export type SiteSection = {
   key: string;
