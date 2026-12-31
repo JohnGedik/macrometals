@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { mock, test } from "node:test";
+import sharp from "sharp";
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 registerHooks({
@@ -186,4 +187,104 @@ test("publishing rejects a title with no visible Markdown text", async () => {
   form.set("content_markdown_en", "Content");
 
   assert.deepEqual(await saveArticleAction(form), { error: "invalid" });
+});
+
+function imageTestClient({ uploadError = null, saveError = null, translationError = null } = {}) {
+  const state = {};
+  client = {
+    auth: { getUser: async () => ({ data: { user: { id: "author-id" } } }) },
+    storage: { from: (bucket) => ({
+      async upload(path, data, options) {
+        state.upload = { bucket, path, data, options };
+        return { error: uploadError };
+      },
+      getPublicUrl: (path) => ({ data: { publicUrl: `https://example.test/${path}` } }),
+      async remove(paths) { state.removed = paths; return { error: null }; },
+    }) },
+    from(table) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        update(values) { state.article = values; this.isUpdate = true; return this; },
+        insert(values) { state.article = values; return this; },
+        delete() { return this; },
+        async maybeSingle() {
+          if (this.isUpdate && saveError) return { data: null, error: saveError };
+          return { data: { id: table === "categories" ? "category-id" : "article-id", slug: "original" }, error: null };
+        },
+        async single() { return saveError ? { data: null, error: saveError } : { data: { id: "article-id" }, error: null }; },
+        async upsert() { return { error: translationError }; },
+      };
+    },
+  };
+  return state;
+}
+
+function imageTestForm(file) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries({
+    article_id: "article-id",
+    category: "macro",
+    title_en: "English title",
+    summary_en: "English summary",
+    content_markdown_en: "English content",
+    featured_image: "https://example.test/old.jpg",
+  })) data.set(key, value);
+  data.set("featured_image_file", file);
+  return data;
+}
+
+test("saving an article uploads a resized WebP and uses its URL", async () => {
+  const state = imageTestClient();
+  const image = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: "#80aacc" } }).png().toBuffer();
+  const form = imageTestForm(new File([image], "photo.png", { type: "image/png" }));
+
+  assert.deepEqual(await saveArticleAction(form), { redirectTo: "/write/original?saved=1" });
+  assert.equal(state.upload.bucket, "article-images");
+  assert.match(state.upload.path, /^author-id\/[0-9a-f-]+\.webp$/);
+  assert.deepEqual(state.upload.options, { contentType: "image/webp", cacheControl: "31536000" });
+  const metadata = await sharp(state.upload.data).metadata();
+  assert.equal(metadata.format, "webp");
+  assert.equal(metadata.width, 1600);
+  assert.equal(metadata.height, 800);
+  assert.equal(state.article.featured_image, `https://example.test/${state.upload.path}`);
+  assert.equal(state.article.cover_image, state.article.featured_image);
+});
+
+test("invalid or oversized article images are rejected before upload", async () => {
+  for (const file of [
+    new File(["invalid"], "photo.gif", { type: "image/gif" }),
+    new File([new Uint8Array(3 * 1024 * 1024 + 1)], "photo.png", { type: "image/png" }),
+    new File(["not an image"], "photo.png", { type: "image/png" }),
+  ]) {
+    const state = imageTestClient();
+    assert.deepEqual(await saveArticleAction(imageTestForm(file)), { error: "imageInvalid" });
+    assert.equal(state.upload, undefined);
+    assert.equal(state.article, undefined);
+  }
+});
+
+test("upload failures do not save the article and failed saves clean up new images", async () => {
+  const image = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#ffffff" } }).png().toBuffer();
+  const form = imageTestForm(new File([image], "photo.png", { type: "image/png" }));
+  let state = imageTestClient({ uploadError: { message: "upload failed" } });
+  assert.deepEqual(await saveArticleAction(form), { error: "imageUpload" });
+  assert.equal(state.article, undefined);
+
+  state = imageTestClient({ saveError: { code: "save-failed" } });
+  assert.deepEqual(await saveArticleAction(form), { error: "save" });
+  assert.deepEqual(state.removed, [state.upload.path]);
+
+  form.delete("article_id");
+  state = imageTestClient({ saveError: { code: "save-failed" } });
+  assert.deepEqual(await saveArticleAction(form), { error: "save" });
+  assert.deepEqual(state.removed, [state.upload.path]);
+});
+
+test("a later translation failure does not remove the image referenced by the saved article", async () => {
+  const image = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#ffffff" } }).png().toBuffer();
+  const state = imageTestClient({ translationError: { code: "translation-failed" } });
+  assert.deepEqual(await saveArticleAction(imageTestForm(new File([image], "photo.png", { type: "image/png" }))), { error: "save" });
+  assert.equal(state.article.featured_image, `https://example.test/${state.upload.path}`);
+  assert.equal(state.removed, undefined);
 });

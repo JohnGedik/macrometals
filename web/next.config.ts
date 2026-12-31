@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { commoditySlugs } from "./src/lib/topic-path";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   async redirects() {
     return commoditySlugs.map((commodity) => ({
       source: `/tag/${commodity}`,

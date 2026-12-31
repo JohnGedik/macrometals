@@ -37,6 +37,8 @@ To enable English/Turkish AI translation in the article editor, set the server-o
 
 Saving partially filled Spanish article translations requires the `20261230150000_optional_spanish_translation_fields.sql` migration.
 
+For article image uploads, apply `20261231180000_article_image_uploads.sql` before deploying. Authors may upload a JPEG, PNG, or WebP up to 3 MiB or continue using an image URL. Uploads are resized to fit 1600 pixels and stored as WebP; an uploaded file replaces the URL on save. Images are public by link even for drafts. Replaced and deleted article images are not automatically removed because their URLs may be used elsewhere.
+
 The `20261202210000_article_moderation_and_publish_limit.sql` migration enables the `/admin` moderation queue for the `john.gedik@gmail.com` account. The admin can dismiss reports or permanently remove reported articles and discussion content. The same migration enforces a database-backed limit of three newly published articles per author per UTC day; drafts remain unlimited.
 
 The homepage Commodity Brain leaderboard requires the `web/supabase/migrations/20261202000000_commodity_quiz_leaderboard.sql`
