@@ -40,7 +40,7 @@ test("publishing saves Turkish title and content with an empty summary", async (
         update(values) { saved.article = values; return this; },
         delete() { return this; },
         async maybeSingle() {
-          return { data: { id: table === "categories" ? "category-id" : "article-id", published_at: "2026-01-01T00:00:00Z" }, error: null };
+          return { data: { id: table === "categories" ? "category-id" : "article-id", published_at: "2026-01-01T00:00:00Z", slug: "original-article-slug" }, error: null };
         },
         async upsert(rows) { saved.translations = rows; return { error: null }; },
       };
@@ -59,9 +59,10 @@ test("publishing saves Turkish title and content with an empty summary", async (
     content_markdown_tr: "Turkish content",
   })) form.set(key, value);
 
-  assert.deepEqual(await saveArticleAction(form), { redirectTo: "/articles/english-title" });
+  assert.deepEqual(await saveArticleAction(form), { redirectTo: "/articles/original-article-slug" });
   assert.equal(saved.article.published, true);
   assert.equal(saved.article.title, "**English** [title](https://example.com)");
+  assert.equal(saved.article.slug, "original-article-slug");
   assert.equal(saved.article.published_at, "2026-01-01T00:00:00Z");
   assert.deepEqual(saved.translations.find((row) => row.language === "tr"), {
     article_id: "article-id",

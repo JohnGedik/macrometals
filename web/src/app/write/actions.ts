@@ -46,18 +46,20 @@ export async function saveArticleAction(formData: FormData) {
   if (!await ensureProfile(supabase, user.id)) return { error: "profile" as const };
 
   let publishedAt: string | null = null;
+  let existingSlug: string | null = null;
   if (articleId) {
     const { data: existingArticle, error } = await supabase.from("articles")
-      .select("published_at").eq("id", articleId).eq("author_id", user.id).maybeSingle();
+      .select("published_at, slug").eq("id", articleId).eq("author_id", user.id).maybeSingle();
     if (error || !existingArticle) {
       console.error("Could not load article for update", error?.code);
       return { error: "save" as const };
     }
     publishedAt = existingArticle.published_at;
+    existingSlug = existingArticle.slug;
   }
 
   const plainTitle = articleTitleText(title);
-  let slug = articleSlug(plainTitle);
+  let slug = existingSlug ?? articleSlug(plainTitle);
   const suffix = user.id.slice(0, 6);
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const { data: collision, error } = await supabase.from("articles").select("id").eq("slug", slug).maybeSingle();

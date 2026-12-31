@@ -21,6 +21,7 @@ const rows = {
   }],
 };
 const requests = [];
+const articleMetadataCache = new Map();
 globalThis[Symbol.for("macrometals.test.article-locales")] = {
   from(table) {
     return {
@@ -30,6 +31,7 @@ globalThis[Symbol.for("macrometals.test.article-locales")] = {
       order() { return this; },
       limit() { return this; },
       in(column, values) { requests.push({ table, column, values }); return this; },
+      returns() { return this; },
       then(resolve) { return Promise.resolve({ data: rows[table] ?? [], error: null }).then(resolve); },
     };
   },
@@ -39,7 +41,15 @@ globalThis[Symbol.for("macrometals.test.article-locales")] = {
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "next/cache") {
-      return nextResolve("data:text/javascript,export const unstable_cache = (fn) => fn", context);
+      return nextResolve(`data:text/javascript,export const unstable_cache = (fn, keyParts = []) => {
+        if (keyParts[0] !== "public-article-metadata-v1") return fn;
+        const cache = globalThis[Symbol.for("macrometals.test.article-metadata-cache")];
+        return (...args) => {
+          const key = JSON.stringify(args);
+          if (!cache.has(key)) cache.set(key, fn(...args));
+          return cache.get(key);
+        };
+      }`, context);
     }
     if (specifier === "@/lib/supabase/public") {
       return nextResolve('data:text/javascript,export const createSupabasePublicClient = () => globalThis[Symbol.for("macrometals.test.article-locales")]', context);
@@ -53,7 +63,8 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { getArticleBySlug, getArticles, getSearchArticles, searchArticles } = await import("./articles.ts");
+globalThis[Symbol.for("macrometals.test.article-metadata-cache")] = articleMetadataCache;
+const { getArticleBySlug, getArticles, getLatestPublishedArticles, getSearchArticles, searchArticles } = await import("./articles.ts");
 hooks.deregister();
 
 test("editorial articles expose all real translations even when English is requested", async () => {
@@ -86,6 +97,23 @@ test("community articles include the original language alongside translations", 
   assert.deepEqual(es.availableLanguages, ["es", "tr"]);
   assert.equal(es.language, "es");
   assert.equal(es.title, "Título español");
+});
+
+test("newsletter article selection uses fresh metadata without loading the full cached article list", async () => {
+  const cached = await getArticles("es");
+  const translation = rows.article_translations[0];
+  const originalTitle = translation.title;
+  const originalPublishedAt = row.published_at;
+  translation.title = "Updated Spanish title";
+  row.published_at = "2099-01-01";
+  try {
+    assert.equal((await getArticles("es")).find((article) => article.slug === row.slug).title, cached.find((article) => article.slug === row.slug).title);
+    const latest = await getLatestPublishedArticles("es");
+    assert.equal(latest.find((article) => article.slug === row.slug).title, "Updated Spanish title");
+  } finally {
+    translation.title = originalTitle;
+    row.published_at = originalPublishedAt;
+  }
 });
 
 test("community titles retain Markdown for display and expose plain text for metadata", async () => {

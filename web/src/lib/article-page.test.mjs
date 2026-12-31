@@ -28,7 +28,9 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "next/link") return nextResolve("next/link.js", context);
     if (specifier === "next/image") return nextResolve("next/image.js", context);
-    if (specifier === "next/navigation") return nextResolve("next/navigation.js", context);
+    if (specifier === "next/navigation") {
+      return nextResolve('data:text/javascript,export const notFound = () => { throw new Error("not found") }; export const permanentRedirect = (url) => { throw Object.assign(new Error("redirect"), { url }) }', context);
+    }
     if (specifier.startsWith("@/components/")) return nextResolve(componentStub, context);
     if (specifier === "@/lib/articles") {
       return nextResolve('data:text/javascript,export const getArticleBySlug = async () => globalThis[Symbol.for("macrometals.test.article-dashboard-link")].article; export const getArticles = async () => []', context);
@@ -55,7 +57,7 @@ registerHooks({
   },
 });
 
-const { default: ArticlePage } = await import("../app/articles/[slug]/page.tsx");
+const { default: ArticlePage, generateMetadata } = await import("../app/articles/[slug]/page.tsx");
 const article = {
   id: "article-id",
   slug: "example",
@@ -92,4 +94,13 @@ test("articles without a commodity tag do not show a dashboard link", async () =
   const $ = await renderArticle("en", ["Inflation"]);
   assert.equal($(".article-hero-dashboard-link").length, 0);
   assert.equal($(".article-dashboard-link").length, 0);
+});
+
+test("the outdated newsletter slug permanently redirects to today's article in the recipient locale", async () => {
+  globalThis[fixtureKey] = { locale: "tr", article };
+  await assert.rejects(
+    () => generateMetadata({ params: Promise.resolve({ slug: "us-treasury-auction-outlook" }) }),
+    (error) => error.message === "redirect"
+      && error.url === "/tr/articles/75-billion-us-treasury-auction-strong-demand-but-warning-signs-remain",
+  );
 });

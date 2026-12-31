@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@supabase/server/core";
-import { getArticles } from "@/lib/articles";
+import { getLatestPublishedArticles } from "@/lib/articles";
 import { getCachedCommodityModel } from "@/lib/commodity-model-cache";
 import { renderNewsletterHtml, renderNewsletterText, type NewsletterDigest } from "@/lib/newsletter-email";
 import type { Locale } from "@/lib/i18n";
@@ -91,7 +91,7 @@ export async function buildNewsletterDigest(
   getHeader: (config: CommodityConfiguration) => ReturnType<typeof getCommodityHeaderData> = getCommodityHeaderData,
 ): Promise<NewsletterDigest> {
   const [articles, section, ...models] = await Promise.all([
-    getArticles(locale).then((items) => items.slice(0, 3)),
+    getLatestPublishedArticles(locale),
     getSiteSection("home-intro"),
     ...commodities.map((commodity) => getCachedCommodityModel(commodity, locale)),
   ]);

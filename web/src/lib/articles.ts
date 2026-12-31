@@ -261,6 +261,77 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
   });
 }
 
+type NewsletterCommunityRow = Pick<
+  CommunityRow,
+  "id" | "author_id" | "slug" | "title" | "summary" | "published_at" | "created_at"
+>;
+type NewsletterTranslationRow = Pick<ArticleTranslationRow, "article_id" | "language" | "title" | "summary">;
+export type NewsletterArticleMetadata = Pick<ArticleMetadata, "slug" | "title" | "summary" | "publishedAt">;
+
+export async function getLatestPublishedArticles(locale: Locale = "en", limit = 3): Promise<NewsletterArticleMetadata[]> {
+  const [editorial, community] = await Promise.all([
+    getMarkdownArticles(locale),
+    (async () => {
+      const supabase = createSupabasePublicClient();
+      if (!supabase) return [];
+
+      const { data, error } = await supabase.from("articles")
+        .select("id, author_id, slug, title, summary, published_at, created_at")
+        .eq("published", true)
+        .not("author_id", "is", null)
+        .order("published_at", { ascending: false })
+        .limit(limit)
+        .returns<NewsletterCommunityRow[]>();
+      if (error) throw new Error(`Could not load newsletter articles: ${error.code}`);
+
+      const rows = data ?? [];
+      if (!rows.length) return [];
+
+      const authorIds = [...new Set(rows.map((row) => row.author_id))];
+      const [profileResult, translationResult] = await Promise.all([
+        supabase.from("profiles").select("id").in("id", authorIds),
+        supabase.from("article_translations")
+          .select("article_id, language, title, summary")
+          .in("article_id", rows.map((row) => row.id))
+          .returns<NewsletterTranslationRow[]>(),
+      ]);
+      if (profileResult.error || translationResult.error) {
+        throw new Error(`Could not load newsletter article metadata: ${profileResult.error?.code ?? translationResult.error?.code}`);
+      }
+
+      const authorIdsWithProfiles = new Set((profileResult.data ?? []).map((profile) => profile.id));
+      const translations = new Map<string, Map<Locale, NewsletterTranslationRow>>();
+      for (const translation of translationResult.data ?? []) {
+        const byLanguage = translations.get(translation.article_id) ?? new Map<Locale, NewsletterTranslationRow>();
+        byLanguage.set(translation.language, translation);
+        translations.set(translation.article_id, byLanguage);
+      }
+
+      return rows.flatMap((row) => {
+        if (!authorIdsWithProfiles.has(row.author_id)) return [];
+        const byLanguage = translations.get(row.id);
+        const translation = byLanguage?.get(locale) ?? byLanguage?.get("en");
+        return [{
+          slug: row.slug,
+          title: articleTitleText(translation?.title ?? row.title),
+          summary: translation?.summary ?? row.summary,
+          publishedAt: new Date(row.published_at ?? row.created_at).toISOString(),
+        }];
+      });
+    })(),
+  ]);
+
+  const editorialMetadata = editorial.map(({ slug, title, summary, publishedAt }) => ({
+    slug,
+    title: articleTitleText(title),
+    summary,
+    publishedAt,
+  }));
+  return [...editorialMetadata, ...community]
+    .sort((left, right) => Date.parse(right.publishedAt) - Date.parse(left.publishedAt))
+    .slice(0, limit);
+}
+
 async function addCommunityBodies(articles: ArticleListItem[]): Promise<Article[]> {
   if (!articles.length) return [];
   const supabase = createSupabasePublicClient();

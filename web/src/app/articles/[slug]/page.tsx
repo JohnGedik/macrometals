@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { CommentSection } from "@/components/comment-section";
 import { ShareActions } from "@/components/share-actions";
@@ -17,16 +17,26 @@ import { CommunityNotice, ReportControl, SaveArticleControl } from "@/components
 import { communityCopy } from "@/lib/community-copy";
 import { getArticleBySlug, getArticles } from "@/lib/articles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getTagLabel, messages } from "@/lib/i18n";
+import { getTagLabel, messages, type Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { absoluteUrl, compactMetadataText, localePath, localizedAlternates } from "@/lib/seo";
 import { canonicalTopicSlug, topicPath } from "@/lib/topic-path";
 
 type RouteProps = { params: Promise<{ slug: string }>; searchParams: Promise<{ error?: string; notice?: string }> };
 
+const legacyArticleSlugs: Record<string, string> = {
+  "us-treasury-auction-outlook": "75-billion-us-treasury-auction-strong-demand-but-warning-signs-remain",
+};
+
+function redirectLegacyArticleSlug(slug: string, locale: Locale) {
+  const currentSlug = legacyArticleSlugs[slug];
+  if (currentSlug) permanentRedirect(localePath(`/articles/${currentSlug}`, locale));
+}
+
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
   const { slug } = await params;
   const locale = await getLocale();
+  redirectLegacyArticleSlug(slug, locale);
   const article = await getArticleBySlug(slug, locale);
   if (!article) return { title: messages[locale].generic.articleNotFound };
   const contentLocale = article.language ?? locale;
@@ -68,6 +78,7 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 export default async function ArticlePage({ params, searchParams }: RouteProps) {
   const { slug } = await params;
   const locale = await getLocale();
+  redirectLegacyArticleSlug(slug, locale);
   const t = messages[locale].article;
   const article = await getArticleBySlug(slug, locale);
   if (!article) notFound();
