@@ -17,19 +17,20 @@ export type ObservationProvenance = {
   normalizedUnit: string;
   multiplier: number;
   seasonalAdjustment: "SA" | "NSA" | "not-applicable";
-  aggregation: "daily-observation" | "weekly-report" | "monthly-average" | "monthly-sum" | "monthly-index" | "month-end" | "annual-total" | "annual-average" | "year-end";
+  aggregation: "daily-observation" | "weekly-report" | "monthly-average" | "monthly-sum" | "monthly-index" | "quarterly-level" | "month-end" | "annual-total" | "annual-average" | "year-end";
   coverage?: { matchedCountries: string[]; reportingCountries: string[] };
 };
 export type DataObservation = { time: number; value: number; reportingPeriod?: ReportingPeriod; provenance?: ObservationProvenance };
 export type FredSeriesDefinition = {
   seriesId: string;
-  frequency: "daily" | "monthly";
+  frequency: "daily" | "monthly" | "quarterly";
   rawUnit: string;
   normalizedUnit: string;
   multiplier: number;
   measurement: "stock" | "rate" | "index";
   seasonalAdjustment: "SA" | "NSA";
   geography?: string;
+  aggregation?: ObservationProvenance["aggregation"];
 };
 
 export const fredSeriesDefinitions = {
@@ -40,6 +41,12 @@ export const fredSeriesDefinitions = {
   DTWEXBGS: { seriesId: "DTWEXBGS", frequency: "daily", rawUnit: "index points (Jan 2006=100)", normalizedUnit: "index points", multiplier: 1, measurement: "index", seasonalAdjustment: "NSA" },
   IRLTLT01USM156N: { seriesId: "IRLTLT01USM156N", frequency: "monthly", rawUnit: "percent", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA", geography: "United States" },
   IRLTLT01DEM156N: { seriesId: "IRLTLT01DEM156N", frequency: "monthly", rawUnit: "percent", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA", geography: "Germany" },
+  GDPC1: { seriesId: "GDPC1", frequency: "quarterly", rawUnit: "billions of chained 2017 USD (annualized level)", normalizedUnit: "billions of chained 2017 USD (annualized level)", multiplier: 1, measurement: "stock", seasonalAdjustment: "SA", aggregation: "quarterly-level" },
+  CLVMNACSCAB1GQEA19: { seriesId: "CLVMNACSCAB1GQEA19", frequency: "quarterly", rawUnit: "millions of chained 2010 EUR", normalizedUnit: "millions of chained 2010 EUR", multiplier: 1, measurement: "stock", seasonalAdjustment: "SA", geography: "Euro Area (19 Countries)", aggregation: "quarterly-level" },
+  CPIAUCNS: { seriesId: "CPIAUCNS", frequency: "monthly", rawUnit: "index 1982-1984=100", normalizedUnit: "index points", multiplier: 1, measurement: "index", seasonalAdjustment: "NSA", aggregation: "monthly-index" },
+  CP0000EZ19M086NEST: { seriesId: "CP0000EZ19M086NEST", frequency: "monthly", rawUnit: "HICP index", normalizedUnit: "index points", multiplier: 1, measurement: "index", seasonalAdjustment: "NSA", geography: "Euro Area (19 Countries)", aggregation: "monthly-index" },
+  FEDFUNDS: { seriesId: "FEDFUNDS", frequency: "monthly", rawUnit: "percent", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA" },
+  ECBDFR: { seriesId: "ECBDFR", frequency: "monthly", rawUnit: "percent (monthly average of daily deposit rate)", normalizedUnit: "percent", multiplier: 1, measurement: "rate", seasonalAdjustment: "NSA", geography: "Euro Area (changing composition)" },
 } satisfies Record<string, FredSeriesDefinition>;
 
 function validDate(date: string) {
@@ -86,20 +93,22 @@ export function parseFredObservations(csv: string, definition: FredSeriesDefinit
     const rawValue = Number(raw);
     const value = rawValue * definition.multiplier;
     if (!Number.isFinite(value) || (definition.measurement === "stock" && value < 0)) return [];
-    const start = definition.frequency === "monthly" ? `${sourceDate.slice(0, 7)}-01` : sourceDate;
-    if (definition.frequency === "monthly" && sourceDate !== start) return [];
-    const end = definition.frequency === "monthly"
-      ? new Date(Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 0)).toISOString().slice(0, 10) : start;
+    const periodic = definition.frequency !== "daily";
+    const start = periodic ? `${sourceDate.slice(0, 7)}-01` : sourceDate;
+    const month = Number(start.slice(5, 7));
+    if (periodic && sourceDate !== start || definition.frequency === "quarterly" && (month - 1) % 3 !== 0) return [];
+    const end = periodic
+      ? new Date(Date.UTC(Number(start.slice(0, 4)), month + (definition.frequency === "quarterly" ? 2 : 0), 0)).toISOString().slice(0, 10) : start;
     const time = Date.parse(`${end}T12:00:00Z`) / 1000;
     if (time > retrievedAt) return [];
     return [{ time, value,
-      reportingPeriod: { start, end, label: definition.frequency === "monthly" ? start.slice(0, 7) : start, frequency: definition.frequency },
+      reportingPeriod: { start, end, label: definition.frequency === "quarterly" ? `${start.slice(0, 4)}-Q${(month + 2) / 3}` : definition.frequency === "monthly" ? start.slice(0, 7) : start, frequency: definition.frequency },
       provenance: {
         provider: "FRED", seriesId: definition.seriesId, sourceUrl: `https://fred.stlouisfed.org/series/${definition.seriesId}`, sourceDate,
         retrievedAt, publishedAt: null, vintage: null, revisionStatus: "unknown", valueType: "reported", geography: definition.geography ?? "United States",
         measurement: definition.measurement, rawValue, rawUnit: definition.rawUnit, normalizedUnit: definition.normalizedUnit,
         multiplier: definition.multiplier, seasonalAdjustment: definition.seasonalAdjustment,
-        aggregation: definition.frequency === "monthly" ? "monthly-average" : "daily-observation",
+        aggregation: definition.aggregation ?? (definition.frequency === "monthly" ? "monthly-average" : "daily-observation"),
       },
     }];
   });

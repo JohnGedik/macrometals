@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@supabase/server/core";
 import { revalidateTag } from "next/cache";
 import { withMarketDataRefresh } from "@/lib/market-data-store";
-import { refreshUsdPositioning, refreshUsdRates } from "@/lib/usd-context-data";
+import { refreshUsdEconomics, refreshUsdPositioning, refreshUsdRates } from "@/lib/usd-context-data";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -40,7 +40,16 @@ async function refresh(request: Request) {
     return Response.json({ error: "USD context retention cleanup failed" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   const results = await Promise.allSettled([
-    runClaimed("fred", day, () => refreshUsdRates(now)),
+    runClaimed("fred", day, async () => {
+      const fred = await Promise.allSettled([refreshUsdRates(now), refreshUsdEconomics(now)]);
+      const failures = fred.filter((result) => result.status === "rejected");
+      if (failures.length) throw new AggregateError(failures.map((result) => result.reason), "USD FRED refresh failed");
+      return {
+        status: "completed",
+        changed: fred.some((result) => result.status === "fulfilled" && result.value.changed),
+        results: fred.flatMap((result) => result.status === "fulfilled" ? [result.value] : []),
+      };
+    }),
     runClaimed("cftc", day, () => refreshUsdPositioning(now)),
   ]);
   const failed = results.some((result) => result.status === "rejected");

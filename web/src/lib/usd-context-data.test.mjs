@@ -11,6 +11,7 @@ const hooks = registerHooks({
         const getState = () => globalThis[Symbol.for("macrometals.test.usd-context")];
         export async function readStoredMarketSeries(id) {
           const state = getState();
+          state.reads.push(id);
           if (state.readError) throw new Error("stored read failed");
           const value = state.series.get(id);
           return value ? { state: value } : null;
@@ -28,26 +29,42 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { readUsdContextSeries, refreshUsdRates, refreshUsdPositioning } = await import("./usd-context-data.ts");
+const { readUsdContextSeries, refreshUsdRates, refreshUsdPositioning, refreshUsdEconomics, usdEconomicSeriesIds, usdEconomicGapObservations, usdYieldGapObservations } = await import("./usd-context-data.ts");
 const { cftcUsdCotDefinition } = await import("./cftc-cot.ts");
+const { fredSeriesDefinitions, parseFredObservations } = await import("./observation-data.ts");
 after(() => hooks.deregister());
 
 const flags = [
   "USD_CONTEXT_STORAGE_PERMITTED", "FRED_API_KEY",
   "FRED_IRLTLT01USM156N_PUBLIC_USE_CONFIRMED", "FRED_IRLTLT01DEM156N_PUBLIC_USE_CONFIRMED",
   "CFTC_COT_USD_INDEX_PUBLIC_USE_CONFIRMED",
+  ...usdEconomicSeriesIds.map((id) => `FRED_${id}_PUBLIC_USE_CONFIRMED`),
 ];
 async function withContext(body) {
   const previous = Object.fromEntries(flags.map((flag) => [flag, process.env[flag]]));
   const originalFetch = globalThis.fetch;
-  const state = { series: new Map(), captures: [], calls: [], release: "2026-12-15" };
+  const state = { series: new Map(), captures: [], calls: [], reads: [], release: "2026-12-15" };
   globalThis[stateKey] = state;
   for (const flag of flags) process.env[flag] = flag === "FRED_API_KEY" ? "test-key" : "true";
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     state.calls.push(url);
     if (url.pathname === "/fred/release/dates") return Response.json({ release_dates: [{ date: state.release }] });
+    if (url.pathname === "/fred/series") {
+      return state.badMetadata ? Response.json({ seriess: [] }) : Response.json({
+        seriess: [{ id: url.searchParams.get("series_id"), last_updated: `${state.release} 08:00:00-05` }],
+      });
+    }
     if (url.pathname === "/fred/series/observations") {
+      const id = url.searchParams.get("series_id");
+      if (usdEconomicSeriesIds.includes(id)) {
+        if (state.failEconomicDownload) return Response.json({ error: "unavailable" }, { status: 503 });
+        const quarterly = ["GDPC1", "CLVMNACSCAB1GQEA19"].includes(id);
+        return Response.json({ observations: [
+          { date: quarterly ? "2025-07-01" : "2025-11-01", value: "100" },
+          { date: quarterly ? "2026-07-01" : "2026-11-01", value: "105" },
+        ] });
+      }
       return Response.json({ observations: [
         { date: "2021-12-01", value: "1.1" },
         { date: "2022-02-01", value: "2.0" },
@@ -90,6 +107,71 @@ test("FRED checks its release calendar but downloads only on a new release", asy
     state.release = "2027-01-03";
     await refreshUsdRates(now);
     assert.equal(state.calls.filter((url) => url.pathname === "/fred/series/observations").length, 4);
+  });
+
+  test("economic context polls update metadata, downloads only changes, and requests monthly ECB averages", async () => {
+    await withContext(async (state) => {
+      const now = new Date("2027-01-04T21:00:00Z");
+      await refreshUsdEconomics(now);
+      assert.equal(state.calls.filter((url) => url.pathname === "/fred/series").length, 6);
+      assert.equal(state.calls.filter((url) => url.pathname === "/fred/series/observations").length, 6);
+      const ecb = state.calls.find((url) => url.pathname === "/fred/series/observations" && url.searchParams.get("series_id") === "ECBDFR");
+      assert.equal(ecb.searchParams.get("frequency"), "m");
+      assert.equal(ecb.searchParams.get("aggregation_method"), "avg");
+      await refreshUsdEconomics(now);
+      assert.equal(state.calls.filter((url) => url.pathname === "/fred/series").length, 12);
+      assert.equal(state.calls.filter((url) => url.pathname === "/fred/series/observations").length, 6);
+      assert.equal(state.captures.find(({ id }) => id === "usd-context:GDPC1").metadata.frequency, "quarterly");
+      state.reads.length = 0;
+      await Promise.all([readUsdContextSeries("GDPC1"), readUsdContextSeries("GDPC1")]);
+      assert.deepEqual(state.reads, ["usd-context:GDPC1"]);
+      for (const id of usdEconomicSeriesIds) process.env[`FRED_${id}_PUBLIC_USE_CONFIRMED`] = "false";
+      assert.equal((await refreshUsdEconomics(now)).status, "disabled");
+      assert.equal(state.calls.length, 18);
+      assert.equal(await readUsdContextSeries("GDPC1"), null);
+    });
+  });
+
+  test("economic refresh reports invalid metadata and download failures without replacing successful state", async () => {
+    await withContext(async (state) => {
+      const now = new Date("2027-01-04T21:00:00Z");
+      await refreshUsdEconomics(now);
+      const existing = state.series.get("usd-context:GDPC1");
+      state.release = "2027-01-03";
+      state.failEconomicDownload = true;
+      await assert.rejects(refreshUsdEconomics(now), /economic context refresh failed/);
+      assert.equal(state.series.get("usd-context:GDPC1"), existing);
+      state.failEconomicDownload = false;
+      state.badMetadata = true;
+      await assert.rejects(refreshUsdEconomics(now), /economic context refresh failed/);
+      assert.equal(state.series.get("usd-context:GDPC1"), existing);
+    });
+  });
+
+  test("economic comparisons use matching periods and each region's own year-over-year growth", () => {
+    const now = Date.parse("2026-12-31T21:00:00Z") / 1000;
+    const parse = (id, entries) => parseFredObservations(`observation_date,${id}\n${entries.map(([date, value]) => `${date},${value}`).join("\n")}`, fredSeriesDefinitions[id], now);
+    const us = parse("GDPC1", [["2025-07-01", 100], ["2026-07-01", 110]]);
+    const eu = parse("CLVMNACSCAB1GQEA19", [["2025-07-01", 2000], ["2026-07-01", 2100]]);
+    const growth = usdEconomicGapObservations(us, eu, "yoy", now);
+    assert.equal(growth.length, 1);
+    assert.ok(Math.abs(growth[0].value - 5) < 1e-10);
+    assert.equal(growth[0].reportingPeriod.label, "2026-Q3");
+    assert.equal(growth[0].reportingPeriod.end, "2026-09-30");
+    assert.equal("provenance" in growth[0], false);
+    assert.deepEqual(usdEconomicGapObservations(us.slice(1), eu, "yoy", now), []);
+    assert.deepEqual(usdEconomicGapObservations(us, parse("CLVMNACSCAB1GQEA19", [["2025-04-01", 2000], ["2026-04-01", 2100]]), "yoy", now), []);
+    assert.deepEqual(parse("GDPC1", [["2026-08-01", 100], ["2027-01-01", 110]]), []);
+    const incomplete = parse("GDPC1", [["2025-10-01", 100], ["2026-10-01", 110]]);
+    assert.deepEqual(usdEconomicGapObservations(incomplete, incomplete, "yoy", now), []);
+    const cpi = parse("CPIAUCNS", [["2025-11-01", 100], ["2026-11-01", 105]]);
+    const hicp = parse("CP0000EZ19M086NEST", [["2025-11-01", 200], ["2026-11-01", 206]]);
+    assert.ok(Math.abs(usdEconomicGapObservations(cpi, hicp, "yoy", now)[0].value - 2) < 1e-10);
+    assert.deepEqual(usdEconomicGapObservations(parse("FEDFUNDS", [["2026-11-01", 4.5]]), parse("ECBDFR", [["2026-11-01", 2.5]]), "level", now).map(({ value }) => value), [2]);
+    const gap = usdYieldGapObservations(parse("IRLTLT01USM156N", [["2026-11-01", 4.5]]), parse("IRLTLT01DEM156N", [["2026-11-01", 2.5]]), now);
+    assert.equal(gap[0].value, 2);
+    assert.equal(gap[0].provenance.rawValue, 2);
+    assert.equal(gap[0].provenance.seriesId, "USD-US-DE-10Y-YIELD-GAP");
   });
 });
 

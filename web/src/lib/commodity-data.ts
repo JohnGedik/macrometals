@@ -3,7 +3,7 @@ import { annualPeriodIsRecent, availableObservation, monthlyPeriodIsRecent } fro
 import { getSourceRights } from "@/lib/source-rights";
 import { unverifiedSampleRights } from "@/lib/source-rights";
 import { wgcCentralBankSeriesId, wgcEtfSeriesId } from "@/lib/wgc-gold-observations";
-import { cftcGoldCotSeriesId, cftcSilverCotSeriesId, cftcCopperCotSeriesId, cftcWtiCotSeriesId, cftcGoldCotSourceUrl } from "@/lib/cftc-cot";
+import { cftcGoldCotSeriesId, cftcSilverCotSeriesId, cftcCopperCotSeriesId, cftcWtiCotSeriesId, cftcGoldCotSourceUrl, cftcUsdCotDefinition } from "@/lib/cftc-cot";
 import { eiaOilDefinitions, spareCapacitySeriesId, spareCapacityUrl, steoOilUrl } from "@/lib/eia-oil-parser";
 import { gprSeriesId, gprSourceUrl } from "@/lib/gpr";
 import { silverIndustrialSeriesId, silverSolarSeriesId, silverMineSeriesId, silverEtpSeriesId, silverEtpPdfPage, silverIndustrialUnit, silverSurveyUrl } from "@/lib/silver-industrial-parser";
@@ -24,6 +24,7 @@ type SourceDefinition = {
   releaseCheckMaxAgeDays?: number;
   geography?: string;
   aggregation?: NonNullable<Observation["provenance"]>["aggregation"];
+  requiredSeries?: readonly string[];
 };
 const sources: Record<ScoreSource, SourceDefinition> = {
   dxy: { source: "Federal Reserve Board via FRED · U.S. Dollar Index (DTWEXBGS)", url: "https://fred.stlouisfed.org/series/DTWEXBGS", seriesId: "DTWEXBGS", provider: "fred", frequency: "daily", measurement: "index", normalizedUnit: "index points", maxAgeDays: 14 },
@@ -36,6 +37,8 @@ const sources: Record<ScoreSource, SourceDefinition> = {
   "cftc-gold-cot": { source: "CFTC · COMEX Gold Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcGoldCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
   "cftc-silver-cot": { source: "CFTC · COMEX Silver Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcSilverCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
   "cftc-copper-cot": { source: "CFTC · COMEX Copper Disaggregated Futures Only, Managed Money net", url: cftcGoldCotSourceUrl, seriesId: cftcCopperCotSeriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
+  "cftc-usd-cot": { source: "CFTC · ICE USD Index, leveraged-money net positioning", url: cftcUsdCotDefinition.sourceUrl, seriesId: cftcUsdCotDefinition.seriesId, provider: "cftc", frequency: "weekly", measurement: "stock", normalizedUnit: "thousand contracts", maxAgeDays: 14 },
+  "usd-yield-gap": { source: "OECD via FRED · U.S. minus Germany 10-year government yields", url: "https://fred.stlouisfed.org/series/IRLTLT01DEM156N", seriesId: "USD-US-DE-10Y-YIELD-GAP", provider: "fred", frequency: "monthly", measurement: "rate", normalizedUnit: "percentage points", maxLagMonths: 2, requiredSeries: ["IRLTLT01USM156N", "IRLTLT01DEM156N"] },
   gpr: { source: "Caldara and Iacoviello · Daily Recent GPR (CC BY 4.0)", url: gprSourceUrl, seriesId: gprSeriesId, provider: "gpr", frequency: "daily", measurement: "index", normalizedUnit: "index points", maxAgeDays: 7, aggregation: "daily-observation" },
   "silver-industrial-demand": { source: "The Silver Institute / Metals Focus - World Silver Survey 2026, Industrial (total)", url: `${silverSurveyUrl}#page=11`, seriesId: silverIndustrialSeriesId, provider: "silver-institute", frequency: "annual", measurement: "flow", normalizedUnit: silverIndustrialUnit, maxLagMonths: 16 },
   "silver-solar-demand": { source: "The Silver Institute / Metals Focus - World Silver Survey 2026, of which photovoltaics (included in industrial demand)", url: `${silverSurveyUrl}#page=11`, seriesId: silverSolarSeriesId, provider: "silver-institute", frequency: "annual", measurement: "flow", normalizedUnit: silverIndustrialUnit, maxLagMonths: 16 },
@@ -53,10 +56,20 @@ const sources: Record<ScoreSource, SourceDefinition> = {
   "jodi-refinery": { source: "International Energy Forum (IEF) · Joint Organizations Data Initiative (JODI) · matched reporting economies", url: jodiDownloadPage, seriesId: jodiRefinerySeriesId, provider: "jodi", frequency: "monthly", measurement: "rate", normalizedUnit: "million barrels/day", maxLagMonths: 2, geography: "Matched reporting economies (not global)", aggregation: "monthly-average" },
 };
 
+function sourceRights(source: SourceDefinition) {
+  const rights = (source.requiredSeries ?? [source.seriesId]).map((id) => getSourceRights(source.provider, id));
+  const requiresStorage = !!source.requiredSeries || source.seriesId === cftcUsdCotDefinition.seriesId;
+  return {
+    allowed: rights.every((item) => item.allowed)
+      && (!requiresStorage || process.env.USD_CONTEXT_STORAGE_PERMITTED === "true"),
+    disclosures: rights.map((item) => item.disclosure),
+  };
+}
+
 export function commoditySourceRightsKey(config: CommodityConfiguration): string {
   return Object.values(config.scoreSources ?? {}).map((sourceId) => {
     const source = sources[sourceId];
-    return `${sourceId}:${getSourceRights(source.provider, source.seriesId).allowed ? "1" : "0"}`;
+    return `${sourceId}:${sourceRights(source).allowed ? "1" : "0"}`;
   }).sort().join(",");
 }
 
@@ -73,7 +86,7 @@ export function hydrateCommodityObservations(config: CommodityConfiguration, fee
         ...(config.years.length ? { reportingPeriod: { start: `${config.years.at(-1)}-01-01`, end: `${config.years.at(-1)}-12-31`, label: String(config.years.at(-1)), frequency: "annual" as const } } : {}),
       } satisfies IndicatorDataHealth };
       const source = sources[sourceId];
-      const rights = getSourceRights(source.provider, source.seriesId);
+      const rights = sourceRights(source);
       const observations = [...new Map((rights.allowed ? feeds[sourceId] ?? [] : [])
         .filter((point) => availableObservation(point, checkedAt)
           && (!point.provenance || point.provenance.valueType !== "forecast" && point.provenance.seriesId === source.seriesId
@@ -99,7 +112,7 @@ export function hydrateCommodityObservations(config: CommodityConfiguration, fee
       return { ...indicator, observations, dataHealth: {
         ...source, kind: "sourced", status, observedAt, checkedAt,
         reportingPeriod: latest?.reportingPeriod, provenance: latest?.provenance,
-        archive: evidence[sourceId]?.archive, release, rights: [rights.disclosure],
+        archive: evidence[sourceId]?.archive, release, rights: rights.disclosures,
         freshnessBasis: sourceId === "m2" || source.frequency === "weekly" || source.frequency === "monthly" || source.frequency === "annual" ? "reporting-lag" : "observation-age",
       } satisfies IndicatorDataHealth };
     }),

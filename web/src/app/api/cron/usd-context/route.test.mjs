@@ -16,6 +16,7 @@ const hooks = registerHooks({
       source = `
         const state = () => globalThis[Symbol.for("macrometals.test.usd-cron")];
         export async function refreshUsdRates() { state().calls.fred++; if (state().failFred) throw new Error("FRED failed"); return { status: "completed", changed: state().changed }; }
+        export async function refreshUsdEconomics() { state().economicCalls++; if (state().failEconomics) throw new Error("Economic feed failed"); return { status: "completed", changed: state().economicChanged }; }
         export async function refreshUsdPositioning() { state().calls.cftc++; return { status: "completed", changed: state().changed }; }`;
     }
     if (source) return nextResolve(`data:text/javascript,${encodeURIComponent(source)}`, context);
@@ -28,7 +29,7 @@ after(() => hooks.deregister());
 async function withCron(body) {
   const previous = process.env.CRON_SECRET;
   const originalError = console.error;
-  const state = { claims: new Map(), calls: { fred: 0, cftc: 0 }, revalidations: 0 };
+  const state = { claims: new Map(), calls: { fred: 0, cftc: 0 }, economicCalls: 0, revalidations: 0 };
   state.client = {
     rpc(name, args) {
       return { async abortSignal() {
@@ -93,6 +94,21 @@ test("USD cron revalidates the market cache when observations change", async (t)
     state.changed = true;
     assert.equal((await GET(request())).status, 200);
     assert.equal(state.revalidations, 1);
+  });
+});
+
+test("economic context changes invalidate the cache and failures keep the FRED claim retryable", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-04T21:00:00Z") });
+  await withCron(async (state) => {
+    state.failEconomics = true;
+    assert.equal((await GET(request())).status, 502);
+    assert.equal(state.claims.get("fred").status, "failed");
+    state.failEconomics = false;
+    state.economicChanged = true;
+    assert.equal((await GET(request())).status, 200);
+    assert.equal((await GET(request())).status, 200);
+    assert.equal(state.economicCalls, 2);
+    assert.equal(state.revalidations, 2);
   });
 });
 

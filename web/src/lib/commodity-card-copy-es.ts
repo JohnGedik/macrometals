@@ -15,6 +15,14 @@ export const spanishCommodityIndicators: Record<string, Record<string, Indicator
       name: "Rendimiento real de EE. UU. a 10 años",
       explanation: "El aumento de los rendimientos reales de EE. UU. puede respaldar al dólar, pero sin rendimientos extranjeros esto no es un diferencial de tipos.",
     },
+    "yield-gap": {
+      name: "Diferencial de bonos a 10 años entre EE. UU. y Alemania",
+      explanation: "La ampliación del diferencial mensual entre EE. UU. y Alemania se considera favorable. Se puntúa su variación interanual en puntos porcentuales, no su nivel ni las expectativas de política.",
+    },
+    "cot-positioning": {
+      name: "Posicionamiento en futuros del índice del dólar",
+      explanation: "Las posiciones netas largas de fondos apalancados en futuros del índice USD de ICE se consideran favorables; las cortas, negativas. El nivel se limita a ±20 mil contratos. Esta regla de seguimiento de tendencia no mide saturación, no es un pronóstico ni posicionamiento en DTWEXBGS.",
+    },
   },
   gold: {
     "real-rates": {

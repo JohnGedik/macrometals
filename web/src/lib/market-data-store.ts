@@ -7,7 +7,7 @@ import { supabaseFailureDiagnostics } from "@/lib/supabase/diagnostics";
 
 type StoreMetadata = {
   provider: string;
-  frequency: "daily" | "weekly" | "monthly" | "annual" | "derived";
+  frequency: "daily" | "weekly" | "monthly" | "quarterly" | "annual" | "derived";
   unit: string;
   sourceUrl?: string;
 };

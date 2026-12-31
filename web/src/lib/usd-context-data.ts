@@ -2,11 +2,14 @@ import "server-only";
 
 import { cftcUsdCotDefinition, parseCftcUsdPositioning } from "@/lib/cftc-cot";
 import { captureMarketSeries, readStoredMarketSeries } from "@/lib/market-data-store";
-import { fredApiResponseToCsv, fredSeriesDefinitions, parseFredObservations, type DataObservation } from "@/lib/observation-data";
+import { availableObservation, fredApiResponseToCsv, fredSeriesDefinitions, parseFredObservations, periodComparison, type DataObservation } from "@/lib/observation-data";
 import { getSourceRights } from "@/lib/source-rights";
 
 const rateIds = ["IRLTLT01USM156N", "IRLTLT01DEM156N"] as const;
 type RateId = typeof rateIds[number];
+export const usdEconomicSeriesIds = ["GDPC1", "CLVMNACSCAB1GQEA19", "CPIAUCNS", "CP0000EZ19M086NEST", "FEDFUNDS", "ECBDFR"] as const;
+type UsdEconomicSeriesId = typeof usdEconomicSeriesIds[number];
+const pendingReads = new Map<string, Promise<StoredUsdSeries | null>>();
 
 type StoredUsdSeries = {
   current: number;
@@ -41,16 +44,73 @@ function storedId(source: string) {
   return `usd-context:${source}`;
 }
 
-export async function readUsdContextSeries(source: RateId | typeof cftcUsdCotDefinition.seriesId) {
+export async function readUsdContextSeries(source: RateId | UsdEconomicSeriesId | typeof cftcUsdCotDefinition.seriesId) {
   const provider = source === cftcUsdCotDefinition.seriesId ? "cftc" : "fred";
   if (!usdContextStorageAllowed() || !getSourceRights(provider, source).allowed) return null;
-  const stored = await readStoredMarketSeries<StoredUsdSeries>(storedId(source));
-  if (!stored) return null;
-  if (!Array.isArray(stored.state.points)) {
-    console.error("Invalid stored USD context observations", { source });
-    return null;
+  const pending = pendingReads.get(source);
+  if (pending) return pending;
+  const read = (async () => {
+    const stored = await readStoredMarketSeries<StoredUsdSeries>(storedId(source));
+    if (!stored) return null;
+    if (!Array.isArray(stored.state.points)) {
+      console.error("Invalid stored USD context observations", { source });
+      return null;
+    }
+    return stored.state.points.length ? stored.state : null;
+  })();
+  pendingReads.set(source, read);
+  try {
+    return await read;
+  } finally {
+    pendingReads.delete(source);
   }
-  return stored.state.points.length ? stored.state : null;
+}
+
+export function usdYieldGapObservations(us: readonly DataObservation[], germany: readonly DataObservation[], checkedAt = Date.now() / 1000): DataObservation[] {
+  const valid = (point: DataObservation, id: RateId) => availableObservation(point, checkedAt)
+    && point.reportingPeriod?.frequency === "monthly" && point.provenance?.seriesId === id
+    && point.provenance.normalizedUnit === "percent" && point.provenance.measurement === "rate";
+  const usByTime = new Map(us.filter((point) => valid(point, rateIds[0])).map((point) => [point.time, point]));
+  return germany.filter((point) => valid(point, rateIds[1])).flatMap((point) => {
+    const usPoint = usByTime.get(point.time);
+    if (!usPoint || usPoint.reportingPeriod?.start !== point.reportingPeriod?.start) return [];
+    const value = usPoint.value - point.value;
+    return [{
+      time: point.time, value, reportingPeriod: point.reportingPeriod,
+      provenance: {
+        ...usPoint.provenance!,
+        provider: "Derived · OECD via FRED", seriesId: "USD-US-DE-10Y-YIELD-GAP",
+        sourceUrl: "https://fred.stlouisfed.org/series/IRLTLT01DEM156N",
+        rawValue: value, rawUnit: "percentage points", normalizedUnit: "percentage points", multiplier: 1,
+        retrievedAt: Math.max(usPoint.provenance!.retrievedAt, point.provenance!.retrievedAt),
+        geography: "United States minus Germany",
+      },
+    }];
+  }).sort((left, right) => left.time - right.time);
+}
+
+export function usdEconomicGapObservations(left: readonly DataObservation[], right: readonly DataObservation[], mode: "yoy" | "level", checkedAt = Date.now() / 1000): DataObservation[] {
+  const completed = (point: DataObservation) => availableObservation(point, checkedAt) && point.reportingPeriod
+    && Date.parse(`${point.reportingPeriod.end}T00:00:00Z`) / 1000 + 86400 <= checkedAt;
+  const usableLeft = left.filter(completed);
+  const usableRight = right.filter(completed);
+  const rightByTime = new Map(usableRight.map((point) => [point.time, point]));
+  const inputValue = (point: DataObservation, history: readonly DataObservation[]) => {
+    if (mode === "level") return point.value;
+    const reference = periodComparison(point, history, 12);
+    const change = reference && reference.value > 0 && point.value > 0 ? (point.value / reference.value - 1) * 100 : null;
+    return change !== null && Number.isFinite(change) ? change : null;
+  };
+  return usableLeft.flatMap((point) => {
+    const other = rightByTime.get(point.time);
+    if (!other || !point.reportingPeriod || point.reportingPeriod.start !== other.reportingPeriod?.start
+      || point.reportingPeriod.frequency !== other.reportingPeriod.frequency) return [];
+    const leftValue = inputValue(point, usableLeft);
+    const rightValue = inputValue(other, usableRight);
+    return leftValue === null || rightValue === null || !Number.isFinite(leftValue - rightValue) ? [] : [{
+      time: point.time, value: leftValue - rightValue, reportingPeriod: point.reportingPeriod,
+    }];
+  }).sort((first, second) => first.time - second.time);
 }
 
 function earliestRetainedTime(now: Date) {
@@ -60,17 +120,53 @@ function earliestRetainedTime(now: Date) {
   return cutoff.getTime() / 1000;
 }
 
-async function saveSeries(source: string, points: DataObservation[], sourceReleaseDate: string, now: Date) {
+async function saveSeries(source: RateId | UsdEconomicSeriesId | typeof cftcUsdCotDefinition.seriesId, points: DataObservation[], sourceReleaseDate: string, now: Date) {
   const retained = points.filter((point) => point.time >= earliestRetainedTime(now));
   const latest = retained.at(-1);
   if (!latest) throw new Error(`No usable recent observations for ${source}`);
   return captureMarketSeries(storedId(source), {
     provider: source === cftcUsdCotDefinition.seriesId ? "CFTC" : "FRED",
-    frequency: source === cftcUsdCotDefinition.seriesId ? "weekly" : "monthly",
-    unit: source === cftcUsdCotDefinition.seriesId ? "thousand contracts" : "percent",
+    frequency: source === cftcUsdCotDefinition.seriesId ? "weekly" : fredSeriesDefinitions[source].frequency,
+    unit: source === cftcUsdCotDefinition.seriesId ? "thousand contracts" : fredSeriesDefinitions[source].normalizedUnit,
     sourceUrl: source === cftcUsdCotDefinition.seriesId
       ? cftcUsdCotDefinition.sourceUrl : `https://fred.stlouisfed.org/series/${source}`,
   }, { current: latest.value, currentTime: latest.time, points: retained, sourceReleaseDate });
+}
+
+export async function refreshUsdEconomics(now: Date) {
+  const allowed = usdEconomicSeriesIds.filter((id) => getSourceRights("fred", id).allowed);
+  if (!usdContextStorageAllowed() || !allowed.length) return { status: "disabled" as const, changed: false };
+  const apiKey = process.env.FRED_API_KEY;
+  if (!apiKey) throw new Error("FRED_API_KEY is required for USD economic context refresh");
+  const results = await Promise.allSettled(allowed.map(async (id) => {
+    const stored = await readStoredMarketSeries<StoredUsdSeries>(storedId(id), { strict: true });
+    const metadataUrl = new URL("https://api.stlouisfed.org/fred/series");
+    metadataUrl.search = new URLSearchParams({ series_id: id, api_key: apiKey, file_type: "json" }).toString();
+    const metadata = await getJson(metadataUrl, "FRED series metadata");
+    const entries = metadata && typeof metadata === "object" && "seriess" in metadata ? metadata.seriess : null;
+    const series: unknown = Array.isArray(entries) ? entries[0] : null;
+    const updated = series && typeof series === "object" && "id" in series && series.id === id
+      && "last_updated" in series && typeof series.last_updated === "string" ? series.last_updated : null;
+    if (!updated || !Number.isFinite(Date.parse(updated)) || Date.parse(updated) > now.getTime()) {
+      throw new Error(`Invalid FRED metadata for ${id}`);
+    }
+    if (stored?.state.sourceReleaseDate === updated) return { id, status: "unchanged" as const };
+    const url = new URL("https://api.stlouisfed.org/fred/series/observations");
+    url.search = new URLSearchParams({
+      series_id: id, api_key: apiKey, file_type: "json",
+      observation_start: new Date(earliestRetainedTime(now) * 1000).toISOString().slice(0, 10),
+      ...(id === "ECBDFR" ? { frequency: "m", aggregation_method: "avg" } : {}),
+    }).toString();
+    const csv = fredApiResponseToCsv(await getJson(url, "FRED economic observations"), id);
+    if (!csv) throw new Error(`Invalid FRED observations for ${id}`);
+    const points = parseFredObservations(csv, fredSeriesDefinitions[id], now.getTime() / 1000);
+    const capture = await saveSeries(id, points, updated, now);
+    return { id, status: "refreshed" as const, changedObservations: capture.changedObservations };
+  }));
+  const failures = results.filter((result) => result.status === "rejected");
+  if (failures.length) throw new AggregateError(failures.map((result) => result.reason), "USD economic context refresh failed");
+  const completed = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+  return { status: "completed" as const, changed: completed.some((result) => result.status === "refreshed" && result.changedObservations > 0), results: completed };
 }
 
 async function getJson(url: URL, source: string): Promise<unknown> {

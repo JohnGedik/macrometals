@@ -5,6 +5,7 @@ import { registerHooks } from "node:module";
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "server-only") return nextResolve(new URL("./server-only.stub.mjs", import.meta.url).href, context);
+    if (specifier === "next/cache") return nextResolve("data:text/javascript,export const unstable_cache = (fn) => fn", context);
     if (specifier.startsWith("@/")) return nextResolve(new URL(`${specifier.slice(2)}.ts`, new URL("../", import.meta.url)).href, context);
     return nextResolve(specifier, context);
   },

@@ -23,7 +23,7 @@ const spanishCommodityLabels: Record<string, { name: string; dashboardTitle: str
   silver: { name: "Plata", dashboardTitle: messages.es.macro.silverDashboardTitle, scoreTitle: messages.es.macro.silverMacroScoreTitle, summaryTone: "La demanda industrial y las condiciones monetarias determinan conjuntamente el panorama de la plata." },
   copper: { name: "Cobre", dashboardTitle: messages.es.macro.copperDashboardTitle, scoreTitle: messages.es.macro.copperMacroScoreTitle, summaryTone: "La actividad manufacturera, la electrificación y la disponibilidad de suministro enmarcan esta perspectiva." },
   oil: { name: "Petróleo", dashboardTitle: messages.es.macro.oilDashboardTitle, scoreTitle: messages.es.macro.oilMacroScoreTitle, summaryTone: "La demanda física y el equilibrio entre la oferta y los inventarios determinan el panorama del petróleo." },
-  usd: { name: "USD", dashboardTitle: messages.es.macro.usdDashboardTitle, scoreTitle: messages.es.macro.usdMacroScoreTitle, summaryTone: "La tendencia del dólar y los rendimientos reales de Estados Unidos ofrecen un contexto monetario parcial." },
+  usd: { name: "USD", dashboardTitle: messages.es.macro.usdDashboardTitle, scoreTitle: messages.es.macro.usdMacroScoreTitle, summaryTone: "La tendencia del dólar, los rendimientos relativos y el posicionamiento en futuros ofrecen un contexto monetario parcial." },
 };
 
 export function withCommodityLocaleFallbacks(config: CommodityConfiguration): CommodityConfiguration {
@@ -62,6 +62,7 @@ const units: Record<string, Localized<string>> = {
   "million-bpd": { en: " mb/d", tr: " mn varil/gün", es: " mb/d" },
   "million-barrels": { en: " mn bbl", tr: " mn varil", es: " millones de barriles" },
   "thousand-contracts": { en: "k", tr: "k" },
+  "percentage-points": { en: " pp", tr: " yüzde puan", es: " pp" },
 };
 
 type MetricDefinition = Omit<CommodityIndicatorConfig, "unit" | "prefix"> & {
@@ -256,13 +257,14 @@ export const commodityConfigurations = {
     commodity: "usd", name: { en: "USD", tr: "ABD Doları", es: "USD" }, contextProvider: "usd",
     scoringPolicy: {
       mode: "sourced-only", minimumCoverage: 80,
-      requiredIndicators: ["dxy", "real-rates"], approvedIndicators: ["dxy", "real-rates"],
+      requiredIndicators: ["dxy", "real-rates", "yield-gap"],
+      approvedIndicators: ["dxy", "real-rates", "yield-gap", "cot-positioning"],
     },
-    scoreSources: { dxy: "dxy", "real-rates": "real-yields" },
+    scoreSources: { dxy: "dxy", "real-rates": "real-yields", "yield-gap": "usd-yield-gap", "cot-positioning": "cftc-usd-cot" },
     summaryTone: {
-      en: "Dollar momentum and U.S. real yields provide a partial monetary backdrop.",
-      tr: "Dolar momentumu ve ABD reel faizleri kısmi bir parasal görünüm sunar.",
-      es: "La tendencia del dólar y los rendimientos reales de EE. UU. ofrecen un contexto monetario parcial.",
+      en: "Dollar momentum, relative yields and futures positioning provide a partial monetary backdrop.",
+      tr: "Dolar momentumu, göreli faizler ve vadeli işlem pozisyonları kısmi bir parasal görünüm sunar.",
+      es: "La tendencia del dólar, los rendimientos relativos y el posicionamiento en futuros ofrecen un contexto monetario parcial.",
     },
     market: { symbol: "DTWEXBGS", unit: "index" },
     dashboardTitle: localized((locale) => messages[locale].macro.usdDashboardTitle),
