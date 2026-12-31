@@ -48,9 +48,13 @@ export function CommodityHeader({
   const [range, setRange] = useState<PriceRange>("1y");
   const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const t = messages[locale].macro;
+  const index = data.unit === "index";
+  const currentValueLabel = index ? messages[locale].commodityHeader.indexLevel : labels.currentPrice;
+  const chartLabel = index ? messages[locale].commodityHeader.indexChartLabel : labels.chartLabel;
   const rightsStatuses = { "permission-confirmed": t.sourceUsePermissionConfirmed, "review-required": t.sourceUseReviewRequired,
     "public-domain-attribution": t.sourceUseAttribution, "provenance-unverified": t.sampleRightsUnverified };
-  const priceFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: data.unit === "lb" ? 3 : 2, maximumFractionDigits: data.unit === "lb" ? 3 : 2 });
+  const digits = data.unit === "lb" ? 3 : 2;
+  const priceFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const percentFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" });
   const monthYearFormat = new Intl.DateTimeFormat(localeCode, { month: "short", year: "2-digit", timeZone: "UTC" });
   const dateFormat = new Intl.DateTimeFormat(localeCode, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -72,7 +76,8 @@ export function CommodityHeader({
     ? shortTicks
     : quarterTicks.length <= 5 ? quarterTicks
       : Array.from({ length: 5 }, (_, index) => quarterTicks[Math.round(index * (quarterTicks.length - 1) / 4)]);
-  const formatPrice = (value: number | null) => value === null ? "—" : `$${priceFormat.format(value)} / ${data.unit}`;
+  const formatPrice = (value: number | null) => value === null ? "—"
+    : index ? priceFormat.format(value) : `$${priceFormat.format(value)} / ${data.unit}`;
   const formatPremium = (value: number | null) => value === null
     ? "—"
     : `${value > 0 ? "+" : value < 0 ? "−" : ""}$${priceFormat.format(Math.abs(value))} / oz`;
@@ -85,7 +90,7 @@ export function CommodityHeader({
       <div className="commodity-header-overview">
         <div className="commodity-headline-prices">
           <div>
-            <p className="eyebrow">{labels.currentPrice}</p>
+            <p className="eyebrow">{currentValueLabel}</p>
             <strong className="commodity-current-price">{formatPrice(data.price)}</strong>
           </div>
           {data.chinaPremium && <div className="commodity-china-premium">
@@ -110,7 +115,7 @@ export function CommodityHeader({
           {rightsStatuses[rights.status]} <a href={rights.termsUrl} target="_blank" rel="noopener noreferrer">{t.sourceRightsTerms}</a>
         </p>)}
       </div>
-      <div className="commodity-header-chart" role="img" aria-label={`${name}, ${labels.chartLabel}`}>
+      <div className="commodity-header-chart" role="img" aria-label={`${name}, ${chartLabel}`}>
         <div className="commodity-header-ranges" role="group" aria-label={t.chartRange}>
           {priceRanges.map((value) => <button type="button" key={value} aria-pressed={range === value}
             onClick={() => setRange(value)}>{priceRangeLabels[value]}</button>)}
@@ -147,7 +152,7 @@ export function CommodityHeader({
             <YAxis
               dataKey="value"
               domain={[0, "auto"]}
-              tickFormatter={(value: number) => `$${priceFormat.format(value)}`}
+              tickFormatter={(value: number) => index ? priceFormat.format(value) : `$${priceFormat.format(value)}`}
               tick={{ fill: "#888888", fontSize: 9 }}
               tickLine={false}
               axisLine={{ stroke: "#888888" }}

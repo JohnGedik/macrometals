@@ -21,6 +21,7 @@ import { ReturningReaderActivities } from "@/components/returning-reader-activit
 import { UsDebtClock } from "@/components/us-debt-clock";
 import { getUsDebtSnapshot, type UsDebtSnapshot } from "@/lib/us-debt";
 import { HomeIntroSection } from "@/components/home-intro-section";
+import { NewYearGreeting } from "@/components/new-year-greeting";
 
 const topics = ["Gold", "Silver", "Copper", "Oil", "Inflation", "Debt", "Dollar", "Geopolitics"];
 
@@ -28,15 +29,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return {
     title: locale === "tr"
-      ? "Altın, Gümüş, Bakır ve Petrol Analizi | Macro Metals Monitor"
+      ? "Altın, Gümüş, Bakır, Petrol ve ABD Doları Analizi | Macro Metals Monitor"
       : locale === "es"
-        ? "Análisis de Oro, Plata, Cobre y Petróleo | Macro Metals Monitor"
-        : "Gold, Silver, Copper & Oil Analysis | Macro Metals Monitor",
+        ? "Análisis de Oro, Plata, Cobre, Petróleo y Dólar | Macro Metals Monitor"
+        : "Gold, Silver, Copper, Oil & U.S. Dollar Analysis | Macro Metals Monitor",
     description: locale === "tr"
-      ? "Altın, gümüş, bakır ve petrol piyasalarını fiyatlar, şeffaf makro göstergeler ve kanıta dayalı bağımsız analizle inceleyin."
+      ? "Altın, gümüş, bakır, petrol ve ABD doları piyasalarını fiyatlar, şeffaf makro göstergeler ve kanıta dayalı bağımsız analizle inceleyin."
       : locale === "es"
-        ? "Análisis macro independiente del oro, la plata, el cobre y el petróleo, con precios de mercado, indicadores transparentes y contexto basado en datos."
-        : "Independent macro analysis of gold, silver, copper, and oil, connecting market prices with transparent indicators and evidence-led research.",
+        ? "Análisis macro independiente del oro, la plata, el cobre, el petróleo y el dólar estadounidense, con niveles de mercado, indicadores transparentes y contexto basado en datos."
+        : "Independent macro analysis of gold, silver, copper, oil, and the U.S. dollar, connecting market levels with transparent indicators and evidence-led research.",
     alternates: localizedAlternates("/", locale),
   };
 }
@@ -45,14 +46,18 @@ export default async function HomePage() {
   const locale = await getLocale();
   const t = messages[locale].home;
   const debtSnapshot = getUsDebtSnapshot();
+  // The locale request makes this page dynamic; the greeting needs the request time.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
 
   return (
     <>
       <div className="market-note"><span>{t.strapline}</span></div>
+      <NewYearGreeting locale={locale} now={now} />
       <section className="home-intro content-width" aria-labelledby="home-title">
         <div>
           <p className="eyebrow">{t.introEyebrow}</p>
-          <HomeIntroSection locale={locale} fallback={t.introTitle} />
+          <HomeIntroSection locale={locale} fallback={t.introTitle} now={now} />
         </div>
         <div className="home-intro-summary">
           <div className="home-intro-actions">
@@ -73,10 +78,10 @@ export default async function HomePage() {
             <Link className="text-link" href="/search">{t.exploreAll} <ArrowUpRight size={15} /></Link>
           </div>
           <div className="analysis-live-news-layout">
-            <Suspense fallback={<div className="article-grid analysis-article-grid"><MacroDataLoading message={locale === "tr" ? "Analizler yükleniyor." : "Loading analysis."} /></div>}>
+            <Suspense fallback={<div className="article-grid analysis-article-grid"><MacroDataLoading message={locale === "tr" ? "Analizler yükleniyor." : locale === "es" ? "Cargando análisis." : "Loading analysis."} /></div>}>
               <HomeArticles locale={locale} />
             </Suspense>
-            <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : "Live News"}</h2><p className="live-news-empty">Loading…</p></aside>}>
+            <Suspense fallback={<aside className="live-news-column"><h2>{locale === "tr" ? "Canlı Haberler" : locale === "es" ? "Noticias en directo" : "Live News"}</h2><p className="live-news-empty">{locale === "tr" ? "Yükleniyor…" : locale === "es" ? "Cargando…" : "Loading…"}</p></aside>}>
               <LiveNewsColumn surface="home" locale={locale} limit={3} />
             </Suspense>
           </div>
@@ -96,7 +101,7 @@ export default async function HomePage() {
               <span><span className="eyebrow">{t.globalRisk}</span><strong>{t.globalRiskTitle}</strong></span>
               <span className="home-secondary-action">{t.exploreRisk}</span>
             </summary>
-            <Suspense fallback={<MacroDataLoading className="home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : "Loading geopolitical indicators."} />}>
+            <Suspense fallback={<MacroDataLoading className="home-dashboard-loading" message={locale === "tr" ? "Jeopolitik göstergeler yükleniyor." : locale === "es" ? "Cargando indicadores geopolíticos." : "Loading geopolitical indicators."} />}>
               <HomeGeopolitics locale={locale} debtSnapshot={debtSnapshot} />
             </Suspense>
           </details>
@@ -108,7 +113,7 @@ export default async function HomePage() {
           <span><span className="eyebrow">{t.dailyQuizEyebrow}</span><strong>{t.dailyQuizTitle}</strong></span>
           <span className="home-secondary-action">{t.openQuiz}</span>
         </summary>
-        <Suspense fallback={<MacroDataLoading message={locale === "tr" ? "Liderlik tablosu yükleniyor." : "Loading leaderboard."} />}>
+        <Suspense fallback={<MacroDataLoading message={locale === "tr" ? "Liderlik tablosu yükleniyor." : locale === "es" ? "Cargando clasificación." : "Loading leaderboard."} />}>
           <HomeQuiz locale={locale} />
         </Suspense>
       </details>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateQuizStreak, dailyCommodityQuiz, scoreCommodityQuiz } from "./commodity-quiz.ts";
+import { calculateQuizStreak, commodityQuizQuestions, dailyCommodityQuiz, scoreCommodityQuiz } from "./commodity-quiz.ts";
 
 test("daily quiz is deterministic and contains three unique questions", () => {
   const first = dailyCommodityQuiz("2026-12-01");
@@ -27,4 +27,15 @@ test("quiz scoring validates a complete answer set against the daily questions",
     (question.correct + 1) % 4)), 0);
   assert.equal(scoreCommodityQuiz("2026-12-01", [0, 1]), null);
   assert.equal(scoreCommodityQuiz("2026-12-01", [0, 1, 4]), null);
+});
+
+test("every quiz question has Spanish text and preserves its correct answer", () => {
+  for (const question of commodityQuizQuestions) {
+    assert.ok(question.prompt.es, question.id);
+    assert.ok(question.explanation.es, question.id);
+    assert.equal(question.answers.es.length, question.answers.en.length, question.id);
+    assert.ok(question.answers.es.every(Boolean), question.id);
+  }
+  assert.equal(commodityQuizQuestions.find((question) => question.id === "copper-demand").answers.es[1], "Cobre");
+  assert.equal(commodityQuizQuestions.find((question) => question.id === "pmi-threshold").answers.es[0], "Expansión");
 });

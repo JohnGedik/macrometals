@@ -12,6 +12,10 @@ const copy = {
     eyebrow: "Jeopolitik",
     title: "Küresel risk nabzı",
   },
+  es: {
+    eyebrow: "Geopolítica",
+    title: "El pulso del riesgo global",
+  },
 } as const;
 
 export async function HomeGeopolitics({ locale, debtSnapshot }: { locale: Locale; debtSnapshot: Promise<UsDebtSnapshot | null> }) {
@@ -19,7 +23,7 @@ export async function HomeGeopolitics({ locale, debtSnapshot }: { locale: Locale
     debtSnapshot,
     loadGeopoliticsIndicators(locale, ["geopolitical-risk", "real-rates"]),
   ]);
-  const t = copy[locale === "es" ? "en" : locale];
+  const t = copy[locale];
 
   return (
     <section className="home-geopolitics content-width" aria-labelledby="home-geopolitics-title">

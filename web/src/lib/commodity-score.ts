@@ -21,7 +21,7 @@ export type IndicatorDataHealth = {
   status: "sample" | "fresh" | "stale" | "unavailable";
   source: string;
   url?: string;
-  frequency: "annual" | "daily" | "weekly" | "monthly" | "derived" | "unknown";
+  frequency: "annual" | "daily" | "weekly" | "twice-weekly" | "monthly" | "derived" | "unknown";
   observedAt: number | null;
   checkedAt: number;
   maxAgeDays?: number;
@@ -79,7 +79,7 @@ export type CommodityConfiguration = {
   refresh: Localized<string>;
   methodology: Localized<{ title: string; description: string; formulas: readonly string[]; sources: string }>;
   market: { symbol: string; unit: string };
-  contextProvider?: "gold" | "silver" | "copper" | "oil";
+  contextProvider?: "gold" | "silver" | "copper" | "oil" | "usd";
   years: readonly number[];
   chartStartYear: number;
   indicators: readonly CommodityIndicatorConfig[];

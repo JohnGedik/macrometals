@@ -1,4 +1,4 @@
-export const commoditySlugs = ["gold", "silver", "copper", "oil"] as const;
+export const commoditySlugs = ["gold", "silver", "copper", "oil", "usd"] as const;
 
 const translatedSlugs: Record<string, string> = {
   "altın": "gold",
@@ -9,6 +9,8 @@ const translatedSlugs: Record<string, string> = {
   mevsimsellik: "seasonality",
   enflasyon: "inflation",
   borç: "debt",
+  "abd-doları": "usd",
+  "dólar-estadounidense": "usd",
   dolar: "dollar",
 };
 

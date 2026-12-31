@@ -1,6 +1,9 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SUPABASE_CONTENT_READ_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import type { Locale } from "@/lib/i18n";
+import { hideExpiredTopSectionGreeting } from "@/lib/new-year";
+
+export const SITE_SECTION_MAX_LENGTH = 5000;
 
 export type SiteSection = {
   key: string;
@@ -31,9 +34,10 @@ export async function getSiteSection(key: string): Promise<SiteSection | null> {
   }
 }
 
-export function getSiteSectionMarkdown(section: SiteSection | null, locale: Locale): string {
+export function getSiteSectionMarkdown(section: SiteSection | null, locale: Locale, now = Date.now()): string {
   if (!section) return "";
-  if (locale === "tr") return section.contentMarkdownTr || section.contentMarkdown;
-  if (locale === "es") return section.contentMarkdownEs || section.contentMarkdown;
-  return section.contentMarkdown;
+  const markdown = locale === "tr" ? section.contentMarkdownTr || section.contentMarkdown
+    : locale === "es" ? section.contentMarkdownEs || section.contentMarkdown
+      : section.contentMarkdown;
+  return section.key === "home-intro" ? hideExpiredTopSectionGreeting(markdown, now) : markdown;
 }

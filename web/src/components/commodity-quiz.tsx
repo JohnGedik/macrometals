@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { ArrowRight, Brain, Check, Flame, RotateCcw, Share2, Trophy, X } from "lucide-react";
-import { calculateQuizStreak, commodityQuizDate, dailyCommodityQuiz, type QuizLocale } from "@/lib/commodity-quiz";
+import { calculateQuizStreak, commodityQuizDate, dailyCommodityQuiz } from "@/lib/commodity-quiz";
 import { saveCommodityQuizResult } from "@/app/commodity-quiz-actions";
 import type { CommodityQuizLeader } from "@/lib/commodity-quiz-leaderboard";
 import { Avatar } from "@/components/avatar";
@@ -125,7 +125,7 @@ export function CommodityQuiz({ locale, leaders: initialLeaders, signedIn }: {
   leaders: CommodityQuizLeader[];
   signedIn: boolean;
 }) {
-  const quizLocale: QuizLocale = locale === "tr" ? "tr" : "en";
+  const quizLocale = locale;
   const t = copy[locale === "tr" || locale === "es" ? locale : "en"];
   const dateKey = commodityQuizDate();
   const questions = useMemo(() => dailyCommodityQuiz(dateKey), [dateKey]);

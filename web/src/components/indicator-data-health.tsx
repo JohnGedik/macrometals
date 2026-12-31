@@ -4,7 +4,7 @@ import { messages, type Locale } from "@/lib/i18n";
 export function IndicatorDataHealth({ health, locale, exclusionReason }: { health: DataHealth; locale: Locale; exclusionReason?: "sample" | "unapproved" | "unavailable" | null }) {
   const t = messages[locale].macro;
   const statuses = { fresh: t.healthFresh, stale: t.healthStale, unavailable: t.unavailable, sample: t.healthSample };
-  const frequencies = { annual: t.frequencyAnnual, daily: t.frequencyDaily, weekly: t.frequencyWeekly, monthly: t.frequencyMonthly, derived: t.frequencyDerived, unknown: t.unavailable };
+  const frequencies = { annual: t.frequencyAnnual, daily: t.frequencyDaily, weekly: t.frequencyWeekly, "twice-weekly": t.frequencyTwiceWeekly, monthly: t.frequencyMonthly, derived: t.frequencyDerived, unknown: t.unavailable };
   const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const formatDate = (time: number | null) => time === null ? t.unavailable : new Intl.DateTimeFormat(localeCode, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(time * 1000));
   const date = health.observedAt === null ? t.unavailable : new Intl.DateTimeFormat(localeCode, {

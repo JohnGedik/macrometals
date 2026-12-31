@@ -46,7 +46,7 @@ export function HomeMarketComparisonChart({
   );
   const [range, setRange] = useState<MarketComparisonRange>("5y");
   const rangePoints = useMemo(() => marketComparisonForRange(points, range), [points, range]);
-  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const numberFormat = new Intl.NumberFormat(localeCode, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dateFormat = new Intl.DateTimeFormat(localeCode, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const axisFormat = new Intl.DateTimeFormat(localeCode, range === "1m"
@@ -173,7 +173,7 @@ export function HomeMarketComparisonChart({
         ))}
       </fieldset>
       <p className="home-market-comparison-source">
-        {sourceNote}{updatedLabel ? ` · ${locale === "tr" ? "Son gözlem" : "Latest observation"}: ${updatedLabel} UTC` : ""}
+        {sourceNote}{updatedLabel ? ` · ${locale === "tr" ? "Son gözlem" : locale === "es" ? "Última observación" : "Latest observation"}: ${updatedLabel} UTC` : ""}
       </p>
     </div>
     ) : <p className="home-market-comparison-unavailable" role="status">{unavailableLabel}</p>}

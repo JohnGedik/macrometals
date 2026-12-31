@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isSiteAdmin } from "@/lib/admin";
 import { liveNewsSurfaces, readLiveNewsSurfaces } from "@/lib/live-news";
+import { SITE_SECTION_MAX_LENGTH } from "@/lib/site-section";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,8 +22,8 @@ export async function saveSiteSectionAction(formData: FormData) {
   const contentMarkdown = String(formData.get("content_markdown") ?? "").trim();
   const contentMarkdownTr = String(formData.get("content_markdown_tr") ?? "").trim();
   const contentMarkdownEs = String(formData.get("content_markdown_es") ?? "").trim();
-  if (!["home-intro"].includes(key) || contentMarkdown.length > 600
-    || contentMarkdownTr.length > 600 || contentMarkdownEs.length > 600) {
+  if (!["home-intro"].includes(key) || contentMarkdown.length > SITE_SECTION_MAX_LENGTH
+    || contentMarkdownTr.length > SITE_SECTION_MAX_LENGTH || contentMarkdownEs.length > SITE_SECTION_MAX_LENGTH) {
     redirect("/admin?section=site-sections&error=invalid-section");
   }
 

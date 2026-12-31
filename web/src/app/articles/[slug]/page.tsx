@@ -108,9 +108,9 @@ export default async function ArticlePage({ params, searchParams }: RouteProps) 
       { "@type": "ListItem", position: 2, name: article.title, item: absoluteUrl(localePath(`/articles/${article.slug}`, locale)) },
     ],
   };
-  const commodity = article.tags.map(canonicalTopicSlug).find((tag) => ["gold", "silver", "copper", "oil"].includes(tag));
+  const commodity = article.tags.map(canonicalTopicSlug).find((tag) => ["gold", "silver", "copper", "oil", "usd"].includes(tag));
   const commodityLabel = commodity
-    ? getTagLabel(`${commodity[0].toUpperCase()}${commodity.slice(1)}`, locale)
+    ? getTagLabel(commodity === "usd" ? "USD" : `${commodity[0].toUpperCase()}${commodity.slice(1)}`, locale)
     : "";
 
   const supabase = await createSupabaseServerClient();

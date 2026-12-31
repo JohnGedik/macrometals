@@ -28,6 +28,17 @@ const copy = {
     unavailable: "Hazine borç verisine geçici olarak ulaşılamıyor. Lütfen daha sonra tekrar deneyin.",
     live: "Canlı",
   },
+  es: {
+    eyebrow: "Monitor macroeconómico en directo",
+    title: "Reloj de deuda de EE. UU.",
+    subtitle: "Deuda pública total pendiente",
+    estimate: "Estimación entre publicaciones diarias del Tesoro",
+    asOf: "Última cifra oficial",
+    perSecond: "Variación reciente por segundo",
+    source: "Datos fiscales del Tesoro de EE. UU.",
+    unavailable: "Los datos de deuda del Tesoro no están disponibles temporalmente. Inténtalo de nuevo más tarde.",
+    live: "En directo",
+  },
 } as const;
 
 const compactCopy = {
@@ -42,7 +53,7 @@ function estimateDebt(snapshot: UsDebtSnapshot) {
 }
 
 export function UsDebtClock({ snapshot, locale, compact = false }: { snapshot: UsDebtSnapshot | null; locale: Locale; compact?: boolean }) {
-  const t = copy[locale === "es" ? "en" : locale];
+  const t = copy[locale];
   const [amount, setAmount] = useState(() => snapshot?.amount ?? 0);
 
   useEffect(() => {
@@ -53,7 +64,7 @@ export function UsDebtClock({ snapshot, locale, compact = false }: { snapshot: U
     return () => window.clearInterval(interval);
   }, [snapshot]);
 
-  const localeName = locale === "tr" ? "tr-TR" : locale === "es" && compact ? "es-ES" : "en-US";
+  const localeName = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const currency = new Intl.NumberFormat(localeName, {
     style: "currency",
     currency: "USD",

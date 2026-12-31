@@ -53,6 +53,11 @@ const commodityDescriptions: Record<string, Record<Locale, string>> = {
     tr: "Petrol fiyatlarını, arzı, talebi, stokları ve enerji piyasalarını etkileyen makroekonomik güçleri inceleyin.",
     es: "Explore los precios del petróleo, la oferta, la demanda, los inventarios y los factores macroeconómicos.",
   },
+  usd: {
+    en: "Track the broad trade-weighted U.S. dollar index, U.S. real yields, and geopolitical-risk context.",
+    tr: "Geniş ticaret ağırlıklı ABD dolar endeksini, ABD reel faizlerini ve jeopolitik risk bağlamını izleyin.",
+    es: "Siga el índice amplio del dólar estadounidense, los rendimientos reales de EE. UU. y el contexto de riesgo geopolítico.",
+  },
 };
 
 async function CommodityMarketHeader({ data, name, title, locale }: {
@@ -93,7 +98,9 @@ async function CommodityIndicators({ model, context, header, locale }: Indicator
     commodityName: result.config.name[locale],
     chart: {
       points: price.history,
-      unit: ` USD/${price.unit}`,
+      unit: result.config.market.unit === "index"
+        ? ` ${messages[locale].macro.indexPoints}`
+        : ` USD/${price.unit}`,
       digits: 2,
       label: messages[locale].commodityHeader.chartLabel,
       zeroBaseline: false,

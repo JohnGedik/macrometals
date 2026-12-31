@@ -6,6 +6,11 @@ export const cftcGoldCotSourceUrl = "https://publicreporting.cftc.gov/stories/s/
 export const cftcSilverCotSeriesId = "CFTC-72HH-3QPY-084691-MANAGED-MONEY-NET";
 export const cftcCopperCotSeriesId = "CFTC-72HH-3QPY-085692-MANAGED-MONEY-NET";
 export const cftcWtiCotSeriesId = "CFTC-72HH-3QPY-067651-MANAGED-MONEY-NET";
+export const cftcUsdCotDefinition = {
+  contractCode: "098662",
+  seriesId: "CFTC-GPE5-46IF-098662-LEVERAGED-MONEY-NET",
+  sourceUrl: "https://publicreporting.cftc.gov/resource/gpe5-46if.json",
+} as const;
 export const cftcCotDefinitions = {
   gold: { contractCode: "088691", seriesId: cftcGoldCotSeriesId },
   silver: { contractCode: "084691", seriesId: cftcSilverCotSeriesId },
@@ -39,7 +44,7 @@ function contracts(value: unknown) {
   return Number.isSafeInteger(result) && result >= 0 ? result : null;
 }
 
-export function parseCftcManagedMoney(payload: unknown, definition: (typeof cftcCotDefinitions)[keyof typeof cftcCotDefinitions], retrievedAt = Date.now() / 1000): DataObservation[] {
+export function parseCftcManagedMoney(payload: unknown, definition: { contractCode: string; seriesId: string; sourceUrl?: string }, retrievedAt = Date.now() / 1000): DataObservation[] {
   if (!Array.isArray(payload) || !payload.length || !Number.isFinite(retrievedAt) || retrievedAt <= 0) return [];
   const rows: DataObservation[] = [];
   for (const raw of payload) {
@@ -57,7 +62,7 @@ export function parseCftcManagedMoney(payload: unknown, definition: (typeof cftc
       provenance: {
         provider: "Commodity Futures Trading Commission",
         seriesId: definition.seriesId,
-        sourceUrl: cftcGoldCotSourceUrl,
+        sourceUrl: definition.sourceUrl ?? cftcGoldCotSourceUrl,
         sourceDate: date,
         retrievedAt,
         publishedAt: null,
@@ -82,6 +87,20 @@ export function parseCftcManagedMoney(payload: unknown, definition: (typeof cftc
     unique.set(point.time, point);
   }
   return [...unique.values()].sort((first, second) => first.time - second.time);
+}
+
+export function parseCftcUsdPositioning(payload: unknown, retrievedAt = Date.now() / 1000): DataObservation[] {
+  if (!Array.isArray(payload)) return [];
+  return parseCftcManagedMoney(payload.map((row: unknown) => {
+    if (typeof row !== "object" || row === null) return row;
+    const fields = row as Record<string, unknown>;
+    return {
+      cftc_contract_market_code: fields.cftc_contract_market_code,
+      report_date_as_yyyy_mm_dd: fields.report_date_as_yyyy_mm_dd,
+      m_money_positions_long_all: fields.lev_money_positions_long,
+      m_money_positions_short_all: fields.lev_money_positions_short,
+    };
+  }), cftcUsdCotDefinition, retrievedAt);
 }
 
 export function parseCftcGoldManagedMoney(payload: unknown, retrievedAt = Date.now() / 1000): DataObservation[] {

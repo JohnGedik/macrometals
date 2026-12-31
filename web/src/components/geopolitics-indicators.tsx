@@ -20,6 +20,9 @@ const copy = {
   tr: {
     title: "Makro baskı göstergeleri",
   },
+  es: {
+    title: "Indicadores de presión macroeconómica",
+  },
 } as const;
 
 export async function loadGeopoliticsIndicators(
@@ -41,7 +44,7 @@ export function GeopoliticsIndicatorGrid({ locale, cards, className = "" }: {
   return (
     <div className={`geopolitics-indicators ${className}`.trim()}>
       <IndicatorGroup
-        title={copy[locale === "es" ? "en" : locale]?.title}
+        title={copy[locale].title}
         cards={cards}
         locale={locale}
         comparisonCards={cards}

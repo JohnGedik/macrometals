@@ -6,6 +6,16 @@ type IndicatorCopy = {
 };
 
 export const spanishCommodityIndicators: Record<string, Record<string, IndicatorCopy>> = {
+  usd: {
+    dxy: {
+      name: "Índice amplio del dólar estadounidense (DTWEXBGS)",
+      explanation: "El aumento del índice amplio ponderado por comercio indica fortaleza del USD. Es una medida de tendencia, no un pronóstico.",
+    },
+    "real-rates": {
+      name: "Rendimiento real de EE. UU. a 10 años",
+      explanation: "El aumento de los rendimientos reales de EE. UU. puede respaldar al dólar, pero sin rendimientos extranjeros esto no es un diferencial de tipos.",
+    },
+  },
   gold: {
     "real-rates": {
       name: "Tipos de interés reales a 10 años",

@@ -21,7 +21,7 @@ export async function LiveNewsColumn({ surface, locale, limit }: { surface: Live
     </div>
     {visibleItems.length > 0 ? <div className="live-news-list">
       {visibleItems.map((item) => <article className="live-news-item" key={item.id}>
-        <time dateTime={item.updatedAt}>{new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-US", {
+        <time dateTime={item.updatedAt}>{new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US", {
           month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC",
         }).format(new Date(item.updatedAt))} UTC</time>
         <h3>{locale === "tr" ? item.titleTr || item.title : item.title}</h3>

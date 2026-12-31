@@ -69,8 +69,11 @@ export function marketDataStoreConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 }
 
-export async function readStoredMarketSeries<T>(seriesId: string): Promise<StoredSeries<T> | null> {
-  if (!marketDataStoreConfigured()) return null;
+export async function readStoredMarketSeries<T>(seriesId: string, options: { strict?: boolean } = {}): Promise<StoredSeries<T> | null> {
+  if (!marketDataStoreConfigured()) {
+    if (options.strict) throw new MarketDataCaptureError("Market data storage is not configured");
+    return null;
+  }
   const startedAt = performance.now();
   try {
     const { createAdminClient } = await import("@supabase/server/core");
@@ -83,6 +86,7 @@ export async function readStoredMarketSeries<T>(seriesId: string): Promise<Store
     if (error) {
       failedStoredReads.add(seriesId);
       console.error("Stored market data read failed", { seriesId, ...supabaseFailureDiagnostics(error, status, startedAt) });
+      if (options.strict) throw new MarketDataCaptureError(`Could not read ${seriesId}`);
       return null;
     }
     if (!data) {
@@ -92,12 +96,14 @@ export async function readStoredMarketSeries<T>(seriesId: string): Promise<Store
     if (!data.state || typeof data.state !== "object") {
       failedStoredReads.add(seriesId);
       console.error("Stored market data read failed", { seriesId, kind: "invalid-state" });
+      if (options.strict) throw new MarketDataCaptureError(`Invalid stored state for ${seriesId}`);
       return null;
     }
     const refreshedAt = Date.parse(data.refreshed_at) / 1000;
     if (!Number.isFinite(refreshedAt)) {
       failedStoredReads.add(seriesId);
       console.error("Stored market data read failed", { seriesId, kind: "invalid-refresh-time" });
+      if (options.strict) throw new MarketDataCaptureError(`Invalid stored refresh time for ${seriesId}`);
       return null;
     }
     failedStoredReads.delete(seriesId);
@@ -105,6 +111,7 @@ export async function readStoredMarketSeries<T>(seriesId: string): Promise<Store
   } catch (error) {
     failedStoredReads.add(seriesId);
     console.error("Stored market data read failed", { seriesId, ...supabaseFailureDiagnostics(error, undefined, startedAt) });
+    if (options.strict) throw error instanceof MarketDataCaptureError ? error : new MarketDataCaptureError(`Could not read ${seriesId}`, { cause: error });
     return null;
   }
 }

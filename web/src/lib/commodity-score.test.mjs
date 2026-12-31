@@ -3,7 +3,7 @@ import test from "node:test";
 import { registerHooks } from "node:module";
 import { calculatePriceRelationship, classifyPriceRelationship } from "./price-relationship.ts";
 import { estimateEtfHoldings, estimateGoldEtfHoldings } from "./gold-etf-estimate.ts";
-import { validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
+import { metalModelCommodities, validModelWeights, rebalanceModelWeights, previewMetalModel } from "./metal-model.ts";
 
 process.env.SOURCE_ARCHIVE_ENABLED = "false";
 process.env.YAHOO_FINANCE_AUTOMATED_ACCESS_CONFIRMED = "true";
@@ -32,6 +32,9 @@ const aliases = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "server-only") {
       return nextResolve(new URL("./server-only.stub.mjs", import.meta.url).href, context);
+    }
+    if (specifier === "@supabase/server/core") {
+      return nextResolve("data:text/javascript,export const createAdminClient = () => globalThis[Symbol.for('usd-context-test-client')]", context);
     }
     if (specifier.startsWith("@/")) {
       return nextResolve(new URL(`${specifier.slice(2)}.ts`, new URL("../", import.meta.url)).href, context);
@@ -67,7 +70,8 @@ const { createSourceSnapshot, verifySourceSnapshot, snapshotChanges, snapshotKno
 const { archiveSourceSnapshot, archivedSnapshotKnownAt } = await import("./snapshot-archive.ts");
 const { latestH6Release, compareH6Release } = await import("./release-evidence.ts");
 const { getSourceRights } = await import("./source-rights.ts");
-const { parseCftcGoldManagedMoney, parseCftcManagedMoney, cftcCotDefinitions, cftcGoldCotSeriesId } = await import("./cftc-cot.ts");
+const { withMarketDataRefresh } = await import("./market-data-store.ts");
+const { parseCftcGoldManagedMoney, parseCftcManagedMoney, parseCftcUsdPositioning, cftcUsdCotDefinition, cftcCotDefinitions, cftcGoldCotSeriesId } = await import("./cftc-cot.ts");
 const { parseDailyGprRows, gprSeriesId, gprDownloadUrl } = await import("./gpr.ts");
 const { parseSteoOil, parseEiaSpareCapacity, eiaOilDefinitions, steoOilUrl, spareCapacityUrl } = await import("./eia-oil-parser.ts");
 const { parseIcsgCopperTable, parseNbsChinaPmi, latestNbsPmiReleaseUrl, parseShfeCopperInventory, copperExchangeInventorySeriesId } = await import("./copper-data-parser.ts");
@@ -93,7 +97,7 @@ const researchPolicy = { mode: "research", minimumCoverage: 0, requiredIndicator
 
 test("newsletter renders the dashboard executive summary for every commodity and locale", () => {
   const market = { price: 100, dailyChange: 1.25, oneYearReturn: -3, unit: "oz" };
-  for (const config of Object.values(commodityConfigurations)) {
+  for (const config of [commodityConfigurations.gold, commodityConfigurations.silver, commodityConfigurations.copper, commodityConfigurations.oil]) {
     for (const locale of ["en", "tr", "es"]) {
       const model = presentCommodityModel({ ...config, scoringPolicy: researchPolicy }, locale);
       const summary = buildCommodityExecutiveSummary(model, market, locale);
@@ -119,10 +123,24 @@ test("newsletter renders the dashboard executive summary for every commodity and
   }
 });
 
+test("USD executive summaries describe the market level in index points", () => {
+  for (const locale of ["en", "tr", "es"]) {
+    const model = presentCommodityModel({ ...commodityConfigurations.gold, scoringPolicy: researchPolicy }, locale);
+    const summary = buildCommodityExecutiveSummary(
+      { ...model, config: { ...model.config, name: commodityConfigurations.usd.name } },
+      { price: 100, dailyChange: 1.25, oneYearReturn: -3, unit: "index" },
+      locale,
+    );
+    assert.equal(summary.kind, "available");
+    assert.match(summary.lead, new RegExp(messages[locale].macro.indexPoints));
+    assert.doesNotMatch(summary.lead, /USD\/index/);
+  }
+});
+
 test("Spanish commodity cards remain translated with older cached snapshots", () => {
   for (const config of Object.values(commodityConfigurations)) {
     const model = presentCommodityModel(config, "es");
-    assert.equal(model.config.name.es, { gold: "Oro", silver: "Plata", copper: "Cobre", oil: "Petróleo" }[config.commodity]);
+    assert.equal(model.config.name.es, { gold: "Oro", silver: "Plata", copper: "Cobre", oil: "Petróleo", usd: "USD" }[config.commodity]);
     assert.ok(model.config.methodology.es.title);
     assert.ok(model.config.indicators.every((indicator) => indicator.name.es !== indicator.name.en && indicator.explanation.es !== indicator.explanation.en));
     assert.ok(model.cards.every((card) => card.name && card.explanation && card.chart.unit !== undefined));
@@ -164,6 +182,7 @@ test("Spanish commodity cards remain translated with older cached snapshots", ()
 
 test("Spanish executive summaries translate cached tones and generated narratives for all commodities", () => {
   for (const config of Object.values(commodityConfigurations)) {
+    if (config.commodity === "usd") continue;
     const cached = JSON.parse(JSON.stringify(config));
     cached.summaryTone.es = cached.summaryTone.en;
     const dashboard = presentCommodityModel({ ...cached, scoringPolicy: researchPolicy }, "es");
@@ -231,8 +250,274 @@ test("commodity cache rights key changes when an input's permission changes", ()
   }
 });
 
-test("Metal Model edits preserve the exact 100% total and requested weight across all four dashboards", () => {
-  for (const config of Object.values(commodityConfigurations)) {
+test("USD score uses the broad dollar index and U.S. real yield only, and requires both", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const config = commodityConfigurations.usd;
+  const sourced = {
+    kind: "sourced",
+    status: "fresh",
+    source: "test",
+    frequency: "daily",
+    observedAt: now,
+    checkedAt: now,
+  };
+  const populated = {
+    ...config,
+    indicators: config.indicators.map((indicator) => ({
+      ...indicator,
+      dataHealth: sourced,
+      observations: [
+        { time: now - 365 * 86400, value: indicator.id === "dxy" ? 100 : 1.5 },
+        { time: now, value: indicator.id === "dxy" ? 103 : 1.2 },
+      ],
+    })),
+  };
+  assert.deepEqual(config.indicators.map(({ id }) => id), ["dxy", "real-rates"]);
+  assert.deepEqual(config.scoreSources, { dxy: "dxy", "real-rates": "real-yields" });
+  assert.deepEqual(config.scoringPolicy.requiredIndicators, ["dxy", "real-rates"]);
+  assert.equal(scoreCommodity(populated).coverage, 100);
+  assert.equal(scoreCommodity(populated).score, 60);
+
+  const missingRealYield = {
+    ...populated,
+    indicators: populated.indicators.map((indicator) => indicator.id === "real-rates"
+      ? { ...indicator, observations: [], dataHealth: { ...sourced, status: "unavailable", observedAt: null } }
+      : indicator),
+  };
+  assert.equal(scoreCommodity(missingRealYield).coverage, 60);
+  assert.equal(scoreCommodity(missingRealYield).score, null);
+});
+
+test("USD headline and home market move use the gated FRED broad index, not a Yahoo quote", async () => {
+  const originalFetch = globalThis.fetch;
+  const previousFlag = process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED;
+  let fredRequests = 0;
+  let yahooRequests = 0;
+  process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = "true";
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    if (url.hostname === "api.stlouisfed.org") {
+      fredRequests++;
+      return fredResponse("DTWEXBGS", [["2026-12-23", 119], ["2026-12-24", 120]]);
+    }
+    yahooRequests++;
+    return Response.json({ chart: { result: [] } });
+  };
+  try {
+    const header = await getCommodityHeaderData(commodityConfigurations.usd);
+    const move = await getCommodityMarketMove(commodityConfigurations.usd);
+    assert.equal(header.unit, "index");
+    assert.equal(header.price, 120);
+    assert.equal(header.high52Week, 120);
+    assert.equal(header.low52Week, 119);
+    assert.ok(Math.abs(header.dailyChange - (120 - 119) / 119 * 100) < 1e-10);
+    assert.equal(move.price, 120);
+    assert.equal(move.observedAt, header.observedAt);
+    assert.equal(fredRequests, 1);
+    assert.equal(yahooRequests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousFlag === undefined) delete process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED;
+    else process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = previousFlag;
+  }
+});
+
+test("USD relationships use permitted, fresh, same-date index observations without self-correlation", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const flags = ["FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED", "FRED_DFII10_PUBLIC_USE_CONFIRMED", "GPR_CI_PUBLIC_USE_CONFIRMED"];
+  const previous = Object.fromEntries(flags.map((flag) => [flag, process.env[flag]]));
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-18T16:00:00Z") });
+  flags.forEach((flag) => { process.env[flag] = "true"; });
+  const dates = ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17"];
+  const index = [100, 101, 100, 103, 102, 104];
+  const yields = [1, 1.1, 1.05, 1.3, 1.1, 1.4];
+  const risk = [100, 102, 98, 105, 99, 110];
+  const rows = [
+    ["DAY", "GPRD", "var_name", "var_label"],
+    ["19850101", null, "GPRD", "Daily GPR (Index: 1985:2019=100)"],
+    ...dates.map((date, i) => [date.replaceAll("-", ""), risk[i], null, null]),
+    ["20261115", 900, null, null],
+  ];
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), "Sheet1");
+  const workbookBytes = XLSX.write(workbook, { type: "array", bookType: "biff8" });
+  let sparseYields = false;
+  const requests = [];
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    requests.push(String(raw));
+    if (String(raw) === gprDownloadUrl) return new Response(workbookBytes);
+    assert.equal(url.hostname, "api.stlouisfed.org");
+    const id = url.searchParams.get("series_id");
+    assert.ok(id === "DTWEXBGS" || id === "DFII10");
+    const values = id === "DTWEXBGS" ? index : yields;
+    return fredResponse(id, dates.map((date, i) => [date, values[i]]).slice(sparseYields && id === "DFII10" ? -3 : 0));
+  };
+  const points = (values) => dates.map((date, i) => ({ time: Date.parse(`${date}T12:00:00Z`) / 1000, value: values[i] }));
+  try {
+    const dashboard = await getMacroIndicators(commodityConfigurations.usd, "en");
+    const dollar = dashboard.cards.find((card) => card.id === "dxy");
+    const real = dashboard.cards.find((card) => card.id === "real-rates");
+    const gpr = dashboard.cards.find((card) => card.id === "usd-gpr-context");
+    assert.equal(dollar.priceRelationshipBenchmark, "usd-index");
+    assert.equal(dollar.priceCorrelation, undefined);
+    assert.deepEqual(real.priceRelationshipEvidence, calculatePriceRelationship(points(yields), points(index), "difference"));
+    assert.deepEqual(gpr.priceRelationshipEvidence, calculatePriceRelationship(points(risk), points(index), "percentage"));
+    assert.equal(real.priceRelationshipEvidence.observations, 5);
+    assert.equal(gpr.priceRelationshipEvidence.observations, 5);
+    assert.equal(real.priceCorrelation, real.priceRelationshipEvidence.correlation);
+    assert.equal(gpr.priceCorrelation, gpr.priceRelationshipEvidence.correlation);
+    assert.equal(requests.filter((request) => request.includes("series_id=DTWEXBGS")).length, 1);
+
+    sparseYields = true;
+    await freshIndicators();
+    const sparse = await getMacroIndicators(commodityConfigurations.usd, "en");
+    assert.equal(sparse.cards.find((card) => card.id === "real-rates").priceCorrelation, undefined);
+    assert.ok(sparse.cards.find((card) => card.id === "usd-gpr-context").priceRelationshipEvidence);
+
+    sparseYields = false;
+    process.env.FRED_DFII10_PUBLIC_USE_CONFIRMED = "false";
+    process.env.GPR_CI_PUBLIC_USE_CONFIRMED = "false";
+    await freshIndicators();
+    const deniedIndicators = await getMacroIndicators(commodityConfigurations.usd, "en");
+    assert.ok(deniedIndicators.cards.every((card) => card.priceCorrelation === undefined));
+
+    process.env.FRED_DFII10_PUBLIC_USE_CONFIRMED = "true";
+    process.env.GPR_CI_PUBLIC_USE_CONFIRMED = "true";
+    process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = "false";
+    await freshIndicators();
+    const denied = await getMacroIndicators(commodityConfigurations.usd, "en");
+    assert.ok(denied.cards.every((card) => card.priceCorrelation === undefined));
+
+    process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = "true";
+    t.mock.timers.setTime(Date.parse("2026-12-10T16:00:00Z"));
+    await freshIndicators();
+    const stale = await getMacroIndicators(commodityConfigurations.usd, "en");
+    assert.ok(stale.cards.every((card) => card.priceCorrelation === undefined));
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const flag of flags) {
+      if (previous[flag] === undefined) delete process.env[flag];
+      else process.env[flag] = previous[flag];
+    }
+  }
+});
+
+test("USD yield spread and positioning context use distinct permission gates and verified series", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const flags = ["FRED_IRLTLT01USM156N_PUBLIC_USE_CONFIRMED", "FRED_IRLTLT01DEM156N_PUBLIC_USE_CONFIRMED", "CFTC_COT_USD_INDEX_PUBLIC_USE_CONFIRMED", "FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED", "GPR_CI_PUBLIC_USE_CONFIRMED", "USD_CONTEXT_STORAGE_PERMITTED", "SUPABASE_URL", "SUPABASE_SECRET_KEY"];
+  const previous = Object.fromEntries(flags.map((flag) => [flag, process.env[flag]]));
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-18T16:00:00Z") });
+  flags.forEach((flag) => { process.env[flag] = "false"; });
+  process.env.FRED_DTWEXBGS_PUBLIC_USE_CONFIRMED = "true";
+  const months = ["2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01"];
+  const us = [3.6, 3.8, 3.7, 4.0, 3.9, 4.1];
+  const germany = [2, 1.9, 2.0, 1.8, 1.9, 1.6];
+  const marketDates = ["2026-05-29", "2026-06-30", "2026-07-31", "2026-08-31", "2026-09-30", "2026-10-30", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17"];
+  const market = [100, 102, 101, 105, 103, 106, 105, 106, 105, 108, 107, 109];
+  const positionDates = ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17"];
+  const long = [5000, 6000, 5000, 8000, 7000, 9000];
+  const positions = positionDates.map((date, index) => ({
+    cftc_contract_market_code: "098662", report_date_as_yyyy_mm_dd: `${date}T00:00:00.000`,
+    lev_money_positions_long: String(long[index]), lev_money_positions_short: "2000",
+  }));
+  const series = new Map([
+    ["usd-context:IRLTLT01USM156N", parseFredObservations(`observation_date,IRLTLT01USM156N\n${months.map((date, index) => `${date},${us[index]}`).join("\n")}`, fredSeriesDefinitions.IRLTLT01USM156N)],
+    ["usd-context:IRLTLT01DEM156N", parseFredObservations(`observation_date,IRLTLT01DEM156N\n${months.map((date, index) => `${date},${germany[index]}`).join("\n")}`, fredSeriesDefinitions.IRLTLT01DEM156N)],
+    [`usd-context:${cftcUsdCotDefinition.seriesId}`, parseCftcUsdPositioning(positions)],
+  ]);
+  const clientKey = Symbol.for("usd-context-test-client");
+  globalThis[clientKey] = {
+    rpc() { return { abortSignal: async () => ({ data: 1, error: null }) }; },
+    from() {
+      let id;
+      return {
+        select() { return this; },
+        eq(_field, value) { id = value; return this; },
+        abortSignal() { return this; },
+        async maybeSingle() {
+          const points = series.get(id);
+          return { data: points ? { state: { points }, refreshed_at: "2026-11-18T16:00:00Z" } : null, error: null };
+        },
+      };
+    },
+  };
+  process.env.USD_CONTEXT_STORAGE_PERMITTED = "true";
+  process.env.SUPABASE_URL = "https://example.test";
+  process.env.SUPABASE_SECRET_KEY = "test-key";
+  const calls = [];
+  globalThis.fetch = async (raw) => {
+    const url = new URL(String(raw));
+    calls.push(url);
+    assert.equal(url.hostname, "api.stlouisfed.org");
+    const id = url.searchParams.get("series_id");
+    if (id === "DTWEXBGS") return fredResponse(id, marketDates.map((date, index) => [date, market[index]]));
+    throw new Error(`Unexpected series ${id}`);
+  };
+  try {
+    const denied = await loadCommodityContext(commodityConfigurations.usd, "en");
+    assert.equal(denied.cards.find((card) => card.id === "usd-yield-gap").value, "—");
+    assert.equal(denied.cards.find((card) => card.id === "usd-cftc-position").value, "—");
+    assert.ok(calls.every((url) => url.searchParams.get("series_id") === "DTWEXBGS"));
+
+    flags.slice(0, 3).forEach((flag) => { process.env[flag] = "true"; });
+    process.env.USD_CONTEXT_STORAGE_PERMITTED = "false";
+    const storageDenied = await loadCommodityContext(commodityConfigurations.usd, "en");
+    assert.equal(storageDenied.cards.find((card) => card.id === "usd-yield-gap").value, "—");
+    assert.equal(storageDenied.cards.find((card) => card.id === "usd-cftc-position").value, "—");
+    process.env.USD_CONTEXT_STORAGE_PERMITTED = "true";
+    const available = await loadCommodityContext(commodityConfigurations.usd, "en");
+    const gap = available.cards.find((card) => card.id === "usd-yield-gap");
+    const position = available.cards.find((card) => card.id === "usd-cftc-position");
+    assert.equal(gap.value, "2.50 pp");
+    assert.equal(gap.dataHealth.status, "fresh");
+    assert.equal(gap.dataHealth.reportingPeriod.label, "2026-10");
+    assert.equal(gap.priceRelationshipEvidence.observations, 5);
+    assert.ok(gap.chart.points.every((point) => !point.provenance));
+    assert.equal(position.value, "7.0 thousand contracts");
+    assert.equal(position.dataHealth.status, "fresh");
+    assert.equal(position.dataHealth.frequency, "twice-weekly");
+    assert.equal(position.priceRelationshipEvidence.observations, 5);
+    assert.ok(position.chart.points.every((point) => !point.provenance));
+    assert.match(position.explanation, /DXY/);
+    assert.ok(calls.every((url) => url.searchParams.get("series_id") === "DTWEXBGS"));
+    assert.doesNotMatch(JSON.stringify(available), /lev_money_positions_long|lev_money_positions_short/);
+    assert.doesNotMatch(JSON.stringify([gap, position]), /"rawValue"/);
+    const refresh = await withMarketDataRefresh(() => loadCommodityContext(commodityConfigurations.usd, "en"));
+    assert.equal(refresh.cards.find((card) => card.id === "usd-yield-gap").value, "2.50 pp");
+    assert.ok(calls.every((url) => url.searchParams.get("series_id") === "DTWEXBGS"));
+    assert.equal(parseFredObservations("observation_date,IRLTLT01DEM156N\n2026-10-01,1.6", fredSeriesDefinitions.IRLTLT01DEM156N).at(-1).provenance.geography, "Germany");
+    assert.equal(parseCftcUsdPositioning([{ ...positions[0], cftc_contract_market_code: "084691" }]).length, 0);
+    assert.equal(parseCftcUsdPositioning([{ ...positions[0], lev_money_positions_long: null }]).length, 0);
+    assert.equal(parseCftcUsdPositioning([{ ...positions[0], lev_money_positions_short: "7000" }])[0].value, -2);
+    assert.equal(parseCftcUsdPositioning([positions[0]])[0].provenance.seriesId, cftcUsdCotDefinition.seriesId);
+
+    process.env.FRED_IRLTLT01DEM156N_PUBLIC_USE_CONFIRMED = "false";
+    process.env.CFTC_COT_USD_INDEX_PUBLIC_USE_CONFIRMED = "false";
+    const revoked = await loadCommodityContext(commodityConfigurations.usd, "en");
+    assert.equal(revoked.cards.find((card) => card.id === "usd-yield-gap").priceCorrelation, undefined);
+    assert.equal(revoked.cards.find((card) => card.id === "usd-cftc-position").priceCorrelation, undefined);
+
+    process.env.FRED_IRLTLT01DEM156N_PUBLIC_USE_CONFIRMED = "true";
+    process.env.CFTC_COT_USD_INDEX_PUBLIC_USE_CONFIRMED = "true";
+    t.mock.timers.setTime(Date.parse("2027-03-01T16:00:00Z"));
+    const stale = await loadCommodityContext(commodityConfigurations.usd, "en");
+    assert.equal(stale.cards.find((card) => card.id === "usd-yield-gap").dataHealth.status, "stale");
+    assert.equal(stale.cards.find((card) => card.id === "usd-cftc-position").dataHealth.status, "stale");
+    assert.ok(stale.cards.filter((card) => card.id === "usd-yield-gap" || card.id === "usd-cftc-position").every((card) => card.priceCorrelation === undefined));
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete globalThis[clientKey];
+    for (const flag of flags) {
+      if (previous[flag] === undefined) delete process.env[flag];
+      else process.env[flag] = previous[flag];
+    }
+  }
+});
+
+test("Metal Model edits preserve the exact 100% total and requested weight across supported dashboards", () => {
+  for (const commodity of metalModelCommodities) {
+    const config = commodityConfigurations[commodity];
     let weights = config.weights;
     const ids = config.indicators.map(({ id }) => id);
     for (const id of ids) {
@@ -531,7 +816,7 @@ test("Silver system weights remove solar double-counting and preserve COT weight
   assert.equal(indicator.scoreTransformCap, 50);
 });
 
-test("registered public commodities approve only explicitly cleared factors", () => {
+test("registered public dashboards approve only explicitly cleared factors", () => {
   for (const config of Object.values(commodityConfigurations)) {
     const result = scoreCommodity(config);
     assert.equal(result.policy.mode, "sourced-only");
@@ -542,7 +827,8 @@ test("registered public commodities approve only explicitly cleared factors", ()
       ? ["gold-seasonality", "real-rates", "dxy", "central-bank-purchases", "etf-holdings", "breakeven", "m2", "geopolitical-risk", "cot-positioning"]
       : config.commodity === "silver" ? ["silver-seasonality", "industrial-demand", "solar-demand", "etf-holdings", "mine-supply", "breakeven", "cot-positioning", "real-rates", "dxy"]
       : config.commodity === "copper" ? ["industrial-demand", "china-pmi", "exchange-inventories", "mine-supply", "dxy", "real-rates", "cot-positioning"]
-      : ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "refinery-runs", "dxy", "geopolitical-risk", "cot-positioning"]);
+      : config.commodity === "oil" ? ["global-demand", "global-supply", "commercial-inventories", "spare-capacity", "refinery-runs", "dxy", "geopolitical-risk", "cot-positioning"]
+      : ["dxy", "real-rates"]);
     assert.equal(result.score === null, config.commodity !== "silver");
     assert.equal(result.coverage, ["gold", "silver"].includes(config.commodity) ? 5 : 0);
     assert.ok(result.indicators.filter((indicator) => !["gold-seasonality", "silver-seasonality"].includes(indicator.id)).every((indicator) => indicator.score === null));
@@ -1451,7 +1737,7 @@ test("ratio freshness cannot be established by fresh quote metadata over stale a
     return Response.json({ chart: { result: [{ meta: { regularMarketPrice: 110, regularMarketTime: now, exchangeTimezoneName: "America/New_York" }, timestamp, indicators: { quote: [{ close: [100, 110] }] } }] } });
   };
   try {
-    const ids = { gold: ["gold-sp", "gold-oil", "gold-silver"], silver: ["gold-silver"], copper: ["copper-gold"], oil: ["oil-gold-ratio"] };
+    const ids = { gold: ["gold-sp", "gold-oil", "gold-silver"], silver: ["gold-silver"], copper: ["copper-gold"], oil: ["oil-gold-ratio"], usd: [] };
     for (const [commodity, config] of Object.entries(commodityConfigurations)) {
       const dashboard = await getMacroIndicators({ ...config, scoreSources: undefined }, "en");
       for (const id of ids[commodity]) {
@@ -2249,6 +2535,10 @@ test("research-only annual adapters provide YoY without invented shorter periods
 test("explicit research mode scores sample inputs and signed contributions", () => {
   const expected = { copper: 70, oil: 65 };
   for (const [commodity, config] of Object.entries(commodityConfigurations)) {
+    if (commodity === "usd") {
+      assert.equal(scoreCommodity({ ...config, scoringPolicy: researchPolicy }).score, null);
+      continue;
+    }
     const result = scoreCommodity({ ...config, scoringPolicy: researchPolicy });
     if (commodity === "gold") {
       const priorWeights = { ...config.weights, "real-rates": 25, "gold-seasonality": 0 };
@@ -2343,6 +2633,7 @@ test("all commodity narratives use actual score drivers without external calls",
   globalThis.fetch = async () => { throw new Error("Narratives must not fetch external services"); };
   try {
     for (const config of Object.values(commodityConfigurations)) {
+      if (config.commodity === "usd") continue;
       for (const locale of ["en", "tr"]) {
         const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, locale);
         const input = {
@@ -2386,6 +2677,11 @@ test("active indicators count valid weighted scores, including neutral and zero 
 
 test("explicit research summaries can use each commodity's configured indicators", async () => {
   for (const config of Object.values(commodityConfigurations)) {
+    if (config.commodity === "usd") {
+      const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, "en");
+      assert.ok(dashboard.cards.every((card) => card.factorScore === null));
+      continue;
+    }
     const dashboard = await getMacroIndicators({ ...config, contextProvider: undefined, scoreSources: undefined, scoringPolicy: researchPolicy }, "en");
     const input = {
       indicatorScores: dashboard.cards.map((card) => ({ id: card.id, name: card.name, score: card.factorScore, trend: card.trend })),

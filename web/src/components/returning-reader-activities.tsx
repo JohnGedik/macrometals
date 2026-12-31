@@ -41,6 +41,20 @@ const copy = {
     didYouKnow: "Biliyor muydun?",
     gotIt: "Anladım",
   },
+  es: {
+    eyebrow: "Algo más para ti",
+    notNow: "Ahora no",
+    close: "Cerrar",
+    thanks: "Gracias",
+    thanksText: "Gracias por participar. No volveremos a mostrarte esta actividad durante los próximos siete días.",
+    email: "Recibe análisis macroeconómicos por correo",
+    emailText: "Elige esta opción si quieres un resumen conciso cuando haya novedades que merezca la pena seguir.",
+    quiz: "Pon a prueba tu lectura del mercado",
+    quizText: "Responde a las tres preguntas de hoy a tu propio ritmo.",
+    quizAction: "Abrir el cuestionario de hoy",
+    didYouKnow: "¿Sabías que...?",
+    gotIt: "Entendido",
+  },
 } as const;
 
 type DialogMode = "activity" | "thanks" | null;
@@ -50,7 +64,7 @@ export function ReturningReaderActivities({ locale }: { locale: Locale }) {
   const [activity, setActivity] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const questions = useMemo(() => dailyCommodityQuiz(commodityQuizDate()), []);
-  const t = copy[locale === "es" ? "en" : locale];
+  const t = copy[locale];
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -111,7 +125,7 @@ export function ReturningReaderActivities({ locale }: { locale: Locale }) {
   };
 
   if (!mode) return null;
-  const fact = questions[0].explanation[locale === "tr" ? "tr" : "en"];
+  const fact = questions[0].explanation[locale];
   const Icon = activity === 0 ? Mail : activity === 1 ? Brain : Lightbulb;
   const title = activity === 0 ? t.email : activity === 1 ? t.quiz : t.didYouKnow;
 

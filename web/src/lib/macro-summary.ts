@@ -38,7 +38,9 @@ export function buildCommodityExecutiveSummary(
   if (!market) throw new Error(`Missing market data for ${config.commodity} executive summary`);
 
   const spanishUnits: Record<string, string> = { oz: "onza", lb: "libra", bbl: "barril" };
-  const unit = market.unit ? ` USD/${locale === "es" ? spanishUnits[market.unit] ?? market.unit : market.unit}` : "";
+  const unit = market.unit === "index"
+    ? ` ${t.indexPoints}`
+    : market.unit ? ` USD/${locale === "es" ? spanishUnits[market.unit] ?? market.unit : market.unit}` : "";
   const numberLocale = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const number = (value: number, minimumFractionDigits = 0, maximumFractionDigits = 2) =>
     value.toLocaleString(numberLocale, { minimumFractionDigits, maximumFractionDigits });

@@ -3,6 +3,7 @@ import { goldMacroSeed } from "@/lib/gold-macro-data";
 import { silverMacroSeed } from "@/lib/silver-macro-data";
 import { copperMacroSeed } from "@/lib/copper-macro-data";
 import { oilMacroSeed } from "@/lib/oil-macro-data";
+import { usdMacroSeed } from "@/lib/usd-macro-data";
 import { spanishCommodityIndicators } from "@/lib/commodity-card-copy-es";
 import type { CommodityConfiguration, CommodityIndicatorConfig, Localized } from "@/lib/commodity-score";
 
@@ -22,6 +23,7 @@ const spanishCommodityLabels: Record<string, { name: string; dashboardTitle: str
   silver: { name: "Plata", dashboardTitle: messages.es.macro.silverDashboardTitle, scoreTitle: messages.es.macro.silverMacroScoreTitle, summaryTone: "La demanda industrial y las condiciones monetarias determinan conjuntamente el panorama de la plata." },
   copper: { name: "Cobre", dashboardTitle: messages.es.macro.copperDashboardTitle, scoreTitle: messages.es.macro.copperMacroScoreTitle, summaryTone: "La actividad manufacturera, la electrificación y la disponibilidad de suministro enmarcan esta perspectiva." },
   oil: { name: "Petróleo", dashboardTitle: messages.es.macro.oilDashboardTitle, scoreTitle: messages.es.macro.oilMacroScoreTitle, summaryTone: "La demanda física y el equilibrio entre la oferta y los inventarios determinan el panorama del petróleo." },
+  usd: { name: "USD", dashboardTitle: messages.es.macro.usdDashboardTitle, scoreTitle: messages.es.macro.usdMacroScoreTitle, summaryTone: "La tendencia del dólar y los rendimientos reales de Estados Unidos ofrecen un contexto monetario parcial." },
 };
 
 export function withCommodityLocaleFallbacks(config: CommodityConfiguration): CommodityConfiguration {
@@ -51,6 +53,7 @@ export function withCommodityLocaleFallbacks(config: CommodityConfiguration): Co
 const units: Record<string, Localized<string>> = {
   percent: { en: "%", tr: "%" },
   index: { en: "", tr: "" },
+  "index-points": { en: " index points", tr: " endeks puanı", es: " puntos de índice" },
   tonnes: { en: " tonnes", tr: " ton", es: " toneladas" },
   trillion: { en: "T", tr: "T" },
   "million-ounces": { en: " Moz", tr: " milyon ons" },
@@ -85,6 +88,7 @@ function configure(
       id: metric.id, name: metric.name, explanation: metric.explanation,
       unit: units[metric.unit], prefix: metric.unit === "trillion" ? "$" : "",
       tier: metric.tier, digits: metric.digits, changeKind: metric.changeKind, values: metric.values,
+      observations: metric.observations,
       scoreMode: metric.scoreMode, scoreTransform: metric.scoreTransform,
       scoreTransformCap: metric.scoreTransformCap, currentValue: metric.currentValue,
       ...(metric.id === "gold-seasonality" || metric.id === "silver-seasonality" ? { dataHealth: {
@@ -248,6 +252,29 @@ export const commodityConfigurations = {
       } : metric.explanation,
     })),
   }),
+  usd: configure({
+    commodity: "usd", name: { en: "USD", tr: "ABD Doları", es: "USD" }, contextProvider: "usd",
+    scoringPolicy: {
+      mode: "sourced-only", minimumCoverage: 80,
+      requiredIndicators: ["dxy", "real-rates"], approvedIndicators: ["dxy", "real-rates"],
+    },
+    scoreSources: { dxy: "dxy", "real-rates": "real-yields" },
+    summaryTone: {
+      en: "Dollar momentum and U.S. real yields provide a partial monetary backdrop.",
+      tr: "Dolar momentumu ve ABD reel faizleri kısmi bir parasal görünüm sunar.",
+      es: "La tendencia del dólar y los rendimientos reales de EE. UU. ofrecen un contexto monetario parcial.",
+    },
+    market: { symbol: "DTWEXBGS", unit: "index" },
+    dashboardTitle: localized((locale) => messages[locale].macro.usdDashboardTitle),
+    scoreTitle: localized((locale) => messages[locale].macro.usdMacroScoreTitle),
+    disclosure: localized((locale) => messages[locale].macro.usdMacroDisclosure),
+    source: localized((locale) => messages[locale].macro.usdSource),
+    refresh: localized((locale) => messages[locale].macro.usdRefresh),
+    methodology: localized((locale) => {
+      const t = messages[locale].macro;
+      return { title: t.usdMethodTitle, description: t.usdMethodology, formulas: [t.usdTrendFormula], sources: t.usdDataSources };
+    }),
+  }, usdMacroSeed),
 } satisfies Record<string, CommodityConfiguration>;
 
 export type CommodityKey = keyof typeof commodityConfigurations;

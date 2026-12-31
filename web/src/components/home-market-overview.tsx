@@ -20,7 +20,7 @@ export async function HomeMarketOverview({ locale }: { locale: Locale }) {
     return { commodity, config, move, summary: model.summary, calculatedAt: model.calculatedAt, leadingDriver };
   }));
   const t = messages[locale].home;
-  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const localeCode = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-US";
   const percent = new Intl.NumberFormat(localeCode, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
   const priceFormat = (value: number, unit: string) => {
     const digits = unit === "lb" ? 3 : 2;

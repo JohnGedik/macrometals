@@ -404,6 +404,25 @@ textarea:focus-visible {
   letter-spacing: 0.035em;
 }
 
+.new-year-greeting {
+  margin-top: 20px;
+  padding: 18px 22px;
+  border-left: 3px solid var(--yellow);
+  background: var(--forest);
+  color: var(--paper-light);
+}
+
+.new-year-greeting strong {
+  color: var(--yellow);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.3rem;
+}
+
+.new-year-greeting p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
 .home-intro {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr);
@@ -425,7 +444,9 @@ textarea:focus-visible {
 .home-intro-markdown {
   max-width: 700px;
   margin-top: 12px;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .home-intro-markdown > :first-child { margin-top: 0; }
@@ -434,15 +455,16 @@ textarea:focus-visible {
 .home-intro-markdown h2,
 .home-intro-markdown h3 {
   margin: 0;
-  font-family: inherit;
+  font-family: var(--font-display), Georgia, serif;
   font-weight: 400;
-  line-height: 1.02;
-  letter-spacing: -.025em;
+  line-height: 1.2;
+  letter-spacing: normal;
 }
-.home-intro-markdown h1 { font-size: clamp(40px, 5vw, 66px); }
-.home-intro-markdown h2 { font-size: clamp(34px, 4.2vw, 56px); }
-.home-intro-markdown h3 { font-size: clamp(28px, 3.5vw, 48px); }
-.home-intro-markdown p { margin: 12px 0 0; line-height: 1.35; }
+.home-intro-markdown h1 { font-size: 24px; }
+.home-intro-markdown h2 { font-size: 21px; }
+.home-intro-markdown h3 { font-size: 18px; }
+.home-intro-markdown p { margin: 12px 0 0; }
+.home-intro-markdown strong { font-weight: 600; }
 
 .home-intro-actions {
   display: flex;
@@ -4787,7 +4809,7 @@ textarea:focus-visible {
     padding: 24px 0 36px;
   }
   .home-intro h1 { font-size: clamp(39px, 10vw, 54px); }
-  .home-intro-markdown h1 { font-size: clamp(39px, 10vw, 54px); }
+  .home-intro-markdown h1 { font-size: 24px; }
 
   .latest-section,
   .related-section {

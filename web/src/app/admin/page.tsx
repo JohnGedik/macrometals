@@ -8,7 +8,7 @@ import { getAllLiveNews, liveNewsSurfaces, type LiveNewsItem } from "@/lib/live-
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPerformanceJobHealth, getPerformanceSystemProgress } from "@/lib/model-performance-health";
 import { articleTitleText } from "@/lib/article-title";
-import { getSiteSection, type SiteSection } from "@/lib/site-section";
+import { getSiteSection, SITE_SECTION_MAX_LENGTH, type SiteSection } from "@/lib/site-section";
 import { getNewsletterDeliveryStatus } from "@/lib/newsletter";
 
 export const dynamic = "force-dynamic";
@@ -64,15 +64,15 @@ function SiteSectionForm({ section }: { section: SiteSection | null }) {
   return <form className="admin-news-form" action={saveSiteSectionAction}>
     <input type="hidden" name="key" value="home-intro" />
     <label htmlFor="home-intro-markdown-en">English Markdown
-      <textarea id="home-intro-markdown-en" name="content_markdown" maxLength={600} rows={4}
+      <textarea id="home-intro-markdown-en" name="content_markdown" maxLength={SITE_SECTION_MAX_LENGTH} rows={4}
         defaultValue={section?.contentMarkdown ?? ""} placeholder={"# Read the macro signals behind gold, silver, copper, and oil."} />
     </label>
     <label htmlFor="home-intro-markdown-tr">Turkish Markdown
-      <textarea id="home-intro-markdown-tr" name="content_markdown_tr" maxLength={600} rows={4}
+      <textarea id="home-intro-markdown-tr" name="content_markdown_tr" maxLength={SITE_SECTION_MAX_LENGTH} rows={4}
         defaultValue={section?.contentMarkdownTr ?? ""} placeholder={"# Altın, gümüş, bakır ve petrolün ardındaki makro sinyalleri okuyun."} />
     </label>
     <label htmlFor="home-intro-markdown-es">Spanish Markdown
-      <textarea id="home-intro-markdown-es" name="content_markdown_es" maxLength={600} rows={4}
+      <textarea id="home-intro-markdown-es" name="content_markdown_es" maxLength={SITE_SECTION_MAX_LENGTH} rows={4}
         defaultValue={section?.contentMarkdownEs ?? ""} placeholder={"# Lea las señales macro detrás del oro, la plata, el cobre y el petróleo."} />
     </label>
     <div className="admin-news-form-actions">
@@ -206,7 +206,7 @@ export default async function AdminPage({
       {params.notice?.startsWith("estimate-") && <p className="form-alert success" role="status">Analyst estimates updated.</p>}
       {params.error?.includes("news") && <p className="form-alert error" role="alert">The live news action could not be completed.</p>}
       {params.notice?.startsWith("news-") && <p className="form-alert success" role="status">Live news updated.</p>}
-      {params.error?.includes("section") && <p className="form-alert error" role="alert">The top section could not be saved. Apply the latest Supabase migration and try again.</p>}
+      {params.error?.includes("section") && <p className="form-alert error" role="alert">{params.error === "invalid-section" ? `The top section must not exceed ${SITE_SECTION_MAX_LENGTH.toLocaleString("en-US")} characters per language.` : "The top section could not be saved. Apply the latest Supabase migration and try again."}</p>}
       {params.notice === "section-saved" && <p className="form-alert success" role="status">Top section updated.</p>}
       <div className="admin-report-summary">
         <strong>{pending.length}</strong>
