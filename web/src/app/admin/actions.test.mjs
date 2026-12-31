@@ -18,9 +18,11 @@ registerHooks({
 });
 
 let saved;
+let moderationClient;
+const invalidatedTags = [];
 mock.module("@/lib/supabase/server", {
   namedExports: {
-    createSupabaseServerClient: async () => ({
+    createSupabaseServerClient: async () => moderationClient ?? ({
       auth: { getUser: async () => ({ data: { user: { email: "admin@example.com" } } }) },
       from: () => ({
         upsert(values) { saved = values; return this; },
@@ -31,12 +33,12 @@ mock.module("@/lib/supabase/server", {
   },
 });
 mock.module("@/lib/admin", { namedExports: { isSiteAdmin: () => true } });
-mock.module("next/cache", { namedExports: { revalidatePath() {} } });
+mock.module("next/cache", { namedExports: { revalidatePath() {}, updateTag(tag) { invalidatedTags.push(tag); } } });
 mock.module("next/navigation", {
   namedExports: { redirect: (url) => { throw new Error(url); } },
 });
 
-const { saveSiteSectionAction } = await import("./actions.ts");
+const { moderateReportAction, saveSiteSectionAction } = await import("./actions.ts");
 const { getSiteSectionMarkdown } = await import("../../lib/site-section.ts");
 const fields = ["content_markdown", "content_markdown_tr", "content_markdown_es"];
 
@@ -87,4 +89,34 @@ test("the saved New Year greetings expire without changing other Top Section tex
   assert.equal(getSiteSectionMarkdown({ ...section, contentMarkdownEs: "" }, "es", after), prefix + suffix);
   assert.equal(getSiteSectionMarkdown({ ...section, key: "other-section" }, "en", after), content(titles.en));
   assert.equal(getSiteSectionMarkdown({ ...section, contentMarkdown: content("Happy New Year 2028!") }, "en", after), content("Happy New Year 2028!"));
+});
+
+test("moderation invalidates article caches only when an article is removed", async () => {
+  moderationClient = {
+    auth: { getUser: async () => ({ data: { user: { id: "admin-id" } } }) },
+    from: () => ({
+      delete() { return this; },
+      update() { return this; },
+      eq() { return this; },
+      then(resolve) { return Promise.resolve({ error: null }).then(resolve); },
+    }),
+  };
+  try {
+    for (const [targetType, action, expected] of [
+      ["article", "remove", ["articles"]],
+      ["article", "dismiss", []],
+      ["discussion", "remove", []],
+    ]) {
+      invalidatedTags.length = 0;
+      const data = new FormData();
+      data.set("report_id", "32000000-0000-4000-8000-000000000001");
+      data.set("target_id", "32000000-0000-4000-8000-000000000002");
+      data.set("target_type", targetType);
+      data.set("moderation_action", action);
+      await assert.rejects(() => moderateReportAction(data), /notice=resolved/);
+      assert.deepEqual(invalidatedTags, expected);
+    }
+  } finally {
+    moderationClient = undefined;
+  }
 });

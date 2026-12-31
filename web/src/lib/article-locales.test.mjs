@@ -22,17 +22,29 @@ const rows = {
 };
 const requests = [];
 const articleMetadataCache = new Map();
+let detailFailure = null;
 globalThis[Symbol.for("macrometals.test.article-locales")] = {
   from(table) {
     return {
+      slugFilter: false,
       select(columns) { requests.push({ table, columns }); return this; },
-      eq(column, value) { requests.push({ table, column, value }); return this; },
+      eq(column, value) {
+        if (column === "slug") this.slugFilter = true;
+        requests.push({ table, column, value });
+        return this;
+      },
       not() { return this; },
       order() { return this; },
       limit() { return this; },
       in(column, values) { requests.push({ table, column, values }); return this; },
       returns() { return this; },
-      then(resolve) { return Promise.resolve({ data: rows[table] ?? [], error: null }).then(resolve); },
+      then(resolve) {
+        const failed = detailFailure === "article" && table === "articles" && this.slugFilter
+          || detailFailure === "profile" && table === "profiles";
+        return Promise.resolve(failed
+          ? { data: null, error: { code: "test-error" } }
+          : { data: rows[table] ?? [], error: null }).then(resolve);
+      },
     };
   },
   async rpc() { return { data: [], error: null }; },
@@ -153,6 +165,7 @@ test("fallback to an original language does not substitute its translation body"
     article_id: row.id, language: "tr", title: "Different title", summary: "Different summary",
     body: "Different body", updated_at: "2026-01-02",
   });
+
   try {
     const article = await getArticleBySlug(row.slug, "en");
     assert.equal(article.title, row.title);
@@ -161,5 +174,28 @@ test("fallback to an original language does not substitute its translation body"
     assert.equal(results.find((item) => item.id === row.id).body, row.body);
   } finally {
     rows.article_translations.pop();
+  }
+});
+
+test("community detail read failures are not mistaken for a missing article", async () => {
+  await getArticles("en");
+  try {
+    for (const failure of ["article", "profile"]) {
+      detailFailure = failure;
+      await assert.rejects(() => getArticleBySlug(row.slug, "en"), /Could not load community article/);
+      detailFailure = null;
+      assert.equal((await getArticleBySlug(row.slug, "en")).slug, row.slug);
+    }
+
+    const profiles = rows.profiles;
+    rows.profiles = [];
+    try {
+      await assert.rejects(() => getArticleBySlug(row.slug, "en"), /Missing community article author/);
+    } finally {
+      rows.profiles = profiles;
+    }
+    assert.equal((await getArticleBySlug(row.slug, "en")).slug, row.slug);
+  } finally {
+    detailFailure = null;
   }
 });

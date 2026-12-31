@@ -170,7 +170,10 @@ type ArticleTranslationRow = {
 
 async function getCommunityArticles(locale: Locale = "en", slug?: string): Promise<ArticleListItem[]> {
   const supabase = createSupabasePublicClient();
-  if (!supabase) return [];
+  if (!supabase) {
+    if (slug) throw new Error("Supabase is not configured for community articles");
+    return [];
+  }
 
   let query = supabase
     .from("articles")
@@ -180,7 +183,12 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
     .order("published_at", { ascending: false });
   query = slug ? query.eq("slug", slug) : query.limit(100);
   const { data: rawArticles, error } = await query;
-  if (error || !rawArticles?.length) return [];
+  if (error) {
+    console.error("Could not load community articles", error.code);
+    if (slug) throw new Error("Could not load community article");
+    return [];
+  }
+  if (!rawArticles?.length) return [];
 
   const rows = rawArticles as CommunityRow[];
   const articleIds = rows.map((row) => row.id);
@@ -193,6 +201,10 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
     supabase.rpc("get_article_vote_summaries", { article_ids: articleIds }),
     supabase.from("article_translations").select("article_id, language, title, summary, updated_at").in("article_id", articleIds),
   ]);
+  if (slug && profileResult.error) {
+    console.error("Could not load community article author", profileResult.error.code);
+    throw new Error("Could not load community article author");
+  }
   if (translationResult.error) console.error("Could not load article translations", translationResult.error.code);
 
   const tagIds = [...new Set((tagResult.data ?? []).map((tag) => tag.tag_id))];
@@ -218,7 +230,10 @@ async function getCommunityArticles(locale: Locale = "en", slug?: string): Promi
 
   return rows.flatMap((row) => {
     const profile = profiles.get(row.author_id);
-    if (!profile) return [];
+    if (!profile) {
+      if (slug) throw new Error(`Missing community article author: ${row.author_id}`);
+      return [];
+    }
     const vote = votes.get(row.id);
     const upvotes = Number(vote?.upvotes ?? 0);
     const downvotes = Number(vote?.downvotes ?? 0);
@@ -365,7 +380,7 @@ const getCachedCommunityArticle = unstable_cache(async (slug: string, locale: Lo
   const article = (await getCommunityArticles(locale, slug)).map(withPlainTitle)[0];
   if (!article) return null;
   return (await addCommunityBodies([article]))[0];
-}, ["public-community-article-v1"], { revalidate: 300, tags: ["articles"] });
+}, ["public-community-article-v2"], { revalidate: 300, tags: ["articles"] });
 
 export async function getArticleBySlug(slug: string, locale: Locale = "en"): Promise<Article | null> {
   const article = (await getArticles(locale)).find((item) => item.slug === slug);

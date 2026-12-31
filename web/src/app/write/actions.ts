@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ensureProfile } from "@/lib/ensure-profile";
@@ -153,6 +153,8 @@ export async function saveArticleAction(formData: FormData) {
     savedId = data.id;
   }
 
+  updateTag("articles");
+
   const translationRows = translations.map((translation) => ({
     article_id: savedId,
     language: translation.language,
@@ -208,6 +210,7 @@ export async function deleteArticleAction(formData: FormData) {
   if (!user) redirect("/login");
   const { error } = await supabase.from("articles").delete().eq("id", articleId).eq("author_id", user.id);
   if (error) redirect("/profile?error=delete");
+  updateTag("articles");
   revalidatePath("/");
   revalidatePath("/community");
   revalidatePath("/profile");

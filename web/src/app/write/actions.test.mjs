@@ -19,16 +19,17 @@ registerHooks({
 });
 
 let client;
+const invalidatedTags = [];
 mock.module("@/lib/supabase/server", {
   namedExports: { createSupabaseServerClient: async () => client },
 });
 mock.module("@/lib/ensure-profile", {
   namedExports: { ensureProfile: async () => true },
 });
-mock.module("next/cache", { namedExports: { revalidatePath() {} } });
-mock.module("next/navigation", { namedExports: { redirect() {} } });
+mock.module("next/cache", { namedExports: { revalidatePath() {}, updateTag(tag) { invalidatedTags.push(tag); } } });
+mock.module("next/navigation", { namedExports: { redirect(url) { throw new Error(`REDIRECT:${url}`); } } });
 
-const { saveArticleAction } = await import("./actions.ts");
+const { saveArticleAction, deleteArticleAction } = await import("./actions.ts");
 
 test("publishing saves Turkish title and content with an empty summary", async () => {
   const saved = {};
@@ -235,6 +236,7 @@ function imageTestForm(file) {
 }
 
 test("saving an article uploads a resized WebP and uses its URL", async () => {
+  invalidatedTags.length = 0;
   const state = imageTestClient();
   const image = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: "#80aacc" } }).png().toBuffer();
   const form = imageTestForm(new File([image], "photo.png", { type: "image/png" }));
@@ -249,6 +251,7 @@ test("saving an article uploads a resized WebP and uses its URL", async () => {
   assert.equal(metadata.height, 800);
   assert.equal(state.article.featured_image, `https://example.test/${state.upload.path}`);
   assert.equal(state.article.cover_image, state.article.featured_image);
+  assert.deepEqual(invalidatedTags, ["articles"]);
 });
 
 test("invalid or oversized article images are rejected before upload", async () => {
@@ -282,9 +285,27 @@ test("upload failures do not save the article and failed saves clean up new imag
 });
 
 test("a later translation failure does not remove the image referenced by the saved article", async () => {
+  invalidatedTags.length = 0;
   const image = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#ffffff" } }).png().toBuffer();
   const state = imageTestClient({ translationError: { code: "translation-failed" } });
   assert.deepEqual(await saveArticleAction(imageTestForm(new File([image], "photo.png", { type: "image/png" }))), { error: "save" });
   assert.equal(state.article.featured_image, `https://example.test/${state.upload.path}`);
   assert.equal(state.removed, undefined);
+  assert.deepEqual(invalidatedTags, ["articles"]);
+});
+
+test("deleting an article invalidates cached article lists and pages", async () => {
+  invalidatedTags.length = 0;
+  client = {
+    auth: { getUser: async () => ({ data: { user: { id: "author-id" } } }) },
+    from: () => ({
+      delete() { return this; },
+      eq() { return this; },
+      then(resolve) { return Promise.resolve({ error: null }).then(resolve); },
+    }),
+  };
+  const form = new FormData();
+  form.set("article_id", "article-id");
+  await assert.rejects(() => deleteArticleAction(form), /REDIRECT:\/profile\?deleted=1/);
+  assert.deepEqual(invalidatedTags, ["articles"]);
 });

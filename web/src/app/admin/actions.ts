@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { isSiteAdmin } from "@/lib/admin";
 import { liveNewsSurfaces, readLiveNewsSurfaces } from "@/lib/live-news";
@@ -70,6 +70,7 @@ export async function moderateReportAction(formData: FormData) {
       console.error("Admin could not remove reported content", error.code);
       redirect("/admin?error=failed");
     }
+    if (targetType === "article") updateTag("articles");
   }
 
   const { error } = await supabase.from("community_reports").update({
