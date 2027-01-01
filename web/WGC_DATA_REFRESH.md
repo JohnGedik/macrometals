@@ -17,6 +17,7 @@ Download both original `.xlsx` workbooks; do not rename or modify their contents
    ```
 
 This workbook supplies the global aggregate and the monthly country-level changes used by the **Reported Monthly Central Bank Gold Reserve Changes** card. It is normally updated within the first 10 days of each month and contains data roughly two months in arrears.
+The importer accepts the current `Monthly` sheet layout, with country headers on row 8, and the previous layout with headers on row 1.
 
 Do not use **Latest World Official Gold Reserves** for this import. That file contains holdings, not the detailed monthly change history expected by the parser.
 

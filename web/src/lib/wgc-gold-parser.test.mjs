@@ -49,6 +49,49 @@ test("parses reported country net changes and monthly global ETF holdings", asyn
   }
 });
 
+test("parses the current WGC central-bank workbook layout", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "wgc-parser-"));
+  const centralBankPath = join(directory, "central-bank.xlsx");
+  const etfPath = join(directory, "etf.xlsx");
+  try {
+    await workbookFile(centralBankPath, (workbook) => {
+      const monthly = workbook.addWorksheet("Monthly");
+      monthly.getCell("A8").value = "Country Lookup Column";
+      monthly.getCell("B8").value = "Country";
+      monthly.getCell("C8").value = "Comments";
+      monthly.getCell("D8").value = new Date(Date.UTC(2026, 8, 1));
+      monthly.getCell("E8").value = new Date(Date.UTC(2026, 9, 1));
+      monthly.getCell("A9").value = "Country A lookup";
+      monthly.getCell("B9").value = "Country A";
+      monthly.getCell("D9").value = 2.5;
+      monthly.getCell("E9").value = -1;
+      monthly.getCell("A10").value = "Country B lookup";
+      monthly.getCell("B10").value = "Country B";
+      monthly.getCell("D10").value = 1.25;
+      monthly.getCell("E10").value = 0.5;
+    });
+    await workbookFile(etfPath, (workbook) => {
+      const holdings = workbook.addWorksheet("Holdings by month");
+      holdings.getCell("A6").value = "Date";
+      holdings.getCell("D6").value = "Tonnes";
+      holdings.getCell("A7").value = new Date(Date.UTC(2026, 8, 30));
+      holdings.getCell("D7").value = 4100.25;
+    });
+
+    const parsed = await parseWgcGoldWorkbooks(centralBankPath, etfPath, 1_800_000_000);
+    assert.deepEqual(parsed.centralBankNetChanges, [["2026-09", 3.75], ["2026-10", -0.5]]);
+    assert.deepEqual(parsed.centralBankCountryChanges, {
+      "Country A": [["2026-09", 2.5], ["2026-10", -1]],
+      "Country B": [["2026-09", 1.25], ["2026-10", 0.5]],
+    });
+    assert.deepEqual(parsed.etfHoldingsTonnes, [["2026-09", 4100.25]]);
+  } finally {
+    await rm(centralBankPath, { force: true });
+    await rm(etfPath, { force: true });
+    await rmdir(directory);
+  }
+});
+
 test("rejects unexpected workbook layouts and non-numeric country changes", async () => {
   const directory = await mkdtemp(join(tmpdir(), "wgc-parser-"));
   const centralBankPath = join(directory, "central-bank.xlsx");

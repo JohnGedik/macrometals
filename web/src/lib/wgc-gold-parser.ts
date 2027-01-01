@@ -43,13 +43,24 @@ function assertAscendingUniqueMonths(rows: readonly [string, number][], source: 
 
 function parseCentralBankChanges(workbook: ExcelJS.Workbook) {
   const sheet = workbook.getWorksheet("Monthly");
-  if (!sheet || scalar(sheet.getCell("A1").value) !== "Country") {
+  if (!sheet) {
     throw new Error("WGC central-bank workbook is missing the expected Monthly sheet");
   }
 
+  const legacyLayout = scalar(sheet.getCell("A1").value) === "Country";
+  const currentLayout = scalar(sheet.getCell("A8").value) === "Country Lookup Column"
+    && scalar(sheet.getCell("B8").value) === "Country";
+  if (!legacyLayout && !currentLayout) {
+    throw new Error("WGC central-bank workbook is missing the expected Monthly sheet");
+  }
+  const headerRow = legacyLayout ? 1 : 8;
+  const firstDataRow = headerRow + 1;
+  const countryColumn = legacyLayout ? 1 : 2;
+  const firstValueColumn = legacyLayout ? 3 : 4;
+
   const columns: { column: number; month: string }[] = [];
-  for (let column = 3; column <= sheet.columnCount; column += 1) {
-    const header = scalar(sheet.getRow(1).getCell(column).value);
+  for (let column = firstValueColumn; column <= sheet.columnCount; column += 1) {
+    const header = scalar(sheet.getRow(headerRow).getCell(column).value);
     if (header === null || header === undefined || header === "") continue;
     const month = monthKey(header);
     if (!month) throw new Error(`WGC Monthly sheet has an invalid date header in column ${column}`);
@@ -61,8 +72,8 @@ function parseCentralBankChanges(workbook: ExcelJS.Workbook) {
   const rows = columns.map(({ column, month }): [string, number] => {
     let total = 0;
     let numericCells = 0;
-    for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
-      const country = scalar(sheet.getRow(rowNumber).getCell(1).value);
+    for (let rowNumber = firstDataRow; rowNumber <= sheet.rowCount; rowNumber += 1) {
+      const country = scalar(sheet.getRow(rowNumber).getCell(countryColumn).value);
       if (typeof country !== "string" || !country.trim()) continue;
       const countryName = country.trim();
       const value = scalar(sheet.getRow(rowNumber).getCell(column).value);
