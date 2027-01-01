@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { load } from "cheerio";
 
 import { renderNewsletterHtml, renderNewsletterText } from "./newsletter-email.ts";
 
@@ -115,6 +116,46 @@ test("newsletter renders Markdown bullets, emoji images, and bold text", () => {
   assert.match(html, /<img src="https:\/\/fonts\.gstatic\.com\/s\/e\/notoemoji\/17\.0\/1f7e1\/72\.png"/);
   assert.match(html, /<strong>Metals Diverge:<\/strong>/);
   assert.match(html, /<li[^>]*>.*Gold holds firm\.<\/li>/);
+});
+
+test("newsletter renders Markdown tables with email-safe styles and inline formatting", () => {
+  const html = renderNewsletterHtml({
+    ...digest,
+    marketPulseMarkdown: [
+      "## Daily note",
+      "| Factor | Impact |",
+      "| :--- | ---: |",
+      "| **Gold** | +5.00 |",
+      "| [M2](https://example.com/m2) | <script>alert(1)</script> |",
+      "",
+      "After the table.",
+    ].join("\n"),
+  }, "https://example.com", "https://example.com/unsubscribe");
+  const page = load(html);
+  const table = page("table").first();
+  assert.equal(table.find("thead th").length, 2);
+  assert.equal(table.find("tbody tr").length, 2);
+  assert.equal(table.find("th").first().text(), "Factor");
+  assert.match(table.attr("style"), /border-collapse:collapse/);
+  assert.match(table.find("th").last().attr("style"), /text-align:right/);
+  assert.match(table.find("td").first().attr("style"), /padding:/);
+  assert.equal(table.find("strong").text(), "Gold");
+  assert.equal(table.find("a").attr("href"), "https://example.com/m2");
+  assert.equal(table.find("script").length, 0);
+  assert.equal(table.find("td").last().text(), "<script>alert(1)</script>");
+  assert.match(page("p").text(), /After the table\./);
+});
+
+test("newsletter supports tables without outer pipes and escaped pipes inside cells", () => {
+  const html = renderNewsletterHtml({
+    ...digest,
+    marketPulseMarkdown: "Factor | Impact\n--- | ---\nGold \\| silver | *Mixed*",
+  }, "https://example.com", "https://example.com/unsubscribe");
+  const table = load(html)("table").first();
+  assert.equal(table.find("th").length, 2);
+  assert.equal(table.find("td").length, 2);
+  assert.equal(table.find("td").first().text(), "Gold | silver");
+  assert.equal(table.find("em").text(), "Mixed");
 });
 
 test("newsletter supports Turkish labels and localized article links", () => {

@@ -1,4 +1,9 @@
 import type { Locale } from "@/lib/i18n";
+import type { Nodes } from "mdast";
+import { toString } from "mdast-util-to-string";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 
 export type NewsletterArticle = {
   slug: string;
@@ -106,58 +111,75 @@ function marketPulseText(markdown: string | undefined, fallback: string): string
     .trim();
 }
 
-function inlineMarketPulseHtml(value: string): string {
-  let rendered = escapeHtml(value);
-  rendered = rendered.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, (_match, alt, url) =>
-    `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" width="18" height="18" style="width:18px;height:18px;vertical-align:-3px;border:0;margin-right:4px" />`
-  );
-  rendered = rendered.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_match, label, url) =>
-    `<a href="${escapeHtml(url)}" style="color:#123f35;text-decoration:underline">${escapeHtml(label)}</a>`
-  );
-  rendered = rendered.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  rendered = rendered.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "<em>$1</em>");
-  return rendered;
+const marketPulseParser = unified().use(remarkParse).use(remarkGfm);
+
+function marketPulseNodeHtml(node: Nodes): string {
+  const children = () => "children" in node ? node.children.map(marketPulseNodeHtml).join("") : "";
+  switch (node.type) {
+    case "root":
+      return children();
+    case "text":
+    case "html":
+      return escapeHtml(node.value);
+    case "heading":
+      return `<h3 style="color:#123f35;font-size:15px;margin:16px 0 6px">${children()}</h3>`;
+    case "paragraph":
+      return `<p style="line-height:1.65;margin:8px 0">${children()}</p>`;
+    case "strong":
+      return `<strong>${children()}</strong>`;
+    case "emphasis":
+      return `<em>${children()}</em>`;
+    case "delete":
+      return `<del>${children()}</del>`;
+    case "inlineCode":
+      return `<code>${escapeHtml(node.value)}</code>`;
+    case "code":
+      return `<pre style="white-space:pre-wrap"><code>${escapeHtml(node.value)}</code></pre>`;
+    case "break":
+      return "<br>";
+    case "thematicBreak":
+      return "<hr>";
+    case "blockquote":
+      return `<blockquote style="margin:8px 0;padding-left:18px;border-left:3px solid #dfe5e2">${children()}</blockquote>`;
+    case "list": {
+      const tag = node.ordered ? "ol" : "ul";
+      const start = node.ordered && node.start !== null && node.start !== undefined ? ` start="${node.start}"` : "";
+      return `<${tag}${start} style="margin:8px 0;padding-left:18px">${children()}</${tag}>`;
+    }
+    case "listItem":
+      return `<li style="margin:4px 0">${node.children.map((child) =>
+        child.type === "paragraph" ? child.children.map(marketPulseNodeHtml).join("") : marketPulseNodeHtml(child)).join("")}</li>`;
+    case "link":
+      return /^https?:\/\//i.test(node.url)
+        ? `<a href="${escapeHtml(node.url)}" style="color:#123f35;text-decoration:underline">${children()}</a>`
+        : children();
+    case "image":
+      return /^https?:\/\//i.test(node.url)
+        ? `<img src="${escapeHtml(node.url)}" alt="${escapeHtml(node.alt ?? "")}" width="18" height="18" style="width:18px;height:18px;vertical-align:-3px;border:0;margin-right:4px" />`
+        : escapeHtml(node.alt ?? "");
+    case "table": {
+      const rowHtml = (row: (typeof node.children)[number], header: boolean) => {
+        const tag = header ? "th" : "td";
+        const cells = Array.from({ length: node.align?.length ?? row.children.length }, (_, index) => {
+          const cell = row.children[index];
+          const alignment = node.align?.[index] ?? "left";
+          const style = `border:1px solid #dfe5e2;padding:8px 10px;text-align:${alignment};${header ? "background:#f7f5ef;color:#123f35" : "vertical-align:top"}`;
+          return `<${tag}${header ? ' scope="col"' : ""} style="${style}">${cell ? cell.children.map(marketPulseNodeHtml).join("") : ""}</${tag}>`;
+        }).join("");
+        return `<tr>${cells}</tr>`;
+      };
+      const [header, ...rows] = node.children;
+      return `<table style="border-collapse:collapse;width:100%;margin:12px 0"><thead>${header ? rowHtml(header, true) : ""}</thead><tbody>${rows.map((row) => rowHtml(row, false)).join("")}</tbody></table>`;
+    }
+    case "definition":
+      return "";
+    default:
+      return escapeHtml(toString(node));
+  }
 }
 
 function marketPulseHtml(markdown: string | undefined, fallback: string): string {
-  const body = marketPulseMarkdown(markdown, fallback);
-  const lines = body.split(/\r?\n/);
-  const html: string[] = [];
-  let list: string[] = [];
-
-  const flushList = () => {
-    if (list.length) html.push(`<ul style="margin:8px 0;padding-left:18px">${list.map((item) => `<li style="margin:4px 0">${inlineMarketPulseHtml(item)}</li>`).join("")}</ul>`);
-    list = [];
-  };
-
-  for (let index = 0; index < lines.length; index++) {
-    const trimmed = lines[index].trim();
-    if (!trimmed) {
-      flushList();
-      continue;
-    }
-    const heading = trimmed.match(/^#{1,6}\s+(.+)$/);
-    if (heading) {
-      flushList();
-      html.push(`<h3 style="color:#123f35;font-size:15px;margin:16px 0 6px">${escapeHtml(heading[1])}</h3>`);
-      continue;
-    }
-    if (index + 1 < lines.length && /^=+\s*$/.test(lines[index + 1])) {
-      flushList();
-      html.push(`<h3 style="color:#123f35;font-size:15px;margin:16px 0 6px">${escapeHtml(trimmed)}</h3>`);
-      index++;
-      continue;
-    }
-    const bullet = trimmed.match(/^[-*]\s+(.+)$/);
-    if (bullet) {
-      list.push(bullet[1]);
-      continue;
-    }
-    flushList();
-    html.push(`<p style="line-height:1.65;margin:8px 0">${inlineMarketPulseHtml(trimmed)}</p>`);
-  }
-  flushList();
-  return html.join("");
+  return marketPulseNodeHtml(marketPulseParser.parse(marketPulseMarkdown(markdown, fallback)));
 }
 
 export function renderNewsletterText(

@@ -64,6 +64,8 @@ and a verified `NEWSLETTER_FROM_EMAIL` sender in Vercel; each recipient receives
 Turkish, or Spanish message based on their selected preference, with a database-backed unsubscribe link.
 Each commodity's executive summary uses the same localized market, score, driver, and weekly-change
 logic as its dashboard; unpublished scores display the same withheld message.
+The daily note's HTML body uses the same GFM Markdown syntax as the site, including tables,
+with inline email styles for table borders, padding, and column alignment.
 Apply the migrations in order before deploying newsletter signup or enabling the job, including
 `20261208190000_newsletter_delivery.sql`, `20261211190000_newsletter_preferred_language.sql`, and
 `20261213000000_add_spanish_localization.sql`. The language preference migration is required for
